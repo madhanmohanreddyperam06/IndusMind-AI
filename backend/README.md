@@ -1,7 +1,7 @@
 # IndusMind AI - Backend
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.136.0-009688?style=flat-square&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=flat-square&logo=python)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-336791?style=flat-square&logo=sqlalchemy)
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.13-5C3EE7?style=flat-square&logo=pydantic)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql)

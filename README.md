@@ -1,9 +1,8 @@
 # IndusMind AI - Industrial Knowledge Intelligence Platform
 
 ![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=flat-square&logo=typescript)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.136.0-009688?style=flat-square&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=flat-square&logo=python)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688?style=flat-square&logo=fastapi)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
@@ -18,17 +17,17 @@ IndusMind AI is designed to ingest industrial documents (PDFs, manuals, maintena
 ### Frontend
 - **Framework**: React 18 with TypeScript
 - **Build Tool**: Vite
-- **Styling**: Tailwind CSS with dark mode support
+- **Styling**: Tailwind CSS
 - **Routing**: React Router v6
-- **State Management**: Zustand
+- **State Management**: TanStack Query
 - **HTTP Client**: Axios
 - **Icons**: Lucide React
-- **Graph Visualization**: React Flow
+- **Graph Visualization**: React Flow (future)
 
 ### Backend
-- **Framework**: FastAPI 0.136.0
-- **Server**: Uvicorn 0.45.0
-- **Validation**: Pydantic v2.13.3
+- **Framework**: FastAPI 0.115.0
+- **Server**: Uvicorn 0.32.0
+- **Validation**: Pydantic v2.9.0
 - **ORM**: SQLAlchemy 2.0
 - **Migrations**: Alembic
 - **Security**: JWT, bcrypt, cryptography
@@ -36,8 +35,8 @@ IndusMind AI is designed to ingest industrial documents (PDFs, manuals, maintena
 ### Document Processing
 - **PDF Parsing**: pdfplumber 0.10.3
 - **DOCX Parsing**: python-docx 1.1.0
-- **Excel/CSV**: pandas 2.1.4, openpyxl 3.1.2
-- **OCR**: PaddleOCR 2.7.0.3 (primary), pytesseract 0.3.10 (fallback)
+- **Excel/CSV**: pandas 2.2.3, openpyxl 3.1.2
+- **OCR**: PaddleOCR 2.7.0.3 (primary), pytesseract 0.3.10 (fallback) - commented out due to dependency issues
 - **Image Processing**: Pillow 10.1.0
 
 ### NLP & Knowledge Extraction
@@ -48,11 +47,11 @@ IndusMind AI is designed to ingest industrial documents (PDFs, manuals, maintena
 
 ### Databases
 - **MySQL**: Relational data storage
-- **Neo4j**: Knowledge graph storage (optional - can be disabled)
-- **Qdrant**: Vector embeddings and similarity search (optional - can be disabled)
+- **Neo4j**: Knowledge graph storage
+- **Qdrant**: Vector embeddings and similarity search
 
 ### Storage
-- **MinIO**: Object storage for documents and files (optional)
+- **MinIO**: Object storage for documents and files
 - **Local Storage**: Current file storage implementation
 
 ### Containerization
@@ -67,6 +66,7 @@ industrial-knowledge-intelligence/
 │   ├── src/
 │   │   ├── components/    # Reusable components
 │   │   ├── pages/         # Page components (Dashboard, Documents, etc.)
+│   │   ├── pages/admin/   # Admin pages (Users, Roles, Permissions, Audit Logs)
 │   │   ├── layouts/       # Layout components
 │   │   ├── hooks/         # Custom React hooks
 │   │   ├── services/      # API services
@@ -83,6 +83,7 @@ industrial-knowledge-intelligence/
 │   │   ├── api/           # API endpoints
 │   │   │   └── v1/        # API version 1
 │   │   │       ├── auth.py
+│   │   │       ├── rbac.py
 │   │   │       └── documents.py
 │   │   ├── config/        # Configuration settings
 │   │   ├── core/          # Core functionality (security, logging, deps)
@@ -90,134 +91,14 @@ industrial-knowledge-intelligence/
 │   │   ├── models/        # SQLAlchemy models
 │   │   ├── modules/       # Feature modules
 │   │   │   ├── auth/      # Authentication module
+│   │   │   ├── admin/     # Admin module (RBAC)
 │   │   │   ├── document/  # Document management module
 │   │   │   ├── document_processing/  # Document Intelligence Pipeline
-│   │   │   │   ├── processors/       # File parsers
-│   │   │   │   ├── ocr/              # OCR engine
-│   │   │   │   ├── layout/           # Layout analyzer
-│   │   │   │   ├── extractors/       # Content extractors
-│   │   │   │   ├── normalizer/       # Document normalizer
-│   │   │   │   ├── queue/            # Processing queue
-│   │   │   │   ├── models.py         # Database models
-│   │   │   │   ├── schemas.py        # Pydantic schemas
-│   │   │   │   ├── service.py        # Business logic
-│   │   │   │   ├── repository.py     # Data access layer
-│   │   │   │   └── routes.py         # API routes
-│   │   │   └── knowledge_extraction/  # Knowledge Extraction Engine
-│   │   │       ├── entity_extraction/    # Entity extractors
-│   │   │       │   ├── equipment_extractor.py
-│   │   │       │   ├── component_extractor.py
-│   │   │       │   ├── failure_extractor.py
-│   │   │       │   ├── cause_extractor.py
-│   │   │       │   ├── maintenance_extractor.py
-│   │   │       │   ├── inspection_extractor.py
-│   │   │       │   ├── work_order_extractor.py
-│   │   │       │   ├── regulation_extractor.py
-│   │   │       │   ├── standard_extractor.py
-│   │   │       │   ├── document_reference_extractor.py
-│   │   │       │   ├── person_extractor.py
-│   │   │       │   ├── department_extractor.py
-│   │   │       │   ├── organization_extractor.py
-│   │   │       │   ├── vendor_extractor.py
-│   │   │       │   ├── location_extractor.py
-│   │   │       │   ├── measurement_extractor.py
-│   │   │       │   ├── date_extractor.py
-│   │   │       │   ├── process_parameter_extractor.py
-│   │   │       │   ├── risk_extractor.py
-│   │   │       │   ├── safety_extractor.py
-│   │   │       │   └── quality_extractor.py
-│   │   │       ├── relationship_extraction/ # Relationship extractors
-│   │   │       │   ├── has_component_extractor.py
-│   │   │       │   ├── failed_due_to_extractor.py
-│   │   │       │   ├── caused_by_extractor.py
-│   │   │       │   ├── performed_on_extractor.py
-│   │   │       │   ├── performed_by_extractor.py
-│   │   │       │   ├── inspects_extractor.py
-│   │   │       │   ├── references_extractor.py
-│   │   │       │   ├── applies_to_extractor.py
-│   │   │       │   ├── located_in_extractor.py
-│   │   │       │   ├── assigned_to_extractor.py
-│   │   │       │   └── recorded_in_extractor.py
-│   │   │       ├── orchestrator/          # Extraction orchestrators
-│   │   │       │   ├── entity_orchestrator.py
-│   │   │       │   └── relationship_orchestrator.py
-│   │   │       ├── models.py             # Database models
-│   │   │       ├── schemas.py            # Pydantic schemas
-│   │   │       ├── enums.py              # Entity/Relationship enums
-│   │   │       ├── constants.py          # Constants and patterns
-│   │   │       ├── exceptions.py         # Custom exceptions
-│   │   │       ├── repository.py         # Data access layer
-│   │   │       ├── service.py            # Business logic
-│   │   │       ├── routes.py             # API routes
-│   │   │       └── tests/                # Unit and integration tests
-│   │   │   └── knowledge_graph/          # Knowledge Graph Layer
-│   │   │       ├── schemas.py            # Graph node/relationship schemas
-│   │   │       ├── enums.py              # Graph entity/relationship types
-│   │   │       ├── constants.py          # Graph configuration
-│   │   │       ├── exceptions.py         # Graph-specific exceptions
-│   │   │       ├── repository.py         # Neo4j data access layer
-│   │   │       ├── builder.py            # MySQL to Neo4j graph builder
-│   │   │       ├── sync.py               # Graph synchronization service
-│   │   │       ├── graph_queries.py      # Graph query engine
-│   │   │       ├── service.py            # Graph business logic
-│   │   │       ├── routes.py             # Graph API endpoints
-│   │   │       └── tests/                # Graph module tests
-│   │   │   └── embedding_pipeline/       # Semantic Retrieval Layer
-│   │   │       ├── schemas.py            # Embedding Pydantic schemas
-│   │   │       ├── enums.py              # Embedding enums
-│   │   │       ├── constants.py          # Embedding configuration
-│   │   │       ├── exceptions.py         # Embedding-specific exceptions
-│   │   │       ├── chunker.py            # Document chunker
-│   │   │       ├── embedding_generator.py # SentenceTransformers wrapper
-│   │   │       ├── qdrant_repository.py  # Qdrant data access layer
-│   │   │       ├── sync.py               # Embedding synchronization service
-│   │   │       ├── search.py             # Semantic search engine
-│   │   │       ├── service.py            # Embedding business logic
-│   │   │       ├── routes.py             # Embedding API endpoints
-│   │   │       └── tests/                # Embedding module tests
-│   │   │       └── hybrid_retrieval/      # Hybrid Retrieval Engine (Context Orchestration Layer)
-│   │   │           ├── schemas.py            # Hybrid retrieval Pydantic schemas
-│   │   │           ├── enums.py              # Hybrid retrieval enums
-│   │   │           ├── constants.py          # Hybrid retrieval configuration
-│   │   │           ├── exceptions.py         # Hybrid retrieval exceptions
-│   │   │           ├── query_analyzer.py     # Query analysis for intent/entity detection
-│   │   │           ├── query_expander.py     # Query expansion with industrial terminology
-│   │   │           ├── vector_retriever.py   # Vector retriever (Qdrant integration)
-│   │   │           ├── graph_retriever.py    # Graph retriever (Neo4j integration)
-│   │   │           ├── keyword_retriever.py  # Keyword retriever (BM25)
-│   │   │           ├── metadata_retriever.py # Metadata-based filtering
-│   │   │           ├── evidence_merger.py    # Evidence merger from multiple sources
-│   │   │           ├── deduplicator.py       # Evidence deduplication
-│   │   │           ├── ranking_engine.py     # Multi-factor ranking engine
-│   │   │           ├── context_builder.py    # Context package construction
-│   │   │           ├── retrieval_orchestrator.py # Orchestration of parallel retrieval
-│   │   │           ├── repository.py         # Data access layer
-│   │   │           ├── service.py            # Business logic layer
-│   │   │           ├── routes.py             # REST API endpoints
-│   │   │           ├── utils.py              # Utility functions
-│   │   │           └── tests/                # Hybrid retrieval tests
-│   │   │           └── rag_engine/          # RAG Generation Engine (Reasoning Layer)
-│   │   │               ├── models.py         # Database models (conversations, logs)
-│   │   │               ├── schemas.py        # Pydantic schemas
-│   │   │               ├── constants.py      # Configuration constants
-│   │   │               ├── exceptions.py     # Custom exceptions
-│   │   │               ├── repository.py     # Data access layer
-│   │   │               ├── service.py        # Business logic layer
-│   │   │               ├── routes.py         # REST API endpoints
-│   │   │               ├── prompt_builder.py # Prompt construction
-│   │   │               ├── context_formatter.py # Context formatting
-│   │   │               ├── citation_manager.py # Citation extraction
-│   │   │               ├── confidence_estimator.py # Confidence scoring
-│   │   │               ├── hallucination_guard.py # Hallucination prevention
-│   │   │               ├── response_formatter.py # Response formatting
-│   │   │               ├── llm/              # LLM provider abstraction
-│   │   │               │   ├── base_provider.py
-│   │   │               │   ├── gemini_provider.py
-│   │   │               │   ├── openai_provider.py
-│   │   │               │   ├── ollama_provider.py
-│   │   │               │   ├── mock_provider.py
-│   │   │               │   └── provider_factory.py
-│   │   │               └── tests/            # RAG engine tests
+│   │   │   ├── knowledge_extraction/  # Knowledge Extraction Engine
+│   │   │   ├── knowledge_graph/          # Knowledge Graph Layer
+│   │   │   ├── embedding_pipeline/       # Semantic Retrieval Layer
+│   │   │   ├── hybrid_retrieval/         # Hybrid Retrieval Engine
+│   │   │   └── rag_engine/               # RAG Generation Engine
 │   │   ├── repositories/  # Data access layer
 │   │   ├── middleware/    # Custom middleware
 │   │   ├── utils/         # Utility functions
@@ -245,7 +126,7 @@ industrial-knowledge-intelligence/
 
 - Docker and Docker Compose
 - Node.js 18+ (for local development)
-- Python 3.11+ (for local development)
+- Python 3.11 (for local development)
 - Docker Desktop must be running for containerized services
 
 ### Using Docker Compose (Recommended)
@@ -268,8 +149,8 @@ docker-compose up -d
 
 4. Access the application:
 - Frontend: http://localhost:3000
-- Backend API: http://localhost:8001
-- API Documentation: http://localhost:8001/docs
+- Backend API: http://localhost:8000
+- API Documentation: http://localhost:8000/docs
 - Neo4j Browser: http://localhost:7474
 - Qdrant Dashboard: http://localhost:6333/dashboard
 
@@ -307,8 +188,8 @@ npm run dev
 
 5. Access the application:
 - Frontend: http://localhost:3000
-- Backend API: http://localhost:8001
-- API Documentation: http://localhost:8001/docs
+- Backend API: http://localhost:8000
+- API Documentation: http://localhost:8000/docs
 - Neo4j Browser: http://localhost:7474 (username: neo4j, password: indusmind123)
 - Qdrant Dashboard: http://localhost:6333/dashboard
 
@@ -317,20 +198,18 @@ npm run dev
 The application requires the following services to be running:
 
 - **MySQL** (port 3306): Primary database for application data
-- **Neo4j** (ports 7474, 7687): Knowledge graph storage (optional - can be disabled)
+- **Neo4j** (ports 7474, 7687): Knowledge graph storage
   - Username: `neo4j`
   - Password: `indusmind123`
   - HTTP: http://localhost:7474
   - Bolt: bolt://localhost:7687
-- **Qdrant** (ports 6333, 6334): Vector database for semantic search (optional - can be disabled)
+- **Qdrant** (ports 6333, 6334): Vector database for semantic search
   - HTTP: http://localhost:6333
   - gRPC: http://localhost:6334
-- **MinIO** (ports 9000, 9001): Object storage for documents (optional)
+- **MinIO** (ports 9000, 9001): Object storage for documents
   - Console: http://localhost:9001
   - Access Key: `minioadmin`
   - Secret Key: `minioadmin`
-
-**Note**: Neo4j and Qdrant can be disabled in the backend settings if not needed. Set `neo4j_enabled=false` and `qdrant_enabled=false` in the environment variables or settings.
 
 ### Troubleshooting
 
@@ -355,6 +234,7 @@ The application requires the following services to be running:
 - Check backend logs for specific error messages
 - Verify environment variables in `.env` file
 - Ensure Python dependencies are installed: `pip install -r requirements.txt`
+- **Important**: Use Python 3.11 for local development (standardized across Docker and local environments)
 
 ## Available Endpoints
 
@@ -365,8 +245,24 @@ The application requires the following services to be running:
 - `POST /api/v1/auth/login` - User login (JWT token)
 - `GET /api/v1/auth/me` - Get current user info
 
+#### RBAC & Admin
+- `GET /api/v1/users` - List all users
+- `POST /api/v1/users` - Create new user
+- `GET /api/v1/users/{id}` - Get user by ID
+- `PATCH /api/v1/users/{id}` - Update user
+- `DELETE /api/v1/users/{id}` - Delete user
+- `GET /api/v1/roles` - List all roles
+- `POST /api/v1/roles` - Create new role
+- `GET /api/v1/roles/{id}` - Get role by ID
+- `PATCH /api/v1/roles/{id}` - Update role
+- `DELETE /api/v1/roles/{id}` - Delete role
+- `GET /api/v1/permissions` - List all permissions
+- `POST /api/v1/permissions` - Create new permission
+- `GET /api/v1/audit-logs` - List audit logs
+- `GET /api/v1/audit-logs/{id}` - Get audit log by ID
+
 #### Document Management
-- `POST /api/v1/documents/upload` - Upload a single document with enhanced file type detection
+- `POST /api/v1/documents/upload` - Upload a single document
 - `POST /api/v1/documents/upload/multiple` - Upload multiple documents
 - `GET /api/v1/documents` - List documents with pagination, filtering, and sorting
 - `GET /api/v1/documents/{id}` - Get document by ID
@@ -375,35 +271,14 @@ The application requires the following services to be running:
 - `DELETE /api/v1/documents/{id}` - Soft delete document
 - `GET /api/v1/documents/search/query` - Search documents by filename
 
-**Supported File Types:**
-The document upload module supports enterprise-grade file types across multiple categories:
-
-- **📄 Documents**: PDF, DOC, DOCX, RTF, TXT, Markdown (MD), ODT
-- **📊 Spreadsheets**: XLS, XLSX, CSV, TSV, ODS
-- **📽 Presentations**: PPT, PPTX, ODP
-- **🖼 Images**: JPG, JPEG, PNG, BMP, TIFF, WEBP, GIF, HEIC, SVG
-- **📐 Engineering Drawings**: DWG, DXF, VSD, VSDX, DRAWIO
-- **📧 Emails**: EML, MSG
-- **📦 Archives**: ZIP, TAR, TAR.GZ, TGZ (with secure extraction)
-- **⚙ Structured Data**: JSON, XML, YAML, YML
-- **📝 Log Files**: LOG, TXT, CSV
-- **💻 Source Code**: PY, JAVA, JS, TS, C, CPP, CS, GO, SH, SQL
-
-**File Detection Features:**
-- Automatic file type detection using magic bytes, MIME type, and file extension
-- Security validation to block executable files (.exe, .dll, .bat, etc.)
-- Configurable file size limits (default: 100 MB)
-- Archive extraction with Zip Slip protection
-- File categorization for processing pipeline routing
-
-#### Document Processing
+#### Document Processing (Code written, commented out in main.py)
 - `POST /api/v1/document-processing/process/{document_id}` - Process a document
 - `POST /api/v1/document-processing/process-all` - Process all uploaded documents
 - `GET /api/v1/document-processing/status/{document_id}` - Get processing status
 - `GET /api/v1/document-processing/result/{document_id}` - Get processed document
 - `GET /api/v1/document-processing/statistics/{document_id}` - Get document statistics
 
-#### Knowledge Extraction
+#### Knowledge Extraction (Code written, commented out in main.py)
 - `POST /api/v1/knowledge-extraction/entities/{document_id}` - Extract entities from document
 - `POST /api/v1/knowledge-extraction/relationships/{document_id}` - Extract relationships from document
 - `POST /api/v1/knowledge-extraction/process/{document_id}` - Run full extraction pipeline
@@ -413,7 +288,7 @@ The document upload module supports enterprise-grade file types across multiple 
 - `GET /api/v1/knowledge-extraction/status/{document_id}` - Get extraction status
 - `DELETE /api/v1/knowledge-extraction/{document_id}` - Delete extraction data
 
-#### Knowledge Graph
+#### Knowledge Graph (Code written, commented out in main.py)
 - `GET /api/v1/graph/health` - Graph health check
 - `GET /api/v1/graph/statistics` - Overall graph statistics
 - `GET /api/v1/graph/statistics/node/{entity_id}` - Node-specific statistics
@@ -438,7 +313,7 @@ The document upload module supports enterprise-grade file types across multiple 
 - `POST /api/v1/graph/initialize` - Initialize graph indexes and constraints
 - `DELETE /api/v1/graph/clear` - Clear all graph data
 
-#### Embeddings (Semantic Retrieval)
+#### Embeddings (Code written, commented out in main.py)
 - `GET /api/v1/embeddings/health` - Embedding pipeline health check
 - `POST /api/v1/embeddings/chunk` - Chunk document into semantic chunks
 - `POST /api/v1/embeddings/generate` - Generate embedding for text
@@ -459,7 +334,7 @@ The document upload module supports enterprise-grade file types across multiple 
 - `DELETE /api/v1/embeddings/clear` - Clear all vectors from collection
 - `POST /api/v1/embeddings/cache/clear` - Clear embedding cache
 
-#### Hybrid Retrieval (Context Orchestration)
+#### Hybrid Retrieval (Code written, commented out in main.py)
 - `POST /api/v1/retrieval/query` - Execute hybrid retrieval query from multiple sources
 - `POST /api/v1/retrieval/context` - Generate structured context package for RAG
 - `POST /api/v1/retrieval/analyze` - Analyze query for intent and entities
@@ -470,7 +345,7 @@ The document upload module supports enterprise-grade file types across multiple 
 - `POST /api/v1/retrieval/test` - Test retrieval with specified sources
 - `POST /api/v1/retrieval/debug` - Debug retrieval with detailed intermediate results
 
-#### RAG Engine (Reasoning Layer)
+#### RAG Engine (Code written, commented out in main.py)
 - `POST /api/v1/rag/generate` - Generate AI answer using RAG
 - `POST /api/v1/rag/generate/stream` - Generate AI answer with streaming
 - `POST /api/v1/rag/summarize` - Summarize text
@@ -492,185 +367,183 @@ The document upload module supports enterprise-grade file types across multiple 
 
 ### Frontend Pages
 
-- **Landing** - Public landing page with dark mode support
-- **Dashboard** - Main dashboard overview
+- **Landing** - Platform overview and feature showcase
+- **Sign In / Sign Up** - Authentication pages
+- **Dashboard** - Role-based dashboard with KPI widgets (Super Administrator, Administrator, Knowledge Manager, Analyst, Contributor, Viewer)
 - **Documents** - Document management and processing
 - **Document Details** - Knowledge extraction viewer with Entities, Relationships, and Statistics tabs
-- **Knowledge Graph** - Interactive knowledge graph visualization with mock data
-- **AI Copilot** - AI-powered engineering assistant with conversation management
-- **Maintenance** - Maintenance records and schedules
-- **Compliance** - Compliance monitoring and reporting
-- **Analytics** - Analytics and reporting dashboard
+- **Knowledge Graph** - Interactive knowledge graph visualization (placeholder - needs implementation)
+- **AI Copilot** - AI-powered engineering assistant (placeholder - needs implementation)
+- **Maintenance** - Maintenance records and schedules (placeholder - needs implementation)
+- **Compliance** - Compliance monitoring and reporting (placeholder - needs implementation)
+- **Settings** - Application settings and configuration (placeholder - needs implementation)
 - **Profile** - User profile management
-- **Settings** - Application settings including dark mode toggle
+- **Admin** - Admin management pages:
+  - Users - User management
+  - Roles - Role management
+  - Permissions - Permission management
+  - Audit Logs - Audit log viewer
 
-## Implementation Status
+## Implementation Status & Audit Summary
 
-### ✅ Fully Functional Features
+Below is the verified status of the IndusMind AI codebase after full repository audit (Updated: October 4, 2026):
 
-#### Authentication & User Management
-- **Status**: ⚠️ Needs Critical Security Fixes
-- **Implemented**: JWT-based authentication, user registration, login, logout
-- **Issues**: Hardcoded secret key, no authentication on business endpoints, username/email mismatch
-- **Priority**: Critical - Must fix before production
+|| Domain | Feature / Module | Status | Description & Details |
+||---|---|---|---|
+|| **Backend Core** | Auth & User Management | ✅ **Completed** | Full JWT Auth, user registration (`/auth/register`), login (`/auth/login`), profile (`/auth/me`), password hashing (bcrypt), security middleware. Active on port 8000. |
+|| **Backend Core** | RBAC & Admin Module | ✅ **Completed** | Role-based access control, user management, role management, permission management, audit logging. Admin UI fully implemented. |
+|| **Backend Module** | Document Management | ✅ **Completed & Active** | Complete models, schemas, repositories, storage handler, REST API (`/documents`). Active in `main.py`. |
+|| **Backend Module** | Document Processing | ✅ **Code Written** | Parsers for PDF (`pdfplumber`), DOCX (`python-docx`), Excel/CSV (`pandas`, `openpyxl`), Image (`Pillow`), layout analysis, table/image extraction, normalizer. *(Commented out in `main.py` - requires activation)* |
+|| **Backend Module** | Knowledge Extraction Engine | ✅ **Code Written** | 21 entity extractors, 11 relationship extractors, spaCy NLP rules, parallel entity & relationship orchestrators, confidence scoring & deduplication. *(Commented out in `main.py` - requires activation)* |
+|| **Backend Module** | Knowledge Graph Layer | ✅ **Code Written** | Production Neo4j integration, MySQL-to-Neo4j graph builder, incremental/full graph sync, shortest path, subgraph traversals & entity query engine. *(Commented out in `main.py` - requires activation)* |
+|| **Backend Module** | Semantic Retrieval / Embeddings | ✅ **Code Written** | Semantic chunker, BAAI/bge-small-en-v1.5 embedding generator (SentenceTransformers), Qdrant vector database sync, HNSW vector search with metadata filters. *(Commented out in `main.py` - requires activation)* |
+|| **Backend Module** | Hybrid Retrieval Engine | ✅ **Code Written** | Query analyzer & expander, multi-source parallel retriever (Vector + Graph + BM25 Keyword + Metadata), evidence merger, deduplicator, ranking engine. *(Commented out in `main.py` - requires activation)* |
+|| **Backend Module** | RAG Generation Engine | ✅ **Code Written** | LLM provider abstraction (Google Gemini with streaming, OpenAI, Ollama, Mock), prompt builder, citation manager, hallucination guard, confidence estimator, multi-turn conversation tracking. *(Commented out in `main.py` - requires activation)* |
+|| **Frontend UI** | Landing & Auth Screens | ✅ **Completed** | Full landing page (`Landing.tsx`), Sign In (`SignIn.tsx`), Sign Up (`SignUp.tsx`), User Profile (`Profile.tsx`). |
+|| **Frontend UI** | Document Management | ✅ **Completed** | Complete document workspace (`Documents.tsx`) with filtering, pagination, upload modal, process document trigger, document statistics modal, download, and delete. |
+|| **Frontend UI** | Document Details & Extraction | ✅ **Completed** | Tabbed document viewer (`DocumentDetails.tsx`) displaying overview, extracted entities with type filtering & confidence badges, extracted relationships, and statistics. |
+|| **Frontend UI** | Dashboard Page | ✅ **Completed** | Role-based dashboard (`Dashboard.tsx`) with KPI widgets for Super Administrator, Administrator, Knowledge Manager, Analyst, Contributor, and Viewer roles. |
+|| **Frontend UI** | Admin Management Pages | ✅ **Completed** | Full admin UI for Users (`Users.tsx`), Roles (`Roles.tsx`), Permissions (`Permissions.tsx`), and Audit Logs (`AuditLogs.tsx`). |
+|| **Frontend UI** | Knowledge Graph Visualization | ⏳ **Pending / Placeholder** | `KnowledgeGraph.tsx` contains placeholder heading. *Requires UI integration with graph library (React Flow / Cytoscape) connected to `/graph/*` APIs.* |
+|| **Frontend UI** | AI Copilot Chat Interface | ⏳ **Pending / Placeholder** | `AICopilot.tsx` contains placeholder heading. *Requires multi-turn chat UI with streaming RAG responses, citation popovers, and confidence badges.* |
+|| **Frontend UI** | Maintenance & Compliance Pages | ⏳ **Pending / Placeholder** | `Maintenance.tsx`, `Compliance.tsx`, `Settings.tsx` contain placeholder headings. *Requires domain views and system settings UI.* |
+|| **Infrastructure** | Docker Orchestration | ✅ **Completed** | Full `docker-compose.yml` configured for MySQL (3306), Neo4j (7474/7687), Qdrant (6333), MinIO (9000/9001), Backend (8000), Frontend (3000). |
 
-#### Document Processing
-- **Status**: ✅ Fully Functional
+---
+
+## Detailed Completed Features vs. Pending Work
+
+### 1. Completed Implementation ✅
+
+#### Backend Architecture & Core Modules (Active)
+- **Authentication & Security**: JWT bearer token generation, password hashing with bcrypt, current user endpoint, CORS and request logging middleware.
+- **RBAC & Admin Module**: Role-based access control system with user management, role management, permission management, and comprehensive audit logging.
+- **Document Management**: Complete database models (`Document`, `DocumentMetadata`, `DocumentTag`), schemas, storage manager (local filesystem + MinIO fallback), CRUD API endpoints. **ACTIVE in main.py**.
+
+#### Backend Architecture & Intelligence Modules (Codebase Complete, Commented Out)
+- **Document Intelligence Pipeline**: Multi-format parsers (PDF, DOCX, XLSX, CSV, images), layout parser, table/image extraction, document normalizer, async processing queue.
+- **Knowledge Extraction Engine**:
+  - **21 Entity Extractors**: Equipment, Component, Failure, Cause, Maintenance, Inspection, Work Order, Regulation, Standard, Document Reference, Person, Department, Organization, Vendor, Location, Measurement, Date, Process Parameter, Risk, Safety, Quality.
+  - **11 Relationship Extractors**: HAS_COMPONENT, FAILED_DUE_TO, CAUSED_BY, PERFORMED_ON, PERFORMED_BY, INSPECTS, REFERENCES, APPLIES_TO, LOCATED_IN, ASSIGNED_TO, RECORDED_IN.
+  - Rule-based, pattern-matching, dictionary matching, spaCy NLP integration, parallel orchestrators.
+- **Knowledge Graph Layer**: Neo4j driver with connection pooling, MySQL entity/relationship graph builder, full & incremental graph sync, graph query engine (subgraphs, shortest paths, entity connections).
+- **Semantic Retrieval**: Qdrant vector database integration, document chunking algorithms (paragraph, section, sliding window, hierarchical), BAAI/bge-small embedding generator, HNSW indexing.
+- **Hybrid Retrieval Engine**: Query analyzer (intent & entity detection), industrial terminology query expander, parallel multi-source retriever (Vector, Graph, BM25 Keyword, Metadata), multi-factor ranking & context package builder.
+- **RAG Generation Engine**: Pluggable LLM provider factory (Google Gemini with streaming, OpenAI, Ollama, Mock), prompt builder, industrial context formatter, citation manager, hallucination guard, multi-turn conversation tracking.
+
+#### Frontend Application (Completed Pages)
+- **Landing Page (`Landing.tsx`)**: Feature showcase, workflow explanation, platform capabilities overview.
+- **Auth UI (`SignIn.tsx`, `SignUp.tsx`)**: Responsive authentication forms connected to auth API.
+- **User Profile (`Profile.tsx`)**: User profile management interface.
+- **Document Management (`Documents.tsx`)**: Interactive document list with status badges, pagination, search, upload modal, document processing trigger modal, statistics modal, file download, and deletion.
+- **Document Details (`DocumentDetails.tsx`)**: Detailed view with tabbed interface for:
+  - Document Overview & Metadata
+  - Extracted Entities (filterable by 21 entity types with confidence score indicators)
+  - Extracted Relationships (showing source, target, relationship type, and evidence)
+  - Document Processing Statistics (page count, word count, tables, images, reading time)
+- **Dashboard (`Dashboard.tsx`)**: Role-based dashboard with role-specific KPI widgets:
+  - **Super Administrator**: System health, total users, total documents, audit events, knowledge statistics, security events
+  - **Administrator**: System overview, document statistics, user accounts
+  - **Knowledge Manager**: Pending extraction, extracted entities, relationships, average extraction confidence
+  - **Analyst**: Search activity, AI Copilot insights, exported analytics
+  - **Contributor**: My uploads, processing status, quick actions
+  - **Viewer**: Available knowledge base, AI Copilot search availability
+- **Admin Pages**:
+  - **Users (`Users.tsx`)**: User management with list, create, edit, delete functionality
+  - **Roles (`Roles.tsx`)**: Role management with list, create, edit, delete functionality
+  - **Permissions (`Permissions.tsx`)**: Permission management with list, create, edit, delete functionality
+  - **Audit Logs (`AuditLogs.tsx`)**: Audit log viewer with filtering and search
+
+---
+
+### 2. Pending Work ⏳
+
+#### A. Backend Module Activation (Environment Dependencies)
+- **Current State**: Backend modules (Document Processing, Knowledge Extraction, Knowledge Graph, Embeddings, Hybrid Retrieval, RAG Engine) are currently commented out in `backend/main.py`.
+- **Reason**: These modules are intentionally inactive pending activation workflow.
+- **Action Required to Complete**:
+  1. Install Python 3.11 or 3.12 virtual environment (or use Docker container environment):
+     ```bash
+     cd backend
+     python -m venv venv
+     venv\Scripts\activate
+     pip install -r requirements.txt
+     python -m spacy download en_core_web_sm
+     ```
+  2. Uncomment router imports in `backend/main.py` (lines 10-15 and 49-54) and Neo4j/Qdrant startup initializers (lines 67-80).
+
+#### B. Frontend UI Pages (Placeholder Views to be Implemented)
+- **Knowledge Graph Visualization (`KnowledgeGraph.tsx`)**:
+  - *Current*: Placeholder title text.
+  - *Action Required*: Build interactive graph visualization UI using `reactflow` or `@visx/network` / `cytoscape` connected to `/api/v1/graph/*` endpoints. Enable searching entities, exploring node neighbor nodes, shortest paths, and filtering node types.
+- **AI Copilot (`AICopilot.tsx`)**:
+  - *Current*: Placeholder title text.
+  - *Action Required*: Build AI chat interface with streaming RAG responses (`/api/v1/rag/generate/stream`), conversation history sidebar, citation popover drawer linking back to document details, confidence score indicator, and prompt templates.
+- **Maintenance View (`Maintenance.tsx`)**:
+  - *Current*: Placeholder text.
+  - *Action Required*: Equipment maintenance record timeline, equipment health cards, and failure root cause analysis views.
+- **Compliance View (`Compliance.tsx`)**:
+  - *Current*: Placeholder text.
+  - *Action Required*: Regulatory compliance matrix and standard requirement verification view.
+- **Settings View (`Settings.tsx`)**:
+  - *Current*: Placeholder text.
+  - *Action Required*: System settings interface for LLM provider configuration (Gemini API Key, model parameters), vector store parameters, and graph sync controls.
+
+#### C. Advanced Infrastructure & Pipeline Enhancements
+- **MinIO Production Integration**: Transition from local file storage to full MinIO object storage bucket streaming in production.
+- **Real-Time WebSockets / Server-Sent Events**: Push document processing progress updates directly to frontend document list in real-time.
+- **P&ID & CAD Parsing**: Specialized OCR and visual element detection for engineering schematics and piping & instrumentation diagrams.
+
+---
+
+## Future Roadmap
+
+### Phase 1: Document Processing ✅ COMPLETED (Backend Codebase)
 - Document upload and ingestion
-- OCR for scanned documents (PaddleOCR + Tesseract fallback)
+- OCR for scanned documents (PaddleOCR + Tesseract fallback) - commented out due to dependency issues
 - PDF parsing and text extraction (pdfplumber)
 - DOCX parsing (python-docx)
 - Excel/CSV parsing (pandas, openpyxl)
 - Image parsing (Pillow)
-- Document classification and tagging
-- Metadata extraction
-- Layout analysis
-- Table extraction
-- Image extraction
-- Document normalization to canonical format
+- Document classification and tagging, layout analysis, table/image extraction, document normalizer
 - Async processing queue and worker
-- RESTful API for document processing
 
-#### Knowledge Extraction
-- **Status**: ✅ Fully Functional
-- **Entity Extraction**: 21 entity extractors implemented
-  - Equipment, Component, Failure, Cause, MaintenanceActivity, Inspection, WorkOrder
-  - Regulation, Standard, DocumentReference, Person, Department, Organization, Vendor
-  - Location, Measurement, Date, ProcessParameter, Risk, Safety, Quality
-- **Relationship Extraction**: 11 relationship extractors implemented
-  - HAS_COMPONENT, FAILED_DUE_TO, CAUSED_BY, PERFORMED_ON, PERFORMED_BY
-  - INSPECTS, REFERENCES, APPLIES_TO, LOCATED_IN, ASSIGNED_TO, RECORDED_IN
-- **Extraction Methods**: Rule-based, pattern matching, dictionary matching, spaCy NLP
-- **Orchestrators**: EntityExtractionOrchestrator and RelationshipExtractionOrchestrator with parallel execution
-- **Normalization**: Entity name normalization and deduplication
-- **Confidence Scoring**: Confidence score assignment for all extracted entities and relationships
-- **Database Models**: Entity, EntityAlias, EntityOccurrence, Relationship, RelationshipEvidence
-- **Repository Layer**: KnowledgeExtractionRepository with full CRUD operations
-- **Service Layer**: KnowledgeExtractionService with extraction pipeline orchestration
-- **REST API**: Complete API endpoints for entity extraction, relationship extraction, full processing, statistics
-- **Frontend Integration**: Document Details page with Entities, Relationships, and Statistics tabs
-- **Testing Suite**: Unit tests for all extractors, integration tests for orchestrators and service layer
+### Phase 2: Knowledge Extraction ✅ COMPLETED (Backend Codebase & Document Details UI)
+- 21 Entity extractors and 11 Relationship extractors implemented
+- Rule-based, pattern matching, dictionary matching, spaCy NLP
+- EntityExtractionOrchestrator and RelationshipExtractionOrchestrator with parallel execution
+- Normalization, deduplication, confidence scoring
+- Frontend integration: Document Details page with Entities, Relationships, and Statistics tabs
 
-#### Knowledge Graph
-- **Status**: ✅ Fully Functional (Optional - can be disabled)
-- **Neo4j Integration**: Production-ready Neo4j driver with connection pooling
-- **Graph Data Model**: Node and relationship schemas for all entity and relationship types
-- **Graph Builder**: Automatic conversion of MySQL entities/relationships to Neo4j graph
-- **Graph Synchronization**: Automated sync from MySQL to Neo4j with incremental and full rebuild options
-- **Graph Query Engine**: Complex graph traversals, path finding, subgraph retrieval
-- **Specialized Queries**: Equipment connections, maintenance history, failures, inspections, vendors, standards
-- **Graph Statistics**: Node/relationship counts, degree analysis, connected components
-- **REST API**: Complete API endpoints for graph operations, synchronization, and queries
-- **Testing Suite**: Unit tests for repository, builder, synchronization, and integration tests
-- **Architecture**: Clean Architecture with Repository → Service → API layers
+### Phase 3: Knowledge Graph ✅ COMPLETED (Backend Codebase) / ⏳ PENDING (Frontend UI)
+- Production-ready Neo4j driver, node/relationship graph builder, incremental/full sync
+- Graph query engine (shortest path, subgraphs, equipment connections, maintenance history)
+- ⏳ *Pending Frontend*: Interactive React Flow graph viewer page (`KnowledgeGraph.tsx`)
 
-#### Semantic Retrieval (Embeddings)
-- **Status**: ✅ Fully Functional (Optional - can be disabled)
-- **Qdrant Integration**: Production-ready Qdrant client with connection pooling and health checks
-- **Document Chunking**: Intelligent chunking with multiple strategies (paragraph, section, sliding window, hierarchical)
-- **Embedding Generation**: BAAI/bge-small-en-v1.5 model with SentenceTransformers, GPU support, caching
-- **Vector Storage**: Qdrant collection management with HNSW indexing
-- **Synchronization**: Automated sync from processed documents to Qdrant with incremental and full indexing
-- **Semantic Search**: Advanced search with metadata filtering (document type, equipment, entities, relationships)
-- **Ranking Engine**: Multi-factor ranking combining cosine similarity, metadata relevance, entity overlap, document freshness
-- **Specialized Search**: Document-specific search, entity-based search, hybrid search
-- **REST API**: Complete API endpoints for chunking, embedding generation, indexing, search, and management
-- **Testing Suite**: Unit tests for chunker, embedding generator, Qdrant repository, synchronization, and integration tests
-- **Architecture**: Clean Architecture with Repository → Service → API layers, integration with existing MySQL and Neo4j
+### Phase 4: Semantic Retrieval ✅ COMPLETED (Backend Codebase)
+- Qdrant integration with connection pooling & health checks
+- Document chunking (paragraph, section, sliding window, hierarchical)
+- BAAI/bge-small-en-v1.5 embedding generator, HNSW vector indexing, metadata filtering search
 
-#### Hybrid Retrieval Engine
-- **Status**: ✅ Fully Functional
-- **Query Analysis**: Intelligent query analysis for intent detection, entity extraction, question classification
-- **Query Expansion**: Industrial terminology expansion with synonyms, acronyms, aliases, and related terms
-- **Vector Retrieval**: Integration with Qdrant for semantic search with metadata filtering
-- **Graph Retrieval**: Integration with Neo4j for knowledge graph traversal and context
-- **Keyword Retrieval**: BM25-based lexical search for exact matches
-- **Metadata Retrieval**: Filtering by equipment, document type, department, confidence, date ranges
-- **Evidence Merger**: Merging evidence from multiple sources with provenance tracking
-- **Deduplicator**: Multiple deduplication strategies (exact match, similarity threshold, semantic, hybrid)
-- **Ranking Engine**: Multi-factor ranking with configurable weights (vector similarity, graph proximity, keyword relevance, entity overlap, document freshness)
-- **Context Builder**: Structured context package construction for RAG with chunks, entities, relationships, graph context, confidence metrics
-- **Retrieval Orchestrator**: Parallel orchestration of all retrieval sources with timeout, retry, and cancellation
-- **Clean Architecture**: Repository → Service → API layers following SOLID principles
-- **REST API**: Complete API endpoints for query, context, analysis, expansion, health, statistics, config, test, and debug
-- **Testing Suite**: Unit tests for query analyzer, ranking engine, context builder; integration tests for all API endpoints
+### Phase 5: Hybrid Retrieval Engine ✅ COMPLETED (Backend Codebase)
+- Query analyzer (intent & entity detection), industrial terminology query expander
+- Multi-source retriever (Vector, Graph, BM25 Keyword, Metadata)
+- Evidence merger, deduplicator, ranking engine, context builder for RAG
 
-#### RAG Generation Engine
-- **Status**: ✅ Fully Functional
-- **LLM Provider Abstraction**: Pluggable architecture with base provider interface
-- **Gemini Provider**: Full Google Gemini integration with streaming support
-- **Placeholder Providers**: OpenAI, Ollama, and Mock providers for extensibility
-- **Provider Factory**: Dynamic provider selection and initialization
-- **Prompt Builder**: Structured prompt construction with context preservation
-- **Context Formatter**: Industrial context formatting with entity/relationship preservation
-- **Citation Manager**: Automatic citation extraction and validation
-- **Confidence Estimator**: Multi-factor confidence scoring (retrieval, evidence, entity, relationship, reasoning)
-- **Hallucination Guard**: Safety layer to prevent unsupported answers and detect conflicts
-- **Response Formatter**: Structured response generation with summaries, follow-up questions, statistics
-- **Conversation Support**: Multi-turn conversation backend with message history
-- **Streaming Responses**: Server-Sent Events for real-time AI responses
-- **Clean Architecture**: Repository → Service → API layers following SOLID principles
-- **REST API**: Complete API endpoints for generation, streaming, summarization, structured output, conversations, providers, config, health, and debug
-- **Testing Suite**: Unit tests for all components (context formatter, citation manager, confidence estimator, hallucination guard, prompt builder, response formatter, mock provider)
-- **Database Models**: Conversation, ConversationMessage, GenerationLog, PromptLog for full conversation tracking and analytics
+### Phase 6: RAG Generation Engine ✅ COMPLETED (Backend Codebase) / ⏳ PENDING (Frontend Copilot UI)
+- LLM provider abstraction (Google Gemini streaming, OpenAI, Ollama, Mock)
+- Prompt builder, context formatter, citation manager, hallucination guard, confidence estimator
+- Multi-turn conversation tracking & streaming SSE endpoints
+- ⏳ *Pending Frontend*: Interactive AI Copilot chat page (`AICopilot.tsx`)
 
-### 🚧 Placeholder / Not Implemented Features
-
-#### Role-Based Access Control (RBAC)
-- **Status**: ❌ Not Implemented
-- **Current State**: Only `is_superuser` boolean flag exists
-- **Missing**: Role model, Permission model, User-Role assignments, Role-Permission mappings, Authorization middleware
-- **Priority**: Critical - Must implement before production
-- **Estimated Effort**: 6 weeks
-
-#### Administrative Functions
-- **Status**: ❌ Not Implemented
-- **Missing**: User management UI, Role management UI, System configuration interface
-- **Priority**: High - Requires RBAC implementation first
-
-#### User Profile Management
-- **Status**: ❌ Not Implemented
-- **Missing**: Profile update endpoints, Password change, Email verification
-- **Priority**: Medium
-
-#### Password Reset
-- **Status**: ❌ Not Implemented
-- **Missing**: Password reset flow, Email-based reset tokens
-- **Priority**: Medium
-
-#### Audit Logging
-- **Status**: ⚠️ Partially Implemented
-- **Implemented**: Basic request/response logging
-- **Missing**: Authorization event logging, Permission change logging, Privileged action logging
-- **Priority**: Medium
-
-#### Advanced Features
-- **Status**: 🚧 Planned
-- Real-time document processing
-- Multi-modal document analysis
-- Collaborative annotation
-- Version control for documents
-- Advanced analytics and reporting
-- Priority: Low
-
-### ⚠️ Known Issues
-
-#### Critical Security Issues
-1. **Hardcoded JWT Secret Key**: Secret key is hardcoded in settings.py
-2. **No Authentication on Business Endpoints**: 50+ endpoints are completely unprotected
-3. **Username/Email Mismatch**: Authentication middleware has critical bug
-4. **No RBAC System**: No role-based access control implementation
-
-#### Configuration Issues
-1. **Password Validation Inconsistent**: Frontend requires 10+ chars, backend only 8
-2. **No Rate Limiting**: No rate limiting on authentication endpoints
-3. **No Token Refresh**: No refresh token mechanism
-4. **Client-Side Token Storage**: Tokens stored in localStorage (XSS risk)
-
-#### Frontend Issues
-1. **Mock Data**: Knowledge Graph visualization uses mock data
-2. **Placeholder Pages**: Maintenance, Compliance, Analytics pages are placeholders
-3. **No Role-Based UI**: No role-based menu or button visibility
+### Phase 7: Advanced Features & Full UI Integration 🚧 IN PROGRESS
+- [ ] Backend router activation upon Python 3.11/3.12 environment package installation
+- [ ] Implement Interactive Knowledge Graph visualizer UI (`KnowledgeGraph.tsx`)
+- [ ] Implement AI Copilot multi-turn chat UI (`AICopilot.tsx`)
+- [ ] Implement Maintenance & Compliance domain views (`Maintenance.tsx`, `Compliance.tsx`)
+- [ ] Implement System Settings UI (`Settings.tsx`)
+- [ ] WebSocket real-time document processing notifications
+- [ ] Multi-modal P&ID diagram parsing
 
 ## Development Guidelines
 

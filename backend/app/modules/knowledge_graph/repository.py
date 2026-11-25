@@ -917,3 +917,27 @@ class GraphRepository:
         except Exception as e:
             logger.error(f"Error creating indexes and constraints: {e}")
             raise GraphConnectionError(f"Failed to create indexes: {str(e)}")
+
+    def delete_document_nodes(self, document_id: str) -> bool:
+        """Delete all graph nodes and relationships associated with a document.
+        
+        Args:
+            document_id: Document UUID
+            
+        Returns:
+            True if successful
+        """
+        try:
+            with self._get_session() as session:
+                query = """
+                MATCH (n)
+                WHERE n.document_id = $document_id OR n.source_document_id = $document_id
+                DETACH DELETE n
+                """
+                session.run(query, document_id=str(document_id))
+                logger.info(f"Deleted graph nodes for document {document_id}")
+                return True
+        except Exception as e:
+            logger.error(f"Error deleting graph nodes for document {document_id}: {e}")
+            return False
+

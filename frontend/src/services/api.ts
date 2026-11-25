@@ -1,15 +1,34 @@
-import API_CONFIG from '../config/api';
+const API_BASE_URL = 'http://localhost:8000/api/v1';
 
-const API_BASE_URL = API_CONFIG.BASE_URL_WITH_VERSION;
+export interface Role {
+  id: number;
+  name: string;
+  description?: string;
+  is_system_role?: boolean;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  permissions?: Permission[];
+  user_count?: number;
+}
+
+export interface Permission {
+  id: number;
+  name: string;
+  module: string;
+  description?: string;
+  created_at?: string;
+}
 
 export interface User {
   id: number;
   email: string;
-  username: string;
   full_name: string;
   is_active: boolean;
   is_superuser: boolean;
   created_at: string;
+  roles: Role[];
+  permissions: string[];
 }
 
 export interface RegisterData {
@@ -26,6 +45,21 @@ export interface LoginData {
 export interface AuthResponse {
   access_token: string;
   token_type: string;
+  user?: User;
+}
+
+export interface AuditLog {
+  id: number;
+  user_id?: number;
+  permission?: string;
+  action: string;
+  resource_type?: string;
+  resource_id?: string;
+  result: string;
+  reason?: string;
+  ip_address?: string;
+  user_agent?: string;
+  created_at: string;
 }
 
 class ApiService {
@@ -40,8 +74,11 @@ class ApiService {
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
+    const token = localStorage.getItem('token');
+    
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     };
 
@@ -52,12 +89,13 @@ class ApiService {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: 'An error occurred' }));
-      throw new Error(error.detail || 'An error occurred');
+      throw new Error(error.detail || `HTTP error ${response.status}`);
     }
 
     return response.json();
   }
 
+  // Auth Endpoints
   async register(data: RegisterData): Promise<User> {
     return this.request<User>('/auth/register', {
       method: 'POST',
@@ -83,12 +121,67 @@ class ApiService {
     return response.json();
   }
 
-  async getCurrentUser(token: string): Promise<User> {
-    return this.request<User>('/auth/me', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+  async getCurrentUser(token?: string): Promise<User> {
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    return this.request<User>('/auth/me', { headers });
+  }
+
+  // Admin User Endpoints
+  async getUsers(params?: { search?: string; role?: string; is_active?: boolean }): Promise<User[]> {
+    const query = new URLSearchParams();
+    if (params?.search) query.append('search', params.search);
+    if (params?.role) query.append('role', params.role);
+    if (params?.is_active !== undefined) query.append('is_active', String(params.is_active));
+    return this.request<User[]>(`/users?${query.toString()}`);
+  }
+
+  async assignUserRoles(userId: number, roleIds: number[]): Promise<User> {
+    return this.request<User>(`/users/${userId}/roles`, {
+      method: 'POST',
+      body: JSON.stringify({ role_ids: roleIds }),
     });
+  }
+
+  async removeUserRole(userId: number, roleId: number): Promise<User> {
+    return this.request<User>(`/users/${userId}/roles/${roleId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async toggleUserStatus(userId: number, isActive: boolean): Promise<User> {
+    return this.request<User>(`/users/${userId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active: isActive }),
+    });
+  }
+
+  // Role & Permission Endpoints
+  async getRoles(): Promise<Role[]> {
+    return this.request<Role[]>('/roles');
+  }
+
+  async getRole(roleId: number): Promise<Role> {
+    return this.request<Role>(`/roles/${roleId}`);
+  }
+
+  async updateRolePermissions(roleId: number, permissionIds: number[]): Promise<Role> {
+    return this.request<Role>(`/roles/${roleId}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify({ permission_ids: permissionIds }),
+    });
+  }
+
+  async getPermissions(module?: string): Promise<Permission[]> {
+    const query = module ? `?module=${encodeURIComponent(module)}` : '';
+    return this.request<Permission[]>(`/permissions${query}`);
+  }
+
+  // Audit Logs Endpoint
+  async getAuditLogs(params?: { action?: string; result?: string }): Promise<AuditLog[]> {
+    const query = new URLSearchParams();
+    if (params?.action) query.append('action', params.action);
+    if (params?.result) query.append('result', params.result);
+    return this.request<AuditLog[]>(`/audit-logs?${query.toString()}`);
   }
 }
 

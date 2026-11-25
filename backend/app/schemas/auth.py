@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from typing import Optional, List
 from datetime import datetime
+from app.schemas.rbac import RoleSimpleResponse
 
 
 class UserBase(BaseModel):
@@ -11,7 +12,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     """Schema for user registration."""
-    password: str = Field(..., min_length=10, max_length=100)
+    password: str = Field(..., min_length=8, max_length=100)
 
 
 class UserLogin(BaseModel):
@@ -22,21 +23,23 @@ class UserLogin(BaseModel):
 
 class UserResponse(BaseModel):
     """Schema for user response."""
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     email: str
     full_name: str
     is_active: bool
     is_superuser: bool
     created_at: datetime
-    
-    class Config:
-        from_attributes = True
+    roles: List[RoleSimpleResponse] = []
+    permissions: List[str] = []
 
 
 class Token(BaseModel):
     """Schema for JWT token response."""
     access_token: str
     token_type: str = "bearer"
+    user: Optional[UserResponse] = None
 
 
 class TokenData(BaseModel):

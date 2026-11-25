@@ -2,9 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.config.database import get_db
-from app.api.dependencies import get_current_active_user
 from app.modules.knowledge_extraction.service import KnowledgeExtractionService
-from app.models.user import User
 from app.modules.knowledge_extraction.schemas import (
     ExtractEntitiesRequest,
     ExtractRelationshipsRequest,
@@ -23,15 +21,14 @@ from app.core.logging import setup_logging
 
 logger = setup_logging()
 
-router = APIRouter()
+router = APIRouter(prefix="/api/v1/knowledge-extraction", tags=["knowledge-extraction"])
 
 
 @router.post("/entities/{document_id}", response_model=EntityExtractionResult)
 async def extract_entities(
     document_id: str,
     request: ExtractEntitiesRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Extract entities from a document.
     
@@ -64,8 +61,7 @@ async def extract_entities(
 async def extract_relationships(
     document_id: str,
     request: ExtractRelationshipsRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Extract relationships from a document.
     
@@ -98,8 +94,7 @@ async def extract_relationships(
 async def process_document(
     document_id: str,
     request: ProcessKnowledgeExtractionRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Run full knowledge extraction pipeline.
     
@@ -130,8 +125,7 @@ async def process_document(
 @router.get("/entities/{document_id}")
 async def get_entities(
     document_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Get all entities for a document.
     
@@ -160,8 +154,7 @@ async def get_entities(
 @router.get("/relationships/{document_id}")
 async def get_relationships(
     document_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Get all relationships for a document.
     
@@ -190,8 +183,7 @@ async def get_relationships(
 @router.get("/statistics/{document_id}", response_model=KnowledgeExtractionStatistics)
 async def get_statistics(
     document_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Get extraction statistics for a document.
     
@@ -216,8 +208,7 @@ async def get_statistics(
 @router.get("/status/{document_id}", response_model=ExtractionStatusResponse)
 async def get_extraction_status(
     document_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Get extraction status for a document.
     
@@ -242,8 +233,7 @@ async def get_extraction_status(
 @router.delete("/{document_id}")
 async def delete_extraction(
     document_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    db: Session = Depends(get_db)
 ):
     """Delete all extraction data for a document.
     

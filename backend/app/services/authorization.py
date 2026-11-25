@@ -1,129 +1,304 @@
-"""Authorization service for RBAC."""
+"""Authorization service implementing permission-based and resource-level checks."""
+from typing import List, Set, Any, Optional
+from fastapi import HTTPException, status, Request
 from sqlalchemy.orm import Session
-from typing import List, Set
 from app.models.user import User
-from app.models.role import Role
-from app.models.permission import Permission
-from app.repositories.user_role import UserRoleRepository
-from app.repositories.role_permission import RolePermissionRepository
-from app.repositories.role import RoleRepository
+from app.models.rbac import Role, Permission, UserRole, RolePermission, AuthorizationAuditLog
+from app.core.permissions import PERMISSIONS_CATALOG, ROLE_SUPER_ADMINISTRATOR
+from app.core.logging import setup_logging
+
+logger = setup_logging()
 
 
 class AuthorizationService:
-    """Service for authorization checks."""
-    
-    def __init__(self, db: Session):
-        self.db = db
-        self.user_role_repo = UserRoleRepository(db)
-        self.role_permission_repo = RolePermissionRepository(db)
-        self.role_repo = RoleRepository(db)
-    
-    def get_user_roles(self, user_id: int) -> List[Role]:
-        """Get all roles for a user."""
-        user_roles = self.user_role_repo.get_user_roles(user_id)
-        roles = []
-        for ur in user_roles:
-            role = self.role_repo.get_by_id(ur.role_id)
-            if role and role.is_active:
-                roles.append(role)
-        return roles
-    
-    def get_user_permissions(self, user_id: int) -> Set[str]:
-        """Get all permissions for a user (from all their roles)."""
-        user_roles = self.user_role_repo.get_user_roles(user_id)
-        permissions = set()
+    """Centralized authorization service for RBAC and Resource Ownership checks."""
+
+    @staticmethod
+    def get_user_roles(db: Session, user_id: int) -> List[Role]:
+        """Fetch active roles assigned to a user."""
+        return (
+            db.query(Role)
+            .join(UserRole, Role.id == UserRole.role_id)
+            .filter(UserRole.user_id == user_id, Role.is_active == True)
+            .all()
+        )
+
+    @staticmethod
+    def get_user_permissions(db: Session, user_id: int) -> Set[str]:
+        """Fetch distinct permission names granted to a user across all assigned active roles."""
+        roles = AuthorizationService.get_user_roles(db, user_id)
         
-        for ur in user_roles:
-            role_permissions = self.role_permission_repo.get_role_permissions(ur.role_id)
-            for rp in role_permissions:
-                # Store permission as "resource:action" format
-                permissions.add(f"{rp.permission.resource}:{rp.permission.action}")
+        # Check if user is Super Administrator
+        for role in roles:
+            if role.name == ROLE_SUPER_ADMINISTRATOR:
+                return set(PERMISSIONS_CATALOG.keys())
+
+        # Otherwise collect permissions from assigned roles
+        permission_names: Set[str] = set()
+        role_ids = [role.id for role in roles]
+        if not role_ids:
+            return permission_names
+
+        permissions = (
+            db.query(Permission.name)
+            .join(RolePermission, Permission.id == RolePermission.permission_id)
+            .filter(RolePermission.role_id.in_(role_ids))
+            .all()
+        )
         
-        return permissions
-    
-    def has_permission(self, user_id: int, resource: str, action: str) -> bool:
-        """Check if user has a specific permission."""
-        # Superusers have all permissions
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if user and user.is_superuser:
+        for (perm_name,) in permissions:
+            permission_names.add(perm_name)
+
+        return permission_names
+
+    @staticmethod
+    def has_permission(db: Session, user: User, permission: str) -> bool:
+        """Check if user possesses a specific permission."""
+        if not user or not user.is_active:
+            return False
+
+        user_perms = AuthorizationService.get_user_permissions(db, user.id)
+        return "*" in user_perms or permission in user_perms
+
+    @staticmethod
+    def has_any_permission(db: Session, user: User, permissions: List[str]) -> bool:
+        """Check if user possesses at least one of the given permissions."""
+        if not user or not user.is_active:
+            return False
+
+        user_perms = AuthorizationService.get_user_permissions(db, user.id)
+        if "*" in user_perms:
             return True
-        
-        # Check user's permissions
-        permissions = self.get_user_permissions(user_id)
-        required_permission = f"{resource}:{action}"
-        return required_permission in permissions
-    
-    def has_any_permission(self, user_id: int, resource: str, actions: List[str]) -> bool:
-        """Check if user has any of the specified permissions for a resource."""
-        for action in actions:
-            if self.has_permission(user_id, resource, action):
+
+        return any(p in user_perms for p in permissions)
+
+    @staticmethod
+    def has_all_permissions(db: Session, user: User, permissions: List[str]) -> bool:
+        """Check if user possesses all of the given permissions."""
+        if not user or not user.is_active:
+            return False
+
+        user_perms = AuthorizationService.get_user_permissions(db, user.id)
+        if "*" in user_perms:
+            return True
+
+        return all(p in user_perms for p in permissions)
+
+    @staticmethod
+    def is_owner(user: User, resource: Any, owner_id_field: str = "uploaded_by_id") -> bool:
+        """Check if user is the owner of a given resource instance or dictionary."""
+        if not user or not resource:
+            return False
+
+        owner_val = None
+        if isinstance(resource, dict):
+            owner_val = resource.get(owner_id_field) or resource.get("user_id") or resource.get("owner_id")
+        else:
+            owner_val = getattr(resource, owner_id_field, None)
+            if owner_val is None:
+                owner_val = getattr(resource, "user_id", None)
+            if owner_val is None:
+                owner_val = getattr(resource, "owner_id", None)
+
+        if owner_val is None:
+            return False
+
+        return str(owner_val) == str(user.id) or owner_val == user.email
+
+    @staticmethod
+    def log_audit_event(
+        db: Session,
+        user_id: Optional[int],
+        action: str,
+        permission: Optional[str] = None,
+        resource_type: Optional[str] = None,
+        resource_id: Optional[str] = None,
+        result: str = "SUCCESS",
+        reason: Optional[str] = None,
+        request: Optional[Request] = None,
+    ) -> AuthorizationAuditLog:
+        """Record authorization audit log event in database."""
+        ip_address = None
+        user_agent = None
+
+        if request:
+            ip_address = request.client.host if request.client else None
+            user_agent = request.headers.get("user-agent")
+
+        audit_entry = AuthorizationAuditLog(
+            user_id=user_id,
+            permission=permission,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            result=result,
+            reason=reason,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+
+        try:
+            db.add(audit_entry)
+            db.commit()
+            db.refresh(audit_entry)
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Failed to save authorization audit log: {e}")
+
+        return audit_entry
+
+    @staticmethod
+    def authorize(
+        db: Session,
+        user: User,
+        permission: str,
+        request: Optional[Request] = None,
+        resource_type: Optional[str] = None,
+        resource_id: Optional[str] = None,
+    ) -> bool:
+        """Authorize user for a permission, raising 403 Forbidden if not authorized."""
+        if not user:
+            AuthorizationService.log_audit_event(
+                db=db,
+                user_id=None,
+                action="ACCESS_DENIED",
+                permission=permission,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                result="DENY",
+                reason="Unauthenticated user",
+                request=request,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication credentials were not provided or are invalid",
+            )
+
+        if not user.is_active:
+            AuthorizationService.log_audit_event(
+                db=db,
+                user_id=user.id,
+                action="ACCESS_DENIED",
+                permission=permission,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                result="DENY",
+                reason="User account is inactive",
+                request=request,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User account is inactive",
+            )
+
+        allowed = AuthorizationService.has_permission(db, user, permission)
+
+        if not allowed:
+            AuthorizationService.log_audit_event(
+                db=db,
+                user_id=user.id,
+                action="ACCESS_DENIED",
+                permission=permission,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                result="DENY",
+                reason=f"Insufficient permissions: requires '{permission}'",
+                request=request,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"You don't have permission to access this resource. Requires '{permission}'.",
+            )
+
+        AuthorizationService.log_audit_event(
+            db=db,
+            user_id=user.id,
+            action="ACCESS_GRANTED",
+            permission=permission,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            result="ALLOW",
+            reason=f"Permission '{permission}' granted",
+            request=request,
+        )
+
+        return True
+
+    @staticmethod
+    def authorize_resource(
+        db: Session,
+        user: User,
+        permission: str,
+        resource: Any,
+        owner_id_field: str = "uploaded_by_id",
+        request: Optional[Request] = None,
+        resource_type: Optional[str] = "resource",
+        resource_id: Optional[str] = None,
+    ) -> bool:
+        """Authorize action on a resource: user must either have general permission or own permission + ownership."""
+        if not resource_id and resource:
+            resource_id = str(getattr(resource, "id", None) or getattr(resource, "document_id", None) or "")
+
+        # Check general permission first (e.g. document.edit)
+        if AuthorizationService.has_permission(db, user, permission):
+            AuthorizationService.log_audit_event(
+                db=db,
+                user_id=user.id,
+                action="ACCESS_GRANTED",
+                permission=permission,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                result="ALLOW",
+                reason=f"General permission '{permission}' granted",
+                request=request,
+            )
+            return True
+
+        # Check ownership permission (e.g. document.edit_own)
+        own_permission = f"{permission}_own"
+        if AuthorizationService.has_permission(db, user, own_permission):
+            if AuthorizationService.is_owner(user, resource, owner_id_field):
+                AuthorizationService.log_audit_event(
+                    db=db,
+                    user_id=user.id,
+                    action="ACCESS_GRANTED",
+                    permission=own_permission,
+                    resource_type=resource_type,
+                    resource_id=resource_id,
+                    result="ALLOW",
+                    reason=f"Ownership permission '{own_permission}' granted for resource owner",
+                    request=request,
+                )
                 return True
-        return False
-    
-    def has_all_permissions(self, user_id: int, resource: str, actions: List[str]) -> bool:
-        """Check if user has all of the specified permissions for a resource."""
-        for action in actions:
-            if not self.has_permission(user_id, resource, action):
-                return False
-        return True
-    
-    def assign_role_to_user(self, user_id: int, role_id: str, assigned_by: int = None) -> bool:
-        """Assign a role to a user."""
-        # Check if role exists and is active
-        role = self.role_repo.get_by_id(role_id)
-        if not role or not role.is_active:
-            raise ValueError("Role not found or inactive")
-        
-        # Check if user already has this role
-        from app.models.user_role import UserRole
-        existing = self.db.query(UserRole).filter(
-            UserRole.user_id == user_id,
-            UserRole.role_id == role_id
-        ).first()
-        
-        if existing:
-            return False  # Already assigned
-        
-        user_role = UserRole(user_id=user_id, role_id=role_id, assigned_by=assigned_by)
-        self.user_role_repo.create(user_role)
-        return True
-    
-    def remove_role_from_user(self, user_id: int, role_id: str) -> bool:
-        """Remove a role from a user."""
-        return self.user_role_repo.delete_user_role(user_id, role_id)
-    
-    def grant_permission_to_role(self, role_id: str, permission_id: str, granted_by: int = None) -> bool:
-        """Grant a permission to a role."""
-        # Check if role exists and is active
-        role = self.role_repo.get_by_id(role_id)
-        if not role or not role.is_active:
-            raise ValueError("Role not found or inactive")
-        
-        # Check if role already has this permission
-        from app.models.role_permission import RolePermission
-        existing = self.db.query(RolePermission).filter(
-            RolePermission.role_id == role_id,
-            RolePermission.permission_id == permission_id
-        ).first()
-        
-        if existing:
-            return False  # Already granted
-        
-        role_permission = RolePermission(role_id=role_id, permission_id=permission_id, granted_by=granted_by)
-        self.role_permission_repo.create(role_permission)
-        return True
-    
-    def revoke_permission_from_role(self, role_id: str, permission_id: str) -> bool:
-        """Revoke a permission from a role."""
-        # Find and delete the role permission
-        from app.models.role_permission import RolePermission
-        role_permission = self.db.query(RolePermission).filter(
-            RolePermission.role_id == role_id,
-            RolePermission.permission_id == permission_id
-        ).first()
-        
-        if role_permission:
-            self.db.delete(role_permission)
-            self.db.commit()
-            return True
-        return False
+            else:
+                AuthorizationService.log_audit_event(
+                    db=db,
+                    user_id=user.id,
+                    action="ACCESS_DENIED",
+                    permission=own_permission,
+                    resource_type=resource_type,
+                    resource_id=resource_id,
+                    result="DENY",
+                    reason=f"User is not the owner of resource {resource_id}",
+                    request=request,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You can only modify or delete your own resources.",
+                )
+
+        AuthorizationService.log_audit_event(
+            db=db,
+            user_id=user.id,
+            action="ACCESS_DENIED",
+            permission=permission,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            result="DENY",
+            reason=f"Insufficient permissions: requires '{permission}' or ownership",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You don't have permission to access this resource.",
+        )

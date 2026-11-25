@@ -4,15 +4,13 @@ from typing import Tuple, Optional
 from app.modules.document.constants import (
     ALLOWED_EXTENSIONS,
     ALLOWED_MIME_TYPES,
-    MAX_FILE_SIZE_BYTES,
-    BLOCKED_EXTENSIONS
+    MAX_FILE_SIZE_BYTES
 )
 from app.modules.document.exceptions import (
     FileSizeExceededException,
     InvalidFileTypeException,
     CorruptedException
 )
-from app.modules.document.file_detector import FileDetector
 
 
 class FileValidator:
@@ -47,18 +45,12 @@ class FileValidator:
             Lowercase file extension without dot
             
         Raises:
-            InvalidFileTypeException: If extension is not allowed or is blocked
+            InvalidFileTypeException: If extension is not allowed
         """
         if '.' not in filename:
             raise InvalidFileTypeException("File has no extension")
         
         extension = filename.rsplit('.', 1)[-1].lower()
-        
-        # Check for blocked extensions first
-        if extension in BLOCKED_EXTENSIONS:
-            raise InvalidFileTypeException(
-                f"File type '{extension}' is blocked for security reasons"
-            )
         
         if extension not in ALLOWED_EXTENSIONS:
             raise InvalidFileTypeException(
@@ -80,11 +72,9 @@ class FileValidator:
             InvalidFileTypeException: If MIME type is not allowed or doesn't match
         """
         if mime_type not in ALLOWED_MIME_TYPES:
-            # Allow application/octet-stream as fallback
-            if mime_type != 'application/octet-stream':
-                raise InvalidFileTypeException(
-                    f"MIME type '{mime_type}' is not allowed"
-                )
+            raise InvalidFileTypeException(
+                f"MIME type '{mime_type}' is not allowed"
+            )
     
     @staticmethod
     def calculate_checksum(content: bytes) -> str:
@@ -117,12 +107,59 @@ class FileValidator:
         return filename
     
     @staticmethod
+    def validate_magic_bytes(content: bytes, extension: str) -> None:
+        """Validate magic bytes / file signature against expected extension signatures.
+        
+        Args:
+            content: File content as bytes
+            extension: Extracted extension
+            
+        Raises:
+            InvalidFileTypeException: If file signature indicates executable/script or doesn't match extension
+        """
+        # Block known dangerous binary executables and scripts regardless of extension
+        DANGEROUS_SIGNATURES = [
+            b"MZ",                # Windows PE Executable / DLL
+            b"\x7fELF",            # Linux ELF Executable
+            b"\xca\xfe\xba\xbe",   # Java Class / Mach-O Fat Binary
+            b"<?php",             # PHP script
+        ]
+        
+        for signature in DANGEROUS_SIGNATURES:
+            if content.startswith(signature):
+                raise InvalidFileTypeException(
+                    "File signature indicates an executable or script binary, which is prohibited."
+                )
+        
+        # Extension-specific magic byte signatures
+        MAGIC_SIGNATURES = {
+            'pdf': [b"%PDF-"],
+            'png': [b"\x89PNG"],
+            'jpg': [b"\xff\xd8\xff"],
+            'jpeg': [b"\xff\xd8\xff"],
+            'bmp': [b"BM"],
+            'tiff': [b"II*\x00", b"MM\x00*"],
+            'tif': [b"II*\x00", b"MM\x00*"],
+            'docx': [b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"],
+            'xlsx': [b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"],
+            'doc': [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"PK\x03\x04"],
+            'xls': [b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"PK\x03\x04"],
+        }
+        
+        if extension in MAGIC_SIGNATURES:
+            allowed_sigs = MAGIC_SIGNATURES[extension]
+            if not any(content.startswith(sig) for sig in allowed_sigs):
+                raise InvalidFileTypeException(
+                    f"File signature (magic bytes) does not match expected format for extension '{extension}'"
+                )
+
+    @staticmethod
     def validate_file(
         filename: str,
         content: bytes,
         mime_type: str
-    ) -> Tuple[str, str, str, str]:
-        """Validate file completely with enhanced detection.
+    ) -> Tuple[str, str, str]:
+        """Validate file completely.
         
         Args:
             filename: Original filename
@@ -130,11 +167,11 @@ class FileValidator:
             mime_type: MIME type from file
             
         Returns:
-            Tuple of (sanitized_filename, extension, checksum, detected_mime_type)
+            Tuple of (sanitized_filename, extension, checksum)
             
         Raises:
             FileSizeExceededException: If file size exceeds limit
-            InvalidFileTypeException: If file type is not allowed or is blocked
+            InvalidFileTypeException: If file type is not allowed
             CorruptedException: If file is corrupted or empty
         """
         # Validate size
@@ -143,17 +180,11 @@ class FileValidator:
         # Validate and extract extension
         extension = FileValidator.validate_file_extension(filename)
         
-        # Detect file type using magic bytes and MIME type
-        detected_mime_type, detected_extension, category = FileDetector.validate_file_type(
-            filename, content, mime_type
-        )
+        # Validate MIME type
+        FileValidator.validate_mime_type(mime_type, extension)
         
-        # Use detected extension if different from original
-        if detected_extension and detected_extension != extension:
-            extension = detected_extension
-        
-        # Validate MIME type (use detected if available)
-        FileValidator.validate_mime_type(detected_mime_type or mime_type, extension)
+        # Validate magic bytes / file signature
+        FileValidator.validate_magic_bytes(content, extension)
         
         # Calculate checksum
         checksum = FileValidator.calculate_checksum(content)
@@ -161,4 +192,4 @@ class FileValidator:
         # Sanitize filename
         sanitized_filename = FileValidator.sanitize_filename(filename)
         
-        return sanitized_filename, extension, checksum, detected_mime_type
+        return sanitized_filename, extension, checksum

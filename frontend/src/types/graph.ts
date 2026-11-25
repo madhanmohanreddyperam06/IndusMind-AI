@@ -1,4 +1,4 @@
-// Knowledge Graph Types
+/** Knowledge Graph Type Definitions */
 
 export interface GraphNode {
   id: string;
@@ -20,17 +20,36 @@ export interface GraphPath {
   length: number;
 }
 
-export interface GraphSubgraph {
-  center_node: string;
+export interface Subgraph {
   nodes: GraphNode[];
   relationships: GraphRelationship[];
+  center_node: string;
+  depth: number;
 }
 
 export interface EntityConnections {
   entity_id: string;
-  components: GraphNode[];
-  failures: GraphNode[];
+  entity_name: string;
+  connections: {
+    has_component: GraphNode[];
+    failed_due_to: GraphNode[];
+    caused_by: GraphNode[];
+    performed_on: GraphNode[];
+    performed_by: GraphNode[];
+    inspects: GraphNode[];
+    references: GraphNode[];
+    applies_to: GraphNode[];
+    located_in: GraphNode[];
+    assigned_to: GraphNode[];
+    recorded_in: GraphNode[];
+  };
+}
+
+export interface EntityHistory {
+  entity_id: string;
+  entity_name: string;
   maintenance: GraphNode[];
+  failures: GraphNode[];
   inspections: GraphNode[];
   vendors: GraphNode[];
   standards: GraphNode[];
@@ -39,15 +58,15 @@ export interface EntityConnections {
 }
 
 export interface GraphStatistics {
-  node_count: number;
-  relationship_count: number;
-  entity_types: Record<string, number>;
+  total_nodes: number;
+  total_relationships: number;
+  node_types: Record<string, number>;
   relationship_types: Record<string, number>;
-  connected_components: number;
   average_degree: number;
+  connected_components: number;
 }
 
-export interface GraphSyncStatus {
+export interface SyncStatus {
   document_id: string;
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
   nodes_synced: number;

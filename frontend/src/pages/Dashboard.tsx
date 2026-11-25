@@ -1,357 +1,234 @@
-import { useNavigate } from 'react-router-dom';
-import { 
-  FileText, 
-  MessageSquare, 
-  Network, 
-  Wrench, 
-  ShieldCheck, 
-  TrendingUp,
-  ArrowUp,
-  ArrowDown,
-  Clock,
-  CheckCircle,
-  AlertTriangle,
-  Search
-} from 'lucide-react';
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
-interface KPICard {
-  title: string;
-  value: string | number;
-  change: number;
-  icon: any;
-  color: string;
-  link: string;
-}
-
-interface QuickAction {
-  title: string;
-  description: string;
-  icon: any;
-  link: string;
-  color: string;
-}
-
-interface RecentActivity {
-  id: number;
-  action: string;
-  item: string;
-  time: string;
-  type: 'document' | 'query' | 'maintenance' | 'compliance';
-}
-
-function Dashboard() {
-  const navigate = useNavigate();
-
-  const kpiData: KPICard[] = [
-    {
-      title: 'Total Documents',
-      value: '1,247',
-      change: 12.5,
-      icon: FileText,
-      color: 'bg-blue-500',
-      link: '/dashboard/documents',
-    },
-    {
-      title: 'AI Queries Today',
-      value: '234',
-      change: 18.2,
-      icon: MessageSquare,
-      color: 'bg-green-500',
-      link: '/dashboard/copilot',
-    },
-    {
-      title: 'Knowledge Graph Nodes',
-      value: '15,891',
-      change: 8.2,
-      icon: Network,
-      color: 'bg-purple-500',
-      link: '/dashboard/graph',
-    },
-    {
-      title: 'Pending Maintenance',
-      value: '12',
-      change: -5.3,
-      icon: Wrench,
-      color: 'bg-orange-500',
-      link: '/dashboard/maintenance',
-    },
-    {
-      title: 'Compliance Score',
-      value: '94.2%',
-      change: 2.1,
-      icon: ShieldCheck,
-      color: 'bg-emerald-500',
-      link: '/dashboard/compliance',
-    },
-    {
-      title: 'System Health',
-      value: '98.5%',
-      change: 0.5,
-      icon: CheckCircle,
-      color: 'bg-teal-500',
-      link: '/dashboard/analytics',
-    },
-  ];
-
-  const quickActions: QuickAction[] = [
-    {
-      title: 'Upload Document',
-      description: 'Add new industrial documents',
-      icon: FileText,
-      link: '/dashboard/documents',
-      color: 'bg-blue-500',
-    },
-    {
-      title: 'Ask AI Copilot',
-      description: 'Get answers from your knowledge base',
-      icon: MessageSquare,
-      link: '/dashboard/copilot',
-      color: 'bg-green-500',
-    },
-    {
-      title: 'Explore Graph',
-      description: 'Visualize knowledge relationships',
-      icon: Network,
-      link: '/dashboard/graph',
-      color: 'bg-purple-500',
-    },
-    {
-      title: 'Schedule Maintenance',
-      description: 'Plan equipment maintenance',
-      icon: Wrench,
-      link: '/dashboard/maintenance',
-      color: 'bg-orange-500',
-    },
-  ];
-
-  const recentActivity: RecentActivity[] = [
-    { id: 1, action: 'Document uploaded', item: 'SOP-2026-042', time: '2 minutes ago', type: 'document' },
-    { id: 2, action: 'AI query executed', item: 'Pump failure analysis', time: '15 minutes ago', type: 'query' },
-    { id: 3, action: 'Maintenance completed', item: 'Compressor C204', time: '1 hour ago', type: 'maintenance' },
-    { id: 4, action: 'Compliance audit passed', item: 'Safety standards', time: '2 hours ago', type: 'compliance' },
-    { id: 5, action: 'Knowledge graph updated', item: 'Equipment relationships', time: '3 hours ago', type: 'document' },
-    { id: 6, action: 'AI query executed', item: 'Boiler inspection requirements', time: '4 hours ago', type: 'query' },
-  ];
-
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case 'document':
-        return FileText;
-      case 'query':
-        return MessageSquare;
-      case 'maintenance':
-        return Wrench;
-      case 'compliance':
-        return ShieldCheck;
-      default:
-        return Clock;
-    }
-  };
-
-  const getActivityColor = (type: string) => {
-    switch (type) {
-      case 'document':
-        return 'bg-blue-100 text-blue-600';
-      case 'query':
-        return 'bg-green-100 text-green-600';
-      case 'maintenance':
-        return 'bg-orange-100 text-orange-600';
-      case 'compliance':
-        return 'bg-emerald-100 text-emerald-600';
-      default:
-        return 'bg-gray-100 text-gray-600';
-    }
-  };
+const Dashboard: React.FC = () => {
+  const { user, hasPermission, hasRole } = useAuth();
+  const roleName = user?.roles?.[0]?.name || 'Viewer';
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3">
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-indigo-800 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-slate-900">Dashboard</h1>
-          <p className="text-xs md:text-sm text-slate-500">Welcome to IndusMind AI Platform</p>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            Welcome back, {user?.full_name || 'User'}
+          </h1>
+          <p className="text-indigo-100 text-sm mt-1">
+            IndusMind AI Enterprise Platform — Role: <span className="font-semibold text-white underline">{roleName}</span>
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="relative w-full md:w-auto">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search..."
-              className="pl-10 pr-4 py-2 border border-slate-300 rounded-lg text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-        {kpiData.map((kpi, index) => {
-          const Icon = kpi.icon;
-          return (
-            <button
-              key={index}
-              onClick={() => navigate(kpi.link)}
-              className="bg-white rounded-lg border border-slate-200 p-3 md:p-4 hover:shadow-md transition-shadow text-left"
+        <div className="flex items-center space-x-3">
+          {hasPermission('document.upload') && (
+            <Link
+              to="/documents?upload=true"
+              className="px-4 py-2 bg-white text-indigo-700 rounded-lg text-xs font-bold shadow-sm hover:bg-indigo-50 transition-colors"
             >
-              <div className="flex items-center justify-between mb-2 md:mb-3">
-                <div className={`p-1.5 md:p-2 rounded-lg ${kpi.color}`}>
-                  <Icon className="h-4 w-4 md:h-5 md:w-5 text-white" />
-                </div>
-                <div className={`flex items-center gap-1 ${kpi.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {kpi.change >= 0 ? <ArrowUp className="h-2.5 w-2.5 md:h-3 md:w-3" /> : <ArrowDown className="h-2.5 w-2.5 md:h-3 md:w-3" />}
-                  <span className="text-xs font-medium">{Math.abs(kpi.change)}%</span>
-                </div>
-              </div>
-              <h3 className="text-xs text-slate-500 mb-0.5 md:mb-1 truncate">{kpi.title}</h3>
-              <p className="text-sm md:text-xl font-bold text-slate-900">{kpi.value}</p>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Quick Actions */}
-      <div>
-        <h2 className="text-base md:text-lg font-semibold text-slate-900 mb-3 md:mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-          {quickActions.map((action, index) => {
-            const Icon = action.icon;
-            return (
-              <button
-                key={index}
-                onClick={() => navigate(action.link)}
-                className="bg-white rounded-lg border border-slate-200 p-4 md:p-6 hover:shadow-md transition-shadow text-left group"
-              >
-                <div className={`p-2 md:p-3 rounded-lg ${action.color} mb-3 md:mb-4 group-hover:scale-110 transition-transform`}>
-                  <Icon className="h-5 w-5 md:h-6 md:w-6 text-white" />
-                </div>
-                <h3 className="text-sm md:font-semibold text-slate-900 mb-1">{action.title}</h3>
-                <p className="text-xs md:text-sm text-slate-500">{action.description}</p>
-              </button>
-            );
-          })}
+              + Quick Upload
+            </Link>
+          )}
+          {hasPermission('ai.chat') && (
+            <Link
+              to="/ai-copilot"
+              className="px-4 py-2 bg-indigo-500 text-white rounded-lg text-xs font-bold shadow-sm hover:bg-indigo-400 transition-colors border border-indigo-400"
+            >
+              Ask AI Copilot
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* Recent Activity */}
-      <div className="bg-white rounded-lg border border-slate-200 p-4 md:p-6">
-        <div className="flex items-center justify-between mb-3 md:mb-4">
-          <h2 className="text-base md:text-lg font-semibold text-slate-900">Recent Activity</h2>
-          <button
-            onClick={() => navigate('/dashboard/analytics')}
-            className="text-xs md:text-sm text-blue-600 hover:text-blue-700 font-medium"
-          >
-            View All
-          </button>
-        </div>
-        <div className="space-y-2 md:space-y-3">
-          {recentActivity.map((activity) => {
-            const Icon = getActivityIcon(activity.type);
-            return (
-              <div key={activity.id} className="flex items-start gap-3 md:gap-4 p-2 md:p-3 hover:bg-slate-50 rounded-lg transition-colors">
-                <div className={`p-1.5 md:p-2 rounded-lg ${getActivityColor(activity.type)}`}>
-                  <Icon className="h-3 w-3 md:h-4 md:w-4" />
+      {/* Role-Specific Composed Widgets */}
+      {/* ------------------------------------------------------------- */}
+      {/* SUPER ADMINISTRATOR DASHBOARD WIDGETS */}
+      {/* ------------------------------------------------------------- */}
+      {hasRole('Super Administrator') && (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold text-gray-900">System & Security Monitoring</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">System Health</div>
+              <div className="text-2xl font-extrabold text-green-600">99.98%</div>
+              <div className="text-xs text-gray-400">All microservices operational</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Total Users</div>
+              <div className="text-2xl font-extrabold text-gray-900">142</div>
+              <div className="text-xs text-green-600">↑ 12 active today</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Total Documents</div>
+              <div className="text-2xl font-extrabold text-gray-900">1,248</div>
+              <div className="text-xs text-gray-400">98% processed</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Audit Events</div>
+              <div className="text-2xl font-extrabold text-indigo-600">3,420</div>
+              <div className="text-xs text-gray-400">0 security flags</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-gray-900">Knowledge Statistics & AI Usage</h3>
+              <div className="space-y-3 text-xs">
+                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                  <span className="text-gray-600">Extracted Entities</span>
+                  <span className="font-bold text-gray-900">24,580</span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs md:text-sm text-slate-700">
-                    <span className="font-medium">{activity.action}</span>: <span className="truncate">{activity.item}</span>
-                  </p>
-                  <p className="text-xs text-slate-500">{activity.time}</p>
+                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                  <span className="text-gray-600">Extracted Relationships</span>
+                  <span className="font-bold text-gray-900">68,200</span>
+                </div>
+                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                  <span className="text-gray-600">Knowledge Graph Nodes</span>
+                  <span className="font-bold text-gray-900">18,900</span>
+                </div>
+                <div className="flex justify-between p-2 bg-gray-50 rounded">
+                  <span className="text-gray-600">AI Tokens Processed</span>
+                  <span className="font-bold text-indigo-600">1.4M / month</span>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </div>
+            </div>
 
-      {/* System Status */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-        <div className="bg-white rounded-lg border border-slate-200 p-4 md:p-6">
-          <div className="flex items-center gap-3 mb-3 md:mb-4">
-            <div className="p-2 bg-green-100 rounded-lg">
-              <CheckCircle className="h-4 w-4 md:h-5 md:w-5 text-green-600" />
-            </div>
-            <h3 className="text-sm md:font-semibold text-slate-900">System Status</h3>
-          </div>
-          <div className="space-y-2 md:space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">API Server</span>
-              <span className="text-xs md:text-sm font-medium text-green-600">Operational</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">Database</span>
-              <span className="text-xs md:text-sm font-medium text-green-600">Operational</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">AI Services</span>
-              <span className="text-xs md:text-sm font-medium text-green-600">Operational</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">Knowledge Graph</span>
-              <span className="text-xs md:text-sm font-medium text-green-600">Operational</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg border border-slate-200 p-4 md:p-6">
-          <div className="flex items-center gap-3 mb-3 md:mb-4">
-            <div className="p-2 bg-blue-100 rounded-lg">
-              <TrendingUp className="h-4 w-4 md:h-5 md:w-5 text-blue-600" />
-            </div>
-            <h3 className="text-sm md:font-semibold text-slate-900">Weekly Summary</h3>
-          </div>
-          <div className="space-y-2 md:space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">Documents Processed</span>
-              <span className="text-xs md:text-sm font-medium text-slate-900">127</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">AI Queries</span>
-              <span className="text-xs md:text-sm font-medium text-slate-900">1,842</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">Maintenance Tasks</span>
-              <span className="text-xs md:text-sm font-medium text-slate-900">23</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-xs md:text-sm text-slate-500">Compliance Audits</span>
-              <span className="text-xs md:text-sm font-medium text-slate-900">5</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg border border-slate-200 p-4 md:p-6">
-          <div className="flex items-center gap-3 mb-3 md:mb-4">
-            <div className="p-2 bg-orange-100 rounded-lg">
-              <AlertTriangle className="h-4 w-4 md:h-5 md:w-5 text-orange-600" />
-            </div>
-            <h3 className="text-sm md:font-semibold text-slate-900">Alerts</h3>
-          </div>
-          <div className="space-y-2 md:space-y-3">
-            <div className="flex items-start gap-2">
-              <div className="w-1.5 h-1.5 md:w-2 md:h-2 mt-1 md:mt-1.5 rounded-full bg-red-500" />
-              <div>
-                <p className="text-xs md:text-sm font-medium text-slate-900">Pump P101 Maintenance Overdue</p>
-                <p className="text-xs text-slate-500">3 days overdue</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <div className="w-1.5 h-1.5 md:w-2 md:h-2 mt-1 md:mt-1.5 rounded-full bg-orange-500" />
-              <div>
-                <p className="text-xs md:text-sm font-medium text-slate-900">Environmental Permit Expiring</p>
-                <p className="text-xs text-slate-500">Expires in 15 days</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <div className="w-1.5 h-1.5 md:w-2 md:h-2 mt-1 md:mt-1.5 rounded-full bg-yellow-500" />
-              <div>
-                <p className="text-xs md:text-sm font-medium text-slate-900">Quality Audit Pending</p>
-                <p className="text-xs text-slate-500">Due in 30 days</p>
+            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-gray-900">Recent Security & Audit Events</h3>
+              <div className="space-y-2 text-xs font-mono">
+                <div className="p-2 border-l-2 border-green-500 bg-gray-50">
+                  [SUCCESS] ROLE_ASSIGNED - Super Admin assigned Knowledge Manager role to User #4
+                </div>
+                <div className="p-2 border-l-2 border-blue-500 bg-gray-50">
+                  [SUCCESS] LOGIN - User admin@indusmind.ai logged in
+                </div>
+                <div className="p-2 border-l-2 border-red-500 bg-gray-50">
+                  [DENY] ACCESS_DENIED - Contributor attempted access to /admin/users
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* ADMINISTRATOR DASHBOARD WIDGETS */}
+      {/* ------------------------------------------------------------- */}
+      {hasRole('Administrator') && !hasRole('Super Administrator') && (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold text-gray-900">Operational Overview</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">System Overview</div>
+              <div className="text-xl font-bold text-green-600">Healthy</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Document Statistics</div>
+              <div className="text-xl font-bold text-gray-900">1,248 Docs</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">User Accounts</div>
+              <div className="text-xl font-bold text-gray-900">142 Users</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* KNOWLEDGE MANAGER DASHBOARD WIDGETS */}
+      {/* ------------------------------------------------------------- */}
+      {hasRole('Knowledge Manager') && (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold text-gray-900">Knowledge Lifecycle & Graph Management</h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Pending Extraction</div>
+              <div className="text-2xl font-extrabold text-amber-600">14 Docs</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Extracted Entities</div>
+              <div className="text-2xl font-extrabold text-gray-900">24,580</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Relationships</div>
+              <div className="text-2xl font-extrabold text-gray-900">68,200</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Avg Extraction Confidence</div>
+              <div className="text-2xl font-extrabold text-green-600">94.2%</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* ANALYST DASHBOARD WIDGETS */}
+      {/* ------------------------------------------------------------- */}
+      {hasRole('Analyst') && (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold text-gray-900">Industrial Analysis & Search Insights</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Search Activity</div>
+              <div className="text-2xl font-extrabold text-indigo-600">420 Queries</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">AI Copilot Insights</div>
+              <div className="text-2xl font-extrabold text-gray-900">89 Reports</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Exported Analytics</div>
+              <div className="text-2xl font-extrabold text-gray-900">34 Files</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* CONTRIBUTOR DASHBOARD WIDGETS */}
+      {/* ------------------------------------------------------------- */}
+      {hasRole('Contributor') && (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold text-gray-900">My Workspace & Documents</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">My Uploads</div>
+              <div className="text-2xl font-extrabold text-indigo-600">18 Documents</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Processing Status</div>
+              <div className="text-2xl font-extrabold text-green-600">Completed</div>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
+              <div className="text-xs font-medium text-gray-500 uppercase">Quick Actions</div>
+              <Link to="/documents?upload=true" className="text-xs font-bold text-indigo-600 hover:underline block pt-1">
+                + Upload New Manual/Report →
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* VIEWER DASHBOARD WIDGETS */}
+      {/* ------------------------------------------------------------- */}
+      {hasRole('Viewer') && (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold text-gray-900">Knowledge Platform Read-Only Portal</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-2">
+              <div className="text-xs font-medium text-gray-500 uppercase">Available Knowledge Base</div>
+              <div className="text-2xl font-extrabold text-gray-900">1,248 Manuals & Reports</div>
+              <p className="text-xs text-gray-500">Access permitted industrial documents and search graph entities.</p>
+            </div>
+            <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-2">
+              <div className="text-xs font-medium text-gray-500 uppercase">AI Copilot Search</div>
+              <div className="text-2xl font-extrabold text-indigo-600">Active</div>
+              <p className="text-xs text-gray-500">Query intelligence database using natural language AI chat.</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
-}
+};
 
 export default Dashboard;

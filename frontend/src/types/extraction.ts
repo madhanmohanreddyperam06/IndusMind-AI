@@ -1,72 +1,27 @@
-// Knowledge Extraction Types
+/** Knowledge Extraction Type Definitions */
+
+export interface Entity {
+  id: number;
+  entity_type: string;
+  entity_name: string;
+  normalized_name: string;
+  confidence: number;
+  document_id: number;
+  page_number?: number;
+  context?: string;
+  metadata?: Record<string, any>;
+  created_at: string;
+}
 
 export interface ExtractedEntity {
   id: number;
-  document_id: number;
+  entity_type: string;
   entity_name: string;
-  entity_type: EntityType;
+  normalized_name: string;
   confidence: number;
-  properties?: Record<string, any>;
-  occurrence_count: number;
-  first_occurrence_page?: number;
-  created_at: string;
-}
-
-export type EntityType =
-  | 'Equipment'
-  | 'Component'
-  | 'Failure'
-  | 'Cause'
-  | 'MaintenanceActivity'
-  | 'Inspection'
-  | 'WorkOrder'
-  | 'Regulation'
-  | 'Standard'
-  | 'DocumentReference'
-  | 'Person'
-  | 'Department'
-  | 'Organization'
-  | 'Vendor'
-  | 'Location'
-  | 'Measurement'
-  | 'Date'
-  | 'ProcessParameter'
-  | 'Risk'
-  | 'Safety'
-  | 'Quality';
-
-export interface ExtractedRelationship {
-  id: number;
   document_id: number;
-  source_entity: string;
-  target_entity: string;
-  relationship_type: RelationshipType;
-  confidence: number;
-  properties?: Record<string, any>;
-  evidence_count: number;
-  created_at: string;
-}
-
-export type RelationshipType =
-  | 'HAS_COMPONENT'
-  | 'FAILED_DUE_TO'
-  | 'CAUSED_BY'
-  | 'PERFORMED_ON'
-  | 'PERFORMED_BY'
-  | 'INSPECTS'
-  | 'REFERENCES'
-  | 'APPLIES_TO'
-  | 'LOCATED_IN'
-  | 'ASSIGNED_TO'
-  | 'RECORDED_IN';
-
-export interface ExtractionStatistics {
-  total_entities: number;
-  total_relationships: number;
-  entity_type_distribution: Record<EntityType, number>;
-  relationship_type_distribution: Record<RelationshipType, number>;
-  average_confidence: number;
-  documents_processed: number;
+  page_number?: number;
+  context?: string;
 }
 
 export interface EntityAlias {
@@ -74,7 +29,7 @@ export interface EntityAlias {
   entity_id: number;
   alias: string;
   confidence: number;
-  created_at: string;
+  source: string;
 }
 
 export interface EntityOccurrence {
@@ -82,9 +37,36 @@ export interface EntityOccurrence {
   entity_id: number;
   document_id: number;
   page_number?: number;
-  context: string;
+  position_start?: number;
+  position_end?: number;
+  context?: string;
   confidence: number;
+}
+
+export interface Relationship {
+  id: number;
+  relationship_type: string;
+  source_entity_id: number;
+  target_entity_id: number;
+  confidence: number;
+  document_id: number;
+  page_number?: number;
+  context?: string;
+  metadata?: Record<string, any>;
   created_at: string;
+}
+
+export interface ExtractedRelationship {
+  id: number;
+  relationship_type: string;
+  source_entity_id: number;
+  target_entity_id: number;
+  source_entity_name: string;
+  target_entity_name: string;
+  confidence: number;
+  document_id: number;
+  page_number?: number;
+  context?: string;
 }
 
 export interface RelationshipEvidence {
@@ -92,9 +74,24 @@ export interface RelationshipEvidence {
   relationship_id: number;
   document_id: number;
   page_number?: number;
-  context: string;
+  context?: string;
   confidence: number;
-  created_at: string;
+}
+
+export interface ExtractionResult {
+  document_id: number;
+  entities: Entity[];
+  relationships: Relationship[];
+  processing_time_ms: number;
+  timestamp: string;
+}
+
+export interface ExtractionStatistics {
+  total_entities: number;
+  total_relationships: number;
+  entity_types: Record<string, number>;
+  relationship_types: Record<string, number>;
+  average_confidence: number;
 }
 
 export interface PaginatedResponse<T> {

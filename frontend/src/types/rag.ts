@@ -1,12 +1,10 @@
-// RAG Engine Types
+/** RAG Engine Type Definitions */
 
 export interface Citation {
   document_id: string;
   chunk_id: string;
-  page_number?: number;
-  section?: string;
-  text_preview: string;
   confidence: number;
+  text?: string;
 }
 
 export interface ConfidenceScores {
@@ -29,63 +27,50 @@ export interface GenerationStatistics {
 
 export interface GenerationResponse {
   answer: string;
-  summary: string;
-  citations: Citation[];
-  supporting_documents: string[];
-  related_entities: Entity[];
-  related_relationships: Relationship[];
+  summary?: string;
   confidence: ConfidenceScores;
-  follow_up_questions: string[];
+  citations: Citation[];
   statistics: GenerationStatistics;
+  supporting_documents?: string[];
+  related_entities?: string[];
+  related_relationships?: string[];
+  follow_up_questions?: string[];
   conversation_id?: string;
 }
 
 export interface GenerationRequest {
   question: string;
-  context_package: ContextPackage;
+  context_package: {
+    question: string;
+    retrieved_chunks: Array<{
+      chunk_id: string;
+      document_id: string;
+      text: string;
+      score: number;
+      page_number?: number;
+      section?: string;
+    }>;
+    entities?: Array<{
+      name: string;
+      type: string;
+      confidence: number;
+    }>;
+    relationships?: Array<{
+      source: string;
+      target: string;
+      type: string;
+      confidence: number;
+    }>;
+    graph_context?: {
+      graph_density: number;
+      node_count: number;
+      edge_count: number;
+    };
+  };
+  conversation_id?: string;
   provider?: string;
   temperature?: number;
   max_tokens?: number;
-  conversation_id?: string;
-}
-
-export interface ContextPackage {
-  question: string;
-  retrieved_chunks: RetrievedChunk[];
-  entities: Entity[];
-  relationships: Relationship[];
-  graph_context?: GraphContext;
-}
-
-export interface RetrievedChunk {
-  chunk_id: string;
-  document_id: string;
-  text: string;
-  score: number;
-  page_number?: number;
-  section?: string;
-  metadata?: Record<string, any>;
-}
-
-export interface Entity {
-  name: string;
-  type: string;
-  confidence: number;
-  properties?: Record<string, any>;
-}
-
-export interface Relationship {
-  source: string;
-  target: string;
-  type: string;
-  confidence: number;
-  properties?: Record<string, any>;
-}
-
-export interface GraphContext {
-  graph_density: number;
-  node_count: number;
-  edge_count: number;
 }
 
 export interface Conversation {
@@ -99,7 +84,7 @@ export interface Conversation {
   message_count: number;
 }
 
-export interface ConversationMessage {
+export interface Message {
   id: number;
   conversation_id: string;
   role: 'user' | 'assistant' | 'system';
@@ -118,14 +103,8 @@ export interface ProviderInfo {
 }
 
 export interface HealthCheckResponse {
-  status: string;
+  status: 'healthy' | 'unhealthy';
   providers: Record<string, boolean>;
   database: boolean;
   timestamp: number;
-}
-
-export interface StreamingChunk {
-  chunk: string;
-  is_final: boolean;
-  done: boolean;
 }
