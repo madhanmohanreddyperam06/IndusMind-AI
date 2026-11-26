@@ -15,21 +15,7 @@
 [![Embeddings](https://img.shields.io/badge/Embeddings-BGE--Small--EN--v1.5-8B5CF6?style=flat-square)](https://huggingface.co/BAAI/bge-small-en-v1.5)
 [![License](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](#12-license)
 ---
-
-[Overview](#1-platform-overview) ·
-[Architecture](#2-system-architecture) ·
-[Tech Stack](#3-technology-stack) ·
-[Pipelines & Charts](#4-intelligence-pipelines-and-visualizations) ·
-[Classifications](#5-domain-classifications-and-taxonomies) ·
-[RBAC Matrix](#6-security-and-rbac-authorization) ·
-[Audit & Status](#7-implementation-status-and-audit) ·
-[API Reference](#8-api-reference) ·
-[Quick Start](#9-getting-started-and-operations) ·
-[Structure](#10-project-structure-and-database-schema)
-
-</div>
-
----
+An enterprise-grade industrial knowledge intelligence platform designed to transform engineering documents into connected, searchable and actionable knowledge.
 
 ## 1. Platform Overview
 
@@ -37,14 +23,14 @@
 
 | Capability Domain | Core Functionality | Backing Engine | Runtime State |
 |---|---|---|---|
-| **Identity & Governance** | JWT authentication, bcrypt hashing, 6 production roles, 42 granular permissions, audit trail | FastAPI + MySQL + SQLAlchemy | 🟢 **Active** |
-| **Document Management** | Single/batch upload, SHA-256 deduplication, metadata tagging, soft delete, download | Local Storage / MinIO + MySQL | 🟢 **Active** |
-| **Document Intelligence** | Multi-format parsing, layout analysis, table/image extraction, canonical normalization | `pdfplumber`, `python-docx`, `pandas`, `Pillow` | 🟢 **Active** |
-| **Knowledge Extraction** | 21 industrial entity extractors, 11 relationship extractors, parallel orchestration | spaCy 3.7 + Regex + Dictionaries | 🟡 **Built (Standby in `main.py`)** |
-| **Knowledge Graph** | MySQL-to-Neo4j builder, incremental/full sync, shortest path & equipment subgraphs | Neo4j 5.14 (`bolt://`) | 🟡 **Built (Standby in `main.py`)** |
-| **Semantic Embeddings** | 4 chunking strategies, 384-dim `BAAI/bge-small-en-v1.5` vectors, HNSW indexing | SentenceTransformers + Qdrant | 🟡 **Built (Standby in `main.py`)** |
-| **Hybrid Retrieval** | Query intent analysis, domain acronym expansion, 4-source parallel search & RRF/weighted ranker | Vector + Graph + BM25 + Metadata | 🟡 **Built (Standby in `main.py`)** |
-| **RAG Generation Engine** | Multi-provider LLM factory, SSE streaming, citation manager, hallucination guard | Gemini / OpenAI / Ollama / Mock | 🟡 **Built (Standby in `main.py`)** |
+| **Identity & Governance** | JWT authentication, bcrypt hashing, 6 production roles, 42 granular permissions, audit trail | FastAPI + MySQL + SQLAlchemy | **Active** |
+| **Document Management** | Single/batch upload, SHA-256 deduplication, metadata tagging, soft delete, download | Local Storage / MinIO + MySQL | **Active** |
+| **Document Intelligence** | Multi-format parsing, layout analysis, table/image extraction, canonical normalization | `pdfplumber`, `python-docx`, `pandas`, `Pillow` | **Active** |
+| **Knowledge Extraction** | 21 industrial entity extractors, 11 relationship extractors, parallel orchestration | spaCy 3.7 + Regex + Dictionaries | **Built (Standby in `main.py`)** |
+| **Knowledge Graph** | MySQL-to-Neo4j builder, incremental/full sync, shortest path & equipment subgraphs | Neo4j 5.14 (`bolt://`) | **Built (Standby in `main.py`)** |
+| **Semantic Embeddings** | 4 chunking strategies, 384-dim `BAAI/bge-small-en-v1.5` vectors, HNSW indexing | SentenceTransformers + Qdrant | **Built (Standby in `main.py`)** |
+| **Hybrid Retrieval** | Query intent analysis, domain acronym expansion, 4-source parallel search & RRF/weighted ranker | Vector + Graph + BM25 + Metadata | **Built (Standby in `main.py`)** |
+| **RAG Generation Engine** | Multi-provider LLM factory, SSE streaming, citation manager, hallucination guard | Gemini / OpenAI / Ollama / Mock | **Built (Standby in `main.py`)** |
 
 ---
 
@@ -453,38 +439,38 @@ xychart-beta
 
 | Functional Module | Router Prefix | Endpoints | Test Files / Tests | `main.py` Status | Implementation Notes |
 |---|---|---|---|---|---|
-| **System & Health** | `/` | `2` | — | 🟢 **Active** | Root info + health check (`/docs`, `/redoc`) |
-| **Authentication** | `/api/v1/auth` | `3` | *(covered in RBAC)* | 🟢 **Active** | JWT login, registration (auto `Contributor`), `/me` |
-| **RBAC & Admin** | `/api/v1` | `11` | `1` file / `9` tests | 🟢 **Active** | Users, role assignments, permissions, audit logs |
-| **Document Management** | `/api/v1/documents` | `8` | `1` file / `5` tests | 🟢 **Active** | Upload, batch upload, filter/search, ownership-guarded CRUD |
-| **Document Processing** | `/api/v1/document-processing` | `5` | `—` *(parsers & queue built)* | 🟢 **Active** | 6 format parsers, layout analyzer, normalizer, stats |
-| **Knowledge Extraction** | `/api/v1/knowledge-extraction` | `8` | `3` files / `53` tests | 🟡 **Commented Out** | 21 entity + 11 relationship extractors, parallel orchestrators |
-| **Knowledge Graph** | `/api/v1/graph` | `23` | `4` files / `63` tests | 🟡 **Commented Out** | Neo4j builder, incremental/full sync, shortest path & subgraphs |
-| **Embedding Pipeline** | `/api/v1/embeddings` | `19` | `5` files / `90` tests | 🟡 **Commented Out** | 4 chunkers, `bge-small-en-v1.5`, Qdrant collections & search |
-| **Hybrid Retrieval** | `/api/v1/retrieval` | `9` | `4` files / `58` tests | 🟡 **Commented Out** | Query analyzer/expander + 4-source parallel ranker |
-| **RAG Engine** | `/api/v1/rag` | `12` | `7` files / `52` tests | 🟡 **Commented Out** | Streaming SSE, multi-LLM factory, hallucination guard, memory |
+| **System & Health** | `/` | `2` | — | **Active** | Root info + health check (`/docs`, `/redoc`) |
+| **Authentication** | `/api/v1/auth` | `3` | *(covered in RBAC)* | **Active** | JWT login, registration (auto `Contributor`), `/me` |
+| **RBAC & Admin** | `/api/v1` | `11` | `1` file / `9` tests | **Active** | Users, role assignments, permissions, audit logs |
+| **Document Management** | `/api/v1/documents` | `8` | `1` file / `5` tests | **Active** | Upload, batch upload, filter/search, ownership-guarded CRUD |
+| **Document Processing** | `/api/v1/document-processing` | `5` | `—` *(parsers & queue built)* | **Active** | 6 format parsers, layout analyzer, normalizer, stats |
+| **Knowledge Extraction** | `/api/v1/knowledge-extraction` | `8` | `3` files / `53` tests | **Commented Out** | 21 entity + 11 relationship extractors, parallel orchestrators |
+| **Knowledge Graph** | `/api/v1/graph` | `23` | `4` files / `63` tests | **Commented Out** | Neo4j builder, incremental/full sync, shortest path & subgraphs |
+| **Embedding Pipeline** | `/api/v1/embeddings` | `19` | `5` files / `90` tests |  **Commented Out** | 4 chunkers, `bge-small-en-v1.5`, Qdrant collections & search |
+| **Hybrid Retrieval** | `/api/v1/retrieval` | `9` | `4` files / `58` tests | **Commented Out** | Query analyzer/expander + 4-source parallel ranker |
+| **RAG Engine** | `/api/v1/rag` | `12` | `7` files / `52` tests | **Commented Out** | Streaming SSE, multi-LLM factory, hallucination guard, memory |
 | **Total** | **11 Routers** | **100** | **25 files / 330 tests** | **29 Active / 71 Standby** | Activate standby routers in `backend/main.py` under Python 3.11 |
 
 ### Frontend Pages & Navigation Matrix
 
 | Route Path | Component File | Permission Gate | UI Status | Description |
 |---|---|---|---|---|
-| `/` | `Landing.tsx` | Public | 🟢 **Implemented** | Product overview and entry CTAs |
-| `/signin`, `/signup` | `SignIn.tsx`, `SignUp.tsx` | Public | 🟢 **Implemented** | JWT authentication forms |
-| `/dashboard` | `Dashboard.tsx` | Authenticated | 🟢 **Implemented** | Role-tailored KPI widgets across all 6 roles |
-| `/documents` | `Documents.tsx` | `document.view` | 🟢 **Implemented** | Upload modal, search/filter, processing modal, stats modal, download/delete |
-| `/documents/:documentId` | `DocumentDetails.tsx` | `document.view` | 🟢 **Implemented** | Entities (21 types), Relationships, and Extraction Statistics tabs |
-| `/profile` | `Profile.tsx` | `profile.view` | 🟢 **Implemented** | User profile and account details |
-| `/admin/users` | `admin/Users.tsx` | `user.view` | 🟢 **Implemented** | User list, search, status toggle, role assignment |
-| `/admin/roles` | `admin/Roles.tsx` | `role.view` | 🟢 **Implemented** | Role inspector and permission matrix editor |
-| `/admin/permissions` | `admin/Permissions.tsx` | `permission.view` | 🟢 **Implemented** | Filterable permission catalog |
-| `/admin/audit-logs` | `admin/AuditLogs.tsx` | `audit.view` | 🟢 **Implemented** | Security and authorization event viewer |
-| `/forbidden` | `Forbidden.tsx` | Authenticated | 🟢 **Implemented** | Unauthorized access fallback page |
-| `/knowledge-graph` | `KnowledgeGraph.tsx` | `graph.view` | ⚪ **Placeholder** | Heading stub — needs interactive graph canvas connected to `/api/v1/graph/*` |
-| `/ai-copilot` | `AICopilot.tsx` | `ai.chat` | ⚪ **Placeholder** | Heading stub — needs streaming RAG chat UI connected to `/api/v1/rag/generate/stream` |
-| `/maintenance` | `Maintenance.tsx` | `analytics.view` | ⚪ **Placeholder** | Heading stub — needs equipment maintenance & failure timeline UI |
-| `/compliance` | `Compliance.tsx` | `analytics.view` | ⚪ **Placeholder** | Heading stub — needs regulatory standards compliance matrix |
-| `/settings` | `Settings.tsx` | `settings.view` | ⚪ **Placeholder** | Heading stub — needs LLM provider, chunking, and sync controls |
+| `/` | `Landing.tsx` | Public | **Implemented** | Product overview and entry CTAs |
+| `/signin`, `/signup` | `SignIn.tsx`, `SignUp.tsx` | Public | **Implemented** | JWT authentication forms |
+| `/dashboard` | `Dashboard.tsx` | Authenticated | **Implemented** | Role-tailored KPI widgets across all 6 roles |
+| `/documents` | `Documents.tsx` | `document.view` | **Implemented** | Upload modal, search/filter, processing modal, stats modal, download/delete |
+| `/documents/:documentId` | `DocumentDetails.tsx` | `document.view` | **Implemented** | Entities (21 types), Relationships, and Extraction Statistics tabs |
+| `/profile` | `Profile.tsx` | `profile.view` | **Implemented** | User profile and account details |
+| `/admin/users` | `admin/Users.tsx` | `user.view` | **Implemented** | User list, search, status toggle, role assignment |
+| `/admin/roles` | `admin/Roles.tsx` | `role.view` | **Implemented** | Role inspector and permission matrix editor |
+| `/admin/permissions` | `admin/Permissions.tsx` | `permission.view` | **Implemented** | Filterable permission catalog |
+| `/admin/audit-logs` | `admin/AuditLogs.tsx` | `audit.view` | **Implemented** | Security and authorization event viewer |
+| `/forbidden` | `Forbidden.tsx` | Authenticated | **Implemented** | Unauthorized access fallback page |
+| `/knowledge-graph` | `KnowledgeGraph.tsx` | `graph.view` | **Placeholder** | Heading stub — needs interactive graph canvas connected to `/api/v1/graph/*` |
+| `/ai-copilot` | `AICopilot.tsx` | `ai.chat` | **Placeholder** | Heading stub — needs streaming RAG chat UI connected to `/api/v1/rag/generate/stream` |
+| `/maintenance` | `Maintenance.tsx` | `analytics.view` | **Placeholder** | Heading stub — needs equipment maintenance & failure timeline UI |
+| `/compliance` | `Compliance.tsx` | `analytics.view` | **Placeholder** | Heading stub — needs regulatory standards compliance matrix |
+| `/settings` | `Settings.tsx` | `settings.view` | **Placeholder** | Heading stub — needs LLM provider, chunking, and sync controls |
 
 > **Note:** `Layout.tsx` also includes sidebar links for `/knowledge-extraction`, `/search/semantic`, `/search/hybrid`, `/analytics`, and `/system-health`, which do not yet have corresponding `<Route>` entries in `App.tsx`.
 
@@ -495,7 +481,7 @@ xychart-beta
 Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `http://localhost:8000/redoc`. Expand any domain below to inspect the exact endpoints implemented in the backend routers.
 
 <details>
-<summary><b>🟢 Active Endpoints — System, Authentication & RBAC (16 Endpoints)</b></summary>
+<summary><b> Active Endpoints — System, Authentication & RBAC (16 Endpoints)</b></summary>
 
 | Domain | Method | Endpoint | Permission / Auth | Purpose |
 |---|---|---|---|---|
@@ -519,7 +505,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 </details>
 
 <details>
-<summary><b>🟢 Active Endpoints — Document Management & Processing (13 Endpoints)</b></summary>
+<summary><b> Active Endpoints — Document Management & Processing (13 Endpoints)</b></summary>
 
 | Domain | Method | Endpoint | Permission / Ownership | Purpose |
 |---|---|---|---|---|
@@ -540,7 +526,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 </details>
 
 <details>
-<summary><b>🟡 Standby Endpoints — Knowledge Extraction & Knowledge Graph (31 Endpoints)</b></summary>
+<summary><b> Standby Endpoints — Knowledge Extraction & Knowledge Graph (31 Endpoints)</b></summary>
 
 | Domain | Method | Endpoint | Purpose |
 |---|---|---|---|
@@ -579,7 +565,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 </details>
 
 <details>
-<summary><b>🟡 Standby Endpoints — Embeddings, Hybrid Retrieval & RAG Engine (40 Endpoints)</b></summary>
+<summary><b> Standby Endpoints — Embeddings, Hybrid Retrieval & RAG Engine (40 Endpoints)</b></summary>
 
 | Domain | Method | Endpoint | Purpose |
 |---|---|---|---|
@@ -805,13 +791,13 @@ AI-powered Industrial Knowledge Intelligence Platform/
 
 | Phase | Initiative | Backend Status | Frontend Status | Next Action |
 |---|---|---|---|---|
-| **Phase 1** | Core Auth, RBAC & Document Processing | 🟢 **Active** | 🟢 **Complete** | Production hardening & MinIO streaming |
-| **Phase 2** | 21-Entity / 11-Relationship NLP Extraction | 🟡 **Code Complete** | 🟢 **Viewer Ready** (`DocumentDetails.tsx`) | Uncomment router in `backend/main.py` |
-| **Phase 3** | Neo4j Knowledge Graph Layer | 🟡 **Code Complete** | ⚪ **Placeholder** (`KnowledgeGraph.tsx`) | Activate router + integrate React Flow / Cytoscape |
-| **Phase 4** | Qdrant Semantic Vector Pipeline | 🟡 **Code Complete** | ⚪ **Route Pending** | Activate router + wire `/search/semantic` |
-| **Phase 5** | 4-Source Hybrid Retrieval Engine | 🟡 **Code Complete** | ⚪ **Route Pending** | Activate router + wire `/search/hybrid` |
-| **Phase 6** | Multi-Provider RAG Copilot & Streaming | 🟡 **Code Complete** | ⚪ **Placeholder** (`AICopilot.tsx`) | Activate router + build SSE chat & citation drawer |
-| **Phase 7** | Maintenance, Compliance, Settings & P&ID OCR | ⚪ **Planned** | ⚪ **Placeholders** | Domain analytics views, OCR integration, WebSockets |
+| **Phase 1** | Core Auth, RBAC & Document Processing | **Active** | **Complete** | Production hardening & MinIO streaming |
+| **Phase 2** | 21-Entity / 11-Relationship NLP Extraction | **Code Complete** | **Viewer Ready** (`DocumentDetails.tsx`) | Uncomment router in `backend/main.py` |
+| **Phase 3** | Neo4j Knowledge Graph Layer | **Code Complete** | **Placeholder** (`KnowledgeGraph.tsx`) | Activate router + integrate React Flow / Cytoscape |
+| **Phase 4** | Qdrant Semantic Vector Pipeline | **Code Complete** | **Route Pending** | Activate router + wire `/search/semantic` |
+| **Phase 5** | 4-Source Hybrid Retrieval Engine | **Code Complete** | **Route Pending** | Activate router + wire `/search/hybrid` |
+| **Phase 6** | Multi-Provider RAG Copilot & Streaming | **Code Complete** | **Placeholder** (`AICopilot.tsx`) | Activate router + build SSE chat & citation drawer |
+| **Phase 7** | Maintenance, Compliance, Settings & P&ID OCR | **Planned** | **Placeholders** | Domain analytics views, OCR integration, WebSockets |
 
 ### Engineering Standards
 
