@@ -813,3 +813,17 @@ AI-powered Industrial Knowledge Intelligence Platform/
 ## 12. License
 
 Distributed under the **MIT License**. See repository licensing terms for details.
+
+---
+
+## Contact Information
+
+### Madhan Mohan Reddy
+
+- **Email**: <madhanmohanreddyperam06@gmail.com>
+- **Mobile**: +91 9110395993
+
+---
+<div align="center">
+© 2026 Campus Finder. All rights reserved.
+</div>
