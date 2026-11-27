@@ -14,7 +14,7 @@
 [![spaCy](https://img.shields.io/badge/spaCy-3.7.2-09A3D5?style=flat-square&logo=spacy&logoColor=white)](https://spacy.io/)
 [![Embeddings](https://img.shields.io/badge/Embeddings-BGE--Small--EN--v1.5-8B5CF6?style=flat-square)](https://huggingface.co/BAAI/bge-small-en-v1.5)
 [![License](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](#12-license)
----
+
 An enterprise-grade industrial knowledge intelligence platform designed to transform engineering documents into connected, searchable and actionable knowledge.
 
 ## 1. Platform Overview
