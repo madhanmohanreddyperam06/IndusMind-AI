@@ -825,5 +825,5 @@ Distributed under the **MIT License**. See repository licensing terms for detail
 
 ---
 <div align="center">
-© 2026 Campus Finder. All rights reserved.
+© 2026 IndusMind AI. All rights reserved.
 </div>
