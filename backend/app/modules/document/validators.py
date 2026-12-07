@@ -98,10 +98,8 @@ class FileValidator:
         Returns:
             Sanitized filename
         """
-        # Remove path separators and special characters
         filename = filename.replace('/', '').replace('\\', '')
         filename = filename.replace('..', '')
-        # Keep only safe characters
         safe_chars = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-')
         filename = ''.join(c for c in filename if c in safe_chars)
         return filename
@@ -117,12 +115,11 @@ class FileValidator:
         Raises:
             InvalidFileTypeException: If file signature indicates executable/script or doesn't match extension
         """
-        # Block known dangerous binary executables and scripts regardless of extension
         DANGEROUS_SIGNATURES = [
-            b"MZ",                # Windows PE Executable / DLL
-            b"\x7fELF",            # Linux ELF Executable
-            b"\xca\xfe\xba\xbe",   # Java Class / Mach-O Fat Binary
-            b"<?php",             # PHP script
+            b"MZ",
+            b"\x7fELF",
+            b"\xca\xfe\xba\xbe",
+            b"<?php",
         ]
         
         for signature in DANGEROUS_SIGNATURES:
@@ -131,7 +128,6 @@ class FileValidator:
                     "File signature indicates an executable or script binary, which is prohibited."
                 )
         
-        # Extension-specific magic byte signatures
         MAGIC_SIGNATURES = {
             'pdf': [b"%PDF-"],
             'png': [b"\x89PNG"],
@@ -174,22 +170,16 @@ class FileValidator:
             InvalidFileTypeException: If file type is not allowed
             CorruptedException: If file is corrupted or empty
         """
-        # Validate size
         FileValidator.validate_file_size(len(content))
         
-        # Validate and extract extension
         extension = FileValidator.validate_file_extension(filename)
         
-        # Validate MIME type
         FileValidator.validate_mime_type(mime_type, extension)
         
-        # Validate magic bytes / file signature
         FileValidator.validate_magic_bytes(content, extension)
         
-        # Calculate checksum
         checksum = FileValidator.calculate_checksum(content)
         
-        # Sanitize filename
         sanitized_filename = FileValidator.sanitize_filename(filename)
         
         return sanitized_filename, extension, checksum

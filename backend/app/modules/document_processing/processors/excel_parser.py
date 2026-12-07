@@ -1,5 +1,8 @@
 """Excel parser using pandas and openpyxl."""
-import pandas as pd
+try:
+    import pandas as pd
+except Exception:
+    pd = None
 from typing import List, Optional
 import uuid
 from app.modules.document_processing.processors.base_parser import BaseParser
@@ -40,29 +43,23 @@ class ExcelParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
-            # Read Excel file
             excel_file = pd.ExcelFile(self.file_path)
             
-            # Extract tables (each sheet becomes a table)
             tables = []
             for sheet_name in excel_file.sheet_names:
                 df = pd.read_excel(self.file_path, sheet_name=sheet_name)
                 
-                # Convert to table schema
                 table = self._dataframe_to_table(df, sheet_name)
                 tables.append(table)
             
-            # Extract metadata
             metadata = DocumentMetadataSchema(
                 title=self.extract_title_from_filename(),
                 language=DocumentLanguage.UNKNOWN,
                 page_count=1
             )
             
-            # Calculate statistics
             statistics = self._calculate_statistics(tables)
             
-            # Build canonical document
             document = CanonicalDocument(
                 id=str(uuid.uuid4()),
                 document_id=self.document_id,
@@ -98,18 +95,14 @@ class ExcelParser(BaseParser):
         Returns:
             TableSchema object
         """
-        # Convert NaN to empty strings
         df = df.fillna('')
         
-        # Extract headers
         headers = [str(col) for col in df.columns]
         
-        # Extract rows
         rows = []
         for _, row in df.iterrows():
             rows.append([str(val) for val in row.values])
         
-        # Generate CSV representation
         csv_lines = [','.join(headers)]
         csv_lines.extend([','.join(row) for row in rows])
         csv_representation = '\n'.join(csv_lines)
@@ -122,7 +115,7 @@ class ExcelParser(BaseParser):
             csv_representation=csv_representation,
             row_count=len(rows),
             column_count=len(headers),
-            order_index=0  # Will be set by caller
+            order_index=0
         )
     
     def _extract_raw_text(self, tables: List[TableSchema]) -> str:

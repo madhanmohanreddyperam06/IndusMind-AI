@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from '../services/api';
 
 interface UserProfile {
   id: string;
@@ -27,7 +28,7 @@ function Profile() {
     setError('');
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/auth/me', {
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -50,7 +51,7 @@ function Profile() {
   const handleUpdateProfile = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/auth/me', {
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -109,7 +110,6 @@ function Profile() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-          {/* Header */}
           <div className="px-6 py-4 border-b border-gray-200">
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center">
@@ -124,7 +124,6 @@ function Profile() {
             </div>
           </div>
 
-          {/* Content */}
           <div className="px-6 py-4 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -158,7 +157,6 @@ function Profile() {
               </div>
             </div>
 
-            {/* Account Info */}
             <div className="pt-4 border-t border-gray-200">
               <h2 className="text-sm font-medium text-gray-900 mb-3">Account Information</h2>
               <div className="space-y-2">
@@ -173,7 +171,6 @@ function Profile() {
               </div>
             </div>
 
-            {/* Actions */}
             <div className="pt-4 border-t border-gray-200 flex justify-between items-center">
               <div className="space-x-2">
                 {editing ? (

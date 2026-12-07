@@ -49,28 +49,22 @@ class PromptBuilder:
             Complete prompt string
         """
         try:
-            # Format context
             formatted_context = self.context_formatter.format_context(context_package)
             
-            # Build instructions
             if not instructions:
                 instructions = self._build_default_instructions(context_package)
             
-            # Add conversation history if provided
             history_section = self._format_conversation_history(conversation_history)
             
-            # Build user prompt
             user_prompt = self.user_prompt_template.format(
                 question=question,
                 context=formatted_context,
                 instructions=instructions
             )
             
-            # Combine with history
             if history_section:
                 user_prompt = f"{history_section}\n\n{user_prompt}"
             
-            # Combine system and user prompts
             full_prompt = f"{self.system_prompt}\n\n{user_prompt}"
             
             logger.info(f"Built prompt with {self.context_formatter.estimate_tokens(full_prompt)} estimated tokens")
@@ -98,7 +92,6 @@ class PromptBuilder:
             "Be precise and factual in your response."
         ]
         
-        # Add specific instructions based on context
         if context_package.get('entities'):
             instructions.append("Reference the related entities when relevant to the answer.")
         
@@ -124,7 +117,7 @@ class PromptBuilder:
         
         formatted = ["Conversation History:"]
         
-        for msg in history[-5:]:  # Limit to last 5 messages
+        for msg in history[-5:]:
             role = msg.get('role', 'unknown')
             content = msg.get('content', '')
             
@@ -152,7 +145,7 @@ class PromptBuilder:
             Summarization prompt
         """
         style_instructions = {
-            "concise": "Provide a very brief summary in 2-3 sentences.",
+            "concise": "Provide a concise, brief summary in 2-3 sentences.",
             "detailed": "Provide a comprehensive summary covering all key points.",
             "bullet": "Provide a summary in bullet points.",
             "executive": "Provide an executive summary suitable for business stakeholders."

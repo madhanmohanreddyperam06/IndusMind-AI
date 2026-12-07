@@ -1,8 +1,8 @@
 """Base entity extractor for plugin architecture."""
 from abc import ABC, abstractmethod
+from functools import lru_cache
 from typing import List, Optional
 import time
-import uuid
 from app.modules.knowledge_extraction.schemas import (
     ExtractedEntity,
     ExtractionContext,
@@ -10,6 +10,20 @@ from app.modules.knowledge_extraction.schemas import (
 )
 from app.modules.knowledge_extraction.enums import EntityType, ExtractionMethod
 from app.modules.knowledge_extraction.exceptions import EntityExtractionException
+
+
+@lru_cache(maxsize=1)
+def get_spacy_nlp():
+    try:
+        import spacy
+        for model_name in ("en_core_web_sm", "en_core_web_lg"):
+            try:
+                return spacy.load(model_name)
+            except OSError:
+                continue
+    except Exception:
+        return None
+    return None
 
 
 class BaseEntityExtractor(ABC):
@@ -20,9 +34,41 @@ class BaseEntityExtractor(ABC):
     """
     
     def __init__(self):
-        """Initialize the extractor."""
         self.extractor_name = self.__class__.__name__
         self.enabled = True
+
+    @property
+    def entity_type(self) -> EntityType:
+        return self.get_entity_type()
+
+    @property
+    def name(self) -> str:
+        return self.extractor_name
+
+    def _find_page_number(self, context: ExtractionContext, offset: int) -> Optional[int]:
+        if not context.paragraphs:
+            return None
+        for para in context.paragraphs:
+            start = para.get('start_offset')
+            end = para.get('end_offset')
+            if start is not None and end is not None and start <= offset <= end:
+                return para.get('page_number')
+        return None
+
+    def _find_section(self, context: ExtractionContext, offset: int) -> Optional[str]:
+        if not context.sections:
+            return None
+        for section in context.sections:
+            start = section.get('start_offset')
+            end = section.get('end_offset')
+            if start is not None and end is not None and start <= offset <= end:
+                return section.get('title')
+        return None
+
+    def _get_context_text(self, text: str, start: int, end: int, window: int = 50) -> str:
+        context_start = max(0, start - window)
+        context_end = min(len(text), end + window)
+        return text[context_start:context_end].strip()
     
     @abstractmethod
     def get_entity_type(self) -> EntityType:
@@ -85,7 +131,6 @@ class BaseEntityExtractor(ABC):
         except Exception as e:
             success = False
             error_message = str(e)
-            # Log error but don't raise - allow other extractors to continue
             print(f"Error in {self.extractor_name}: {error_message}")
             
         extraction_time = time.time() - start_time
@@ -127,7 +172,6 @@ class BaseEntityExtractor(ABC):
         Returns:
             Normalized entity name
         """
-        # Default normalization - strip whitespace and capitalize
         return name.strip().title()
     
     def calculate_confidence(self, entity: ExtractedEntity, context: ExtractionContext) -> float:
@@ -140,7 +184,6 @@ class BaseEntityExtractor(ABC):
         Returns:
             Confidence score between 0.0 and 1.0
         """
-        # Default confidence - can be overridden by subclasses
         return entity.confidence_score
     
     def enable(self):

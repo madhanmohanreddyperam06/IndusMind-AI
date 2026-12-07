@@ -1,4 +1,3 @@
-/** Document Type Definitions */
 
 export interface Document {
   id: number;
@@ -11,7 +10,7 @@ export interface Document {
   status: 'pending' | 'processing' | 'completed' | 'failed';
   uploaded_at: string;
   processed_at?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   page_count?: number;
   text_length?: number;
 }
@@ -28,7 +27,7 @@ export interface ProcessedDocument {
   table_count?: number;
   image_count?: number;
   extracted_text?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface PaginatedResponse<T> {
@@ -61,7 +60,7 @@ export interface ProcessingEvent {
   status: string;
   message: string;
   timestamp: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ProcessingTimeline {

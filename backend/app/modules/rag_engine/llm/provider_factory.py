@@ -43,11 +43,9 @@ class ProviderFactory:
         """
         provider_name = provider_name or settings.llm_provider or PROVIDER_GEMINI
         
-        # Check if provider already exists
         if provider_name in cls._providers:
             return cls._providers[provider_name]
         
-        # Create new provider
         provider = cls._create_provider(provider_name, **kwargs)
         cls._providers[provider_name] = provider
         cls._provider_configs[provider_name] = kwargs
@@ -137,7 +135,6 @@ class ProviderFactory:
         if provider_name in cls._providers:
             return cls._providers[provider_name].get_model_info()
         
-        # Create temporary instance to get info
         try:
             temp_provider = cls._create_provider(provider_name)
             return temp_provider.get_model_info()

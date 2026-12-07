@@ -42,8 +42,8 @@ const AdminRoles: React.FC = () => {
       setIsEditing(false);
       setSelectedRole(null);
       await loadRoles();
-    } catch (err: any) {
-      alert(err.message || 'Failed to update role permissions');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to update role permissions');
     }
   };
 
@@ -94,7 +94,6 @@ const AdminRoles: React.FC = () => {
         </div>
       )}
 
-      {/* Permission Edit Modal */}
       {isEditing && selectedRole && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
           <div className="bg-white rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-xl">

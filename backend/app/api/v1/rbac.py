@@ -42,10 +42,6 @@ def _user_to_response(db: Session, user: User) -> UserResponse:
     )
 
 
-# -------------------------------------------------------------------------
-# User Management Endpoints
-# -------------------------------------------------------------------------
-
 @router.get("/users", response_model=List[UserResponse])
 def list_users(
     skip: int = Query(0, ge=0),
@@ -107,7 +103,6 @@ def assign_user_roles(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
-    # Security check: Prevent users from modifying their own roles unless they are Super Administrator
     caller_roles = [r.name for r in AuthorizationService.get_user_roles(db, current_user.id)]
     if current_user.id == target_user.id and ROLE_SUPER_ADMINISTRATOR not in caller_roles:
         raise HTTPException(
@@ -115,7 +110,6 @@ def assign_user_roles(
             detail="You cannot modify your own role assignments.",
         )
 
-    # Validate target roles
     target_roles = db.query(Role).filter(Role.id.in_(payload.role_ids), Role.is_active == True).all()
     if len(target_roles) != len(set(payload.role_ids)):
         raise HTTPException(
@@ -123,7 +117,6 @@ def assign_user_roles(
             detail="One or more specified role IDs do not exist or are inactive.",
         )
 
-    # Replace user_roles
     db.query(UserRole).filter(UserRole.user_id == user_id).delete(synchronize_session=False)
 
     for role in target_roles:
@@ -135,7 +128,6 @@ def assign_user_roles(
             )
         )
 
-    # Update is_superuser flag for backward compatibility if Super Administrator role assigned
     is_super = any(r.name == ROLE_SUPER_ADMINISTRATOR for r in target_roles)
     target_user.is_superuser = is_super
 
@@ -247,10 +239,6 @@ def toggle_user_status(
     return _user_to_response(db, target_user)
 
 
-# -------------------------------------------------------------------------
-# Role & Permission Management Endpoints
-# -------------------------------------------------------------------------
-
 @router.get("/roles", response_model=List[RoleResponse])
 def list_roles(
     current_user: User = Depends(require_permission("role.view")),
@@ -350,7 +338,6 @@ def update_role_permissions(
             detail="One or more specified permission IDs do not exist.",
         )
 
-    # Clear existing role_permissions and add new ones
     db.query(RolePermission).filter(RolePermission.role_id == role_id).delete(synchronize_session=False)
 
     for perm in permissions:
@@ -425,10 +412,6 @@ def get_user_permissions(
 
     return sorted(list(AuthorizationService.get_user_permissions(db, user_id)))
 
-
-# -------------------------------------------------------------------------
-# Audit Logs Endpoints
-# -------------------------------------------------------------------------
 
 @router.get("/audit-logs", response_model=List[AuditLogResponse])
 def list_audit_logs(

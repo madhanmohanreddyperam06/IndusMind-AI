@@ -2,7 +2,7 @@
 import time
 import uuid
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from app.modules.knowledge_extraction.orchestrator.entity_orchestrator import EntityExtractionOrchestrator
 from app.modules.knowledge_extraction.orchestrator.relationship_orchestrator import RelationshipExtractionOrchestrator
@@ -12,7 +12,10 @@ from app.modules.knowledge_extraction.schemas import (
     ExtractedRelationship,
     ExtractionContext,
     EntityCreate,
+    EntityOccurrenceCreate,
+    EntitySchema,
     RelationshipCreate,
+    RelationshipSchema,
     EntityExtractionResult,
     RelationshipExtractionResult,
     KnowledgeExtractionStatistics,
@@ -33,87 +36,75 @@ logger = setup_logging()
 class KnowledgeExtractionService:
     """Service for knowledge extraction operations."""
     
-    def __init__(self, db: Session):
-        """Initialize the service.
-        
-        Args:
-            db: Database session
-        """
+    def __init__(self, db: Optional[Session] = None):
         self.db = db
         self.repository = KnowledgeExtractionRepository(db)
-        self.document_repository = DocumentRepository(db)
+        self.document_repository = DocumentRepository(db) if db is not None else None
         self.processed_document_repository = ProcessedDocumentRepository(db)
         self.entity_orchestrator = EntityExtractionOrchestrator()
         self.relationship_orchestrator = RelationshipExtractionOrchestrator()
-    
+
     def _get_processed_document(self, document_id: str):
-        """Get processed document for extraction.
-        
-        Args:
-            document_id: Document ID
-            
-        Returns:
-            Processed document
-            
-        Raises:
-            DocumentNotFoundException: If document not found
-            ProcessedDocumentNotFoundException: If processed document not found
-        """
-        # Check if document exists
-        document = self.document_repository.get_document_by_id(document_id)
-        if not document:
-            raise DocumentNotFoundException(f"Document {document_id} not found")
-        
-        # Get processed document
+        if self.document_repository is not None:
+            document = self.document_repository.get_by_id(document_id)
+            if not document:
+                raise DocumentNotFoundException(f"Document {document_id} not found")
+
+        if self.processed_document_repository is None:
+            raise ProcessedDocumentNotFoundException(
+                f"Processed document for {document_id} not found."
+            )
+
         processed_doc = self.processed_document_repository.get_by_document_id(document_id)
         if not processed_doc:
             raise ProcessedDocumentNotFoundException(
                 f"Processed document for {document_id} not found. "
                 "Please process the document first."
             )
-        
+
         return processed_doc
-    
+
     def _create_extraction_context(self, document_id: str, processed_doc) -> ExtractionContext:
-        """Create extraction context from processed document.
-        
-        Args:
-            document_id: Document ID
-            processed_doc: Processed document
-            
-        Returns:
-            Extraction context
-        """
-        # Build paragraphs list
+        full_text = processed_doc.normalized_text or processed_doc.raw_text or ""
+
         paragraphs = []
-        if processed_doc.paragraphs:
+        cursor = 0
+        if getattr(processed_doc, "paragraphs", None):
             for para in processed_doc.paragraphs:
+                para_text = getattr(para, "text", "") or ""
+                start_offset = getattr(para, "start_offset", None)
+                end_offset = getattr(para, "end_offset", None)
+                if start_offset is None and para_text and full_text:
+                    idx = full_text.find(para_text, cursor)
+                    if idx != -1:
+                        start_offset = idx
+                        end_offset = idx + len(para_text)
+                        cursor = end_offset
                 paragraphs.append({
-                    "text": para.text,
-                    "page_number": para.page_number,
-                    "start_offset": para.start_offset,
-                    "end_offset": para.end_offset
+                    "text": para_text,
+                    "page_number": getattr(para, "page_number", None),
+                    "start_offset": start_offset,
+                    "end_offset": end_offset
                 })
-        
-        # Build sections list
+
         sections = []
-        if processed_doc.sections:
+        if getattr(processed_doc, "sections", None):
             for section in processed_doc.sections:
                 sections.append({
-                    "title": section.title,
-                    "level": section.level,
-                    "start_offset": section.start_offset,
-                    "end_offset": section.end_offset
+                    "title": getattr(section, "title", None),
+                    "level": getattr(section, "level", None),
+                    "start_offset": getattr(section, "start_offset", None),
+                    "end_offset": getattr(section, "end_offset", None)
                 })
-        
+
         return ExtractionContext(
             document_id=document_id,
-            text=processed_doc.normalized_text or processed_doc.raw_text or "",
+            text=full_text,
             paragraphs=paragraphs,
             sections=sections,
             metadata={
-                "file_type": processed_doc.file_type,
-                "page_count": processed_doc.page_count
+                "file_type": getattr(processed_doc, "file_type", None),
+                "page_count": getattr(processed_doc, "page_count", None)
             }
         )
     
@@ -134,14 +125,12 @@ class KnowledgeExtractionService:
         entity_ids = []
         
         for extracted in extracted_entities:
-            # Check if entity already exists
             existing = self.repository.get_entity_by_name_and_type(
                 extracted.normalized_name,
                 extracted.entity_type
             )
             
             if existing:
-                # Add occurrence
                 self.repository.create_entity_occurrence(
                     EntityOccurrenceCreate(
                         entity_id=existing.entity_id,
@@ -156,7 +145,6 @@ class KnowledgeExtractionService:
                 )
                 entity_ids.append(existing.entity_id)
             else:
-                # Create new entity
                 entity_id = str(uuid.uuid4())
                 entity = EntityCreate(
                     entity_id=entity_id,
@@ -175,7 +163,6 @@ class KnowledgeExtractionService:
                 
                 self.repository.create_entity(entity)
                 
-                # Add occurrence
                 self.repository.create_entity_occurrence(
                     EntityOccurrenceCreate(
                         entity_id=entity_id,
@@ -212,7 +199,6 @@ class KnowledgeExtractionService:
         relationship_ids = []
         
         for extracted in extracted_relationships:
-            # Get source and target entity IDs
             source_id = entity_name_to_id.get(extracted.source_entity_name.lower())
             target_id = entity_name_to_id.get(extracted.target_entity_name.lower())
             
@@ -223,7 +209,6 @@ class KnowledgeExtractionService:
                 )
                 continue
             
-            # Create relationship
             relationship_id = str(uuid.uuid4())
             relationship = RelationshipCreate(
                 relationship_id=relationship_id,
@@ -260,16 +245,12 @@ class KnowledgeExtractionService:
         """
         start_time = time.time()
         
-        # Get processed document
         processed_doc = self._get_processed_document(document_id)
         
-        # Check if already extracted
         if not force_reextract:
             existing_entities = self.repository.get_entities_by_document(document_id)
             if existing_entities:
                 logger.info(f"Document {document_id} already has {len(existing_entities)} entities")
-                # Convert to schema format
-                from app.modules.knowledge_extraction.schemas import EntitySchema
                 entity_schemas = [EntitySchema.model_validate(e) for e in existing_entities]
                 return EntityExtractionResult(
                     document_id=document_id,
@@ -278,32 +259,28 @@ class KnowledgeExtractionService:
                     extraction_time_seconds=0.0,
                     extractors_used=[]
                 )
-        
-        # Create extraction context
+
         context = self._create_extraction_context(document_id, processed_doc)
-        
-        # Run entity extraction
-        extracted_entities = self.entity_orchestrator.extract(context)
-        
-        # Persist entities
+
+        extracted_entities = self.entity_orchestrator.extract(context, extractor_names=extractors)
+
         entity_ids = self._persist_entities(document_id, extracted_entities)
-        
+
         extraction_time = time.time() - start_time
-        
+
         logger.info(
             f"Entity extraction completed for {document_id}: "
             f"{len(extracted_entities)} entities extracted, {len(entity_ids)} persisted"
         )
-        
-        # Convert to schema format for response
-        from app.modules.knowledge_extraction.schemas import EntitySchema
+
         entity_schemas = []
-        for entity in extracted_entities:
+        now_utc = datetime.now(timezone.utc)
+        for entity, persisted_id in zip(extracted_entities, entity_ids):
             entity_schema = EntitySchema(
-                entity_id=str(uuid.uuid4()),  # Will be replaced by actual ID from DB
+                entity_id=persisted_id,
                 entity_type=entity.entity_type,
                 name=entity.name,
-                normalized_name=entity.normalized_name,
+                normalized_name=entity.normalized_name or entity.name,
                 confidence_score=entity.confidence_score,
                 source_document_id=document_id,
                 page_number=entity.page_number,
@@ -312,11 +289,11 @@ class KnowledgeExtractionService:
                 start_offset=entity.start_offset,
                 end_offset=entity.end_offset,
                 entity_metadata=entity.metadata,
-                created_at=datetime.utcnow(),
+                created_at=now_utc,
                 aliases=[]
             )
             entity_schemas.append(entity_schema)
-        
+
         return EntityExtractionResult(
             document_id=document_id,
             entities=entity_schemas,
@@ -343,24 +320,19 @@ class KnowledgeExtractionService:
         """
         start_time = time.time()
         
-        # Get processed document
         processed_doc = self._get_processed_document(document_id)
-        
-        # Get existing entities
+
         entities = self.repository.get_entities_by_document(document_id)
         if not entities:
             raise KnowledgeExtractionException(
                 f"No entities found for document {document_id}. "
                 "Please extract entities first."
             )
-        
-        # Check if already extracted
+
         if not force_reextract:
             existing_relationships = self.repository.get_relationships_by_document(document_id)
             if existing_relationships:
                 logger.info(f"Document {document_id} already has {len(existing_relationships)} relationships")
-                # Convert to schema format
-                from app.modules.knowledge_extraction.schemas import RelationshipSchema
                 relationship_schemas = [RelationshipSchema.model_validate(r) for r in existing_relationships]
                 return RelationshipExtractionResult(
                     document_id=document_id,
@@ -369,48 +341,64 @@ class KnowledgeExtractionService:
                     extraction_time_seconds=0.0,
                     extractors_used=[]
                 )
-        
-        # Create extraction context
+
         context = self._create_extraction_context(document_id, processed_doc)
-        
-        # Run relationship extraction
-        extracted_relationships = self.relationship_orchestrator.extract(context, entities)
-        
-        # Build entity name to ID mapping
-        entity_name_to_id = {e.normalized_name.lower(): e.entity_id for e in entities}
-        
-        # Persist relationships
+
+        extractor_names = None
+        if relationship_types:
+            wanted = {rt.lower() for rt in relationship_types}
+            extractor_names = [
+                e.extractor_name for e in self.relationship_orchestrator.get_all_extractors()
+                if e.get_relationship_type().value.lower() in wanted
+            ]
+
+        extracted_relationships = self.relationship_orchestrator.extract(
+            context, entities, extractor_names=extractor_names
+        )
+
+        entity_name_to_id = {}
+        for e in entities:
+            entity_name_to_id[e.normalized_name.lower()] = e.entity_id
+            entity_name_to_id[e.name.lower()] = e.entity_id
+
         relationship_ids = self._persist_relationships(
             document_id,
             extracted_relationships,
             entity_name_to_id
         )
-        
+
         extraction_time = time.time() - start_time
-        
+
         logger.info(
             f"Relationship extraction completed for {document_id}: "
             f"{len(extracted_relationships)} relationships extracted, {len(relationship_ids)} persisted"
         )
-        
-        # Convert to schema format for response
-        from app.modules.knowledge_extraction.schemas import RelationshipSchema
+
         relationship_schemas = []
+        now_utc = datetime.now(timezone.utc)
+        persisted_idx = 0
         for rel in extracted_relationships:
+            source_id = entity_name_to_id.get(rel.source_entity_name.lower(), "")
+            target_id = entity_name_to_id.get(rel.target_entity_name.lower(), "")
+            if source_id and target_id and persisted_idx < len(relationship_ids):
+                rel_id = relationship_ids[persisted_idx]
+                persisted_idx += 1
+            else:
+                rel_id = str(uuid.uuid4())
             relationship_schema = RelationshipSchema(
-                relationship_id=str(uuid.uuid4()),  # Will be replaced by actual ID from DB
-                source_entity_id=entity_name_to_id.get(rel.source_entity_name.lower(), ""),
-                target_entity_id=entity_name_to_id.get(rel.target_entity_name.lower(), ""),
+                relationship_id=rel_id,
+                source_entity_id=source_id,
+                target_entity_id=target_id,
                 relationship_type=rel.relationship_type,
                 confidence_score=rel.confidence_score,
                 source_document_id=document_id,
                 page_number=rel.page_number,
                 paragraph=rel.paragraph,
                 evidence_text=rel.evidence_text,
-                created_at=datetime.utcnow()
+                created_at=now_utc
             )
             relationship_schemas.append(relationship_schema)
-        
+
         return RelationshipExtractionResult(
             document_id=document_id,
             relationships=relationship_schemas,
@@ -435,10 +423,8 @@ class KnowledgeExtractionService:
         """
         start_time = time.time()
         
-        # Extract entities
         entity_result = self.extract_entities(document_id, force_reextract)
         
-        # Extract relationships
         relationship_result = self.extract_relationships(document_id, force_reextract)
         
         total_time = time.time() - start_time
@@ -541,10 +527,8 @@ class KnowledgeExtractionService:
         Returns:
             True if deleted
         """
-        # Delete relationships
         self.repository.delete_relationships_by_document(document_id)
         
-        # Delete entities
         self.repository.delete_entities_by_document(document_id)
         
         logger.info(f"Deleted extraction data for document {document_id}")

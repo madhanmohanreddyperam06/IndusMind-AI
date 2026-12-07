@@ -1,8 +1,16 @@
 """Semantic search engine with ranking."""
 
-from typing import List, Dict, Any, Optional, Set
-from datetime import datetime
-from qdrant_client.models import Filter, FieldCondition, MatchValue, MatchAny
+from __future__ import annotations
+
+from typing import List, Dict, Any, Optional, Set, TYPE_CHECKING
+from datetime import datetime, timezone
+if TYPE_CHECKING:
+    from qdrant_client.models import Filter
+
+try:
+    from qdrant_client.models import Filter, FieldCondition, MatchValue, MatchAny
+except Exception:
+    Filter = FieldCondition = MatchValue = MatchAny = None
 from app.modules.embedding_pipeline.embedding_generator import get_embedding_generator
 from app.modules.embedding_pipeline.qdrant_repository import QdrantRepository
 from app.modules.embedding_pipeline.schemas import (
@@ -42,13 +50,10 @@ class SemanticSearchEngine:
         start_time = time.time()
         
         try:
-            # Generate query embedding
             query_embedding = self.embedding_generator.generate_embedding(request.query)
             
-            # Build filter from request
             filter = self._build_filter(request)
             
-            # Perform search in Qdrant
             raw_results = self.qdrant_repo.search(
                 query_vector=query_embedding,
                 limit=request.limit,
@@ -56,7 +61,6 @@ class SemanticSearchEngine:
                 filter=filter
             )
             
-            # Apply ranking if weights are provided
             if any([
                 request.weight_cosine_similarity is not None,
                 request.weight_metadata_relevance is not None,
@@ -77,12 +81,10 @@ class SemanticSearchEngine:
                 ranked_results = raw_results
                 ranking_applied = False
             
-            # Format results
             formatted_results = []
             for result in ranked_results:
                 formatted_results.append(self._format_search_result(result))
             
-            # Sort by score (descending)
             formatted_results.sort(key=lambda x: x.score, reverse=True)
             
             duration = time.time() - start_time
@@ -132,8 +134,6 @@ class SemanticSearchEngine:
             )
         
         if request.confidence_min is not None:
-            # Note: Qdrant doesn't support range filters on all fields, this is a placeholder
-            # In production, you might need to use a different approach
             pass
         
         if conditions:
@@ -163,14 +163,12 @@ class SemanticSearchEngine:
             payload = result.get("payload", {})
             original_score = result.get("score", 0.0)
             
-            # Calculate ranking scores
             cosine_score = original_score
             metadata_score = self._calculate_metadata_relevance(payload, query)
             entity_score = self._calculate_entity_overlap(payload, query)
             relationship_score = self._calculate_relationship_overlap(payload, query)
             freshness_score = self._calculate_document_freshness(payload)
             
-            # Combine scores with weights
             final_score = (
                 weights["cosine_similarity"] * cosine_score +
                 weights["metadata_relevance"] * metadata_score +
@@ -179,7 +177,6 @@ class SemanticSearchEngine:
                 weights["document_freshness"] * freshness_score
             )
             
-            # Update result with final score
             result["score"] = final_score
             result["ranking_components"] = {
                 "cosine_similarity": cosine_score,
@@ -205,7 +202,6 @@ class SemanticSearchEngine:
         """
         score = 0.0
         
-        # Check if query terms appear in section title
         section_title = payload.get("section_title", "").lower()
         query_terms = set(query.lower().split())
         
@@ -213,10 +209,9 @@ class SemanticSearchEngine:
             matching_terms = len(query_terms.intersection(set(section_title.split())))
             score += (matching_terms / len(query_terms)) if query_terms else 0
         
-        # Check document type relevance
         document_type = payload.get("document_type", "")
         if document_type and "manual" in document_type.lower():
-            score += 0.2  # Manuals are often more relevant
+            score += 0.2
         
         return min(score, 1.0)
     
@@ -233,12 +228,10 @@ class SemanticSearchEngine:
         entity_ids = payload.get("entity_ids", [])
         equipment_entities = payload.get("equipment_entities", [])
         
-        # Simple heuristic: more entities = higher relevance
         total_entities = len(entity_ids)
         if total_entities == 0:
             return 0.0
         
-        # Normalize to 0-1 range (assuming max 10 entities is high relevance)
         return min(total_entities / 10.0, 1.0)
     
     def _calculate_relationship_overlap(self, payload: Dict[str, Any], query: str) -> float:
@@ -253,12 +246,10 @@ class SemanticSearchEngine:
         """
         relationship_ids = payload.get("relationship_ids", [])
         
-        # Simple heuristic: more relationships = higher relevance
         total_relationships = len(relationship_ids)
         if total_relationships == 0:
             return 0.0
         
-        # Normalize to 0-1 range (assuming max 5 relationships is high relevance)
         return min(total_relationships / 5.0, 1.0)
     
     def _calculate_document_freshness(self, payload: Dict[str, Any]) -> float:
@@ -272,17 +263,17 @@ class SemanticSearchEngine:
         """
         created_at = payload.get("created_at")
         if not created_at:
-            return 0.5  # Neutral score if no timestamp
+            return 0.5
         
         try:
             created_date = datetime.fromisoformat(created_at)
-            days_old = (datetime.utcnow() - created_date).days
-            
-            # Fresher documents get higher scores
-            # 0 days = 1.0, 365 days = 0.0
+            if created_date.tzinfo is None:
+                created_date = created_date.replace(tzinfo=timezone.utc)
+            days_old = max(0, (datetime.now(timezone.utc) - created_date).days)
+
             freshness = max(0, 1 - (days_old / 365))
             return freshness
-        except:
+        except Exception:
             return 0.5
     
     def _format_search_result(self, result: Dict[str, Any]) -> SearchResult:
@@ -327,10 +318,8 @@ class SemanticSearchEngine:
         start_time = time.time()
         
         try:
-            # Build filter if provided
             filter = None
             if request.filter:
-                # Convert dict filter to Qdrant Filter
                 conditions = []
                 for key, value in request.filter.items():
                     conditions.append(
@@ -339,7 +328,6 @@ class SemanticSearchEngine:
                 if conditions:
                     filter = Filter(must=conditions)
             
-            # Perform recommendation
             raw_results = self.qdrant_repo.recommend(
                 positive_ids=request.positive_ids,
                 negative_ids=request.negative_ids,
@@ -347,7 +335,6 @@ class SemanticSearchEngine:
                 filter=filter
             )
             
-            # Format results
             formatted_results = []
             for result in raw_results:
                 formatted_results.append(self._format_search_result(result))
@@ -404,24 +391,20 @@ class SemanticSearchEngine:
         Returns:
             SearchResponse
         """
-        # Build custom filter for entity
         filter = Filter(
             must=[
                 FieldCondition(key="entity_ids", match=MatchAny(any=[entity_id]))
             ]
         )
         
-        # Generate query embedding
         query_embedding = self.embedding_generator.generate_embedding(query)
         
-        # Perform search
         raw_results = self.qdrant_repo.search(
             query_vector=query_embedding,
             limit=limit,
             filter=filter
         )
         
-        # Format results
         formatted_results = []
         for result in raw_results:
             formatted_results.append(self._format_search_result(result))

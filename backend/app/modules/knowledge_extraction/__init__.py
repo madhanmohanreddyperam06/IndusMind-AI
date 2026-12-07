@@ -62,13 +62,11 @@ from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepos
 from app.modules.knowledge_extraction.service import KnowledgeExtractionService
 
 __all__ = [
-    # Enums
     'EntityType',
     'RelationshipType',
     'ConfidenceLevel',
     'ExtractionMethod',
     
-    # Constants
     'ENTITY_TYPE_LABELS',
     'RELATIONSHIP_TYPE_LABELS',
     'CONFIDENCE_THRESHOLD_HIGH',
@@ -76,7 +74,6 @@ __all__ = [
     'CONFIDENCE_THRESHOLD_LOW',
     'DEFAULT_CONFIDENCE_SCORE',
     
-    # Exceptions
     'KnowledgeExtractionException',
     'EntityExtractionException',
     'RelationshipExtractionException',
@@ -92,14 +89,12 @@ __all__ = [
     'DocumentNotFoundException',
     'ProcessedDocumentNotFoundException',
     
-    # Models
     'Entity',
     'EntityAlias',
     'EntityOccurrence',
     'Relationship',
     'RelationshipEvidence',
     
-    # Schemas
     'EntitySchema',
     'EntityAliasSchema',
     'EntityOccurrenceSchema',
@@ -124,13 +119,10 @@ __all__ = [
     'ExtractionContext',
     'ExtractionResult',
     
-    # Orchestrators
     'EntityExtractionOrchestrator',
     'RelationshipExtractionOrchestrator',
     
-    # Repository
     'KnowledgeExtractionRepository',
     
-    # Service
     'KnowledgeExtractionService',
 ]

@@ -21,6 +21,20 @@ def mock_sentence_transformer():
     return model
 
 
+@pytest.fixture(autouse=True)
+def reset_embedding_generator_singleton():
+    """Reset singleton state between tests."""
+    EmbeddingGenerator._instance = None
+    EmbeddingGenerator._model = None
+    EmbeddingGenerator._model_name = None
+    EmbeddingGenerator._device = None
+    yield
+    EmbeddingGenerator._instance = None
+    EmbeddingGenerator._model = None
+    EmbeddingGenerator._model_name = None
+    EmbeddingGenerator._device = None
+
+
 class TestEmbeddingGenerator:
     """Test cases for EmbeddingGenerator."""
     
@@ -103,7 +117,7 @@ class TestEmbeddingGenerator:
     def test_embedding_validation_error(self, mock_st, mock_sentence_transformer):
         """Test embedding validation error."""
         mock_sentence_transformer.get_sentence_embedding_dimension.return_value = 384
-        mock_sentence_transformer.encode.return_value = np.random.rand(256)  # Wrong dimension
+        mock_sentence_transformer.encode.return_value = np.random.rand(256)
         mock_st.return_value = mock_sentence_transformer
         
         generator = EmbeddingGenerator()
@@ -118,9 +132,7 @@ class TestEmbeddingGenerator:
         
         generator = EmbeddingGenerator()
         
-        # First call
         emb1 = generator.generate_embeddings_with_cache("Test text", use_cache=True)
-        # Second call (should use cache)
         emb2 = generator.generate_embeddings_with_cache("Test text", use_cache=True)
         
         assert emb1 == emb2
@@ -159,19 +171,15 @@ class TestEmbeddingGenerator:
         
         generator = EmbeddingGenerator()
         
-        # Valid embedding
         valid_emb = [0.1] * 384
         assert generator.validate_embedding(valid_emb) is True
         
-        # Invalid dimension
         invalid_dim = [0.1] * 256
         assert generator.validate_embedding(invalid_dim) is False
         
-        # Invalid type
         invalid_type = ["not"] * 384
         assert generator.validate_embedding(invalid_type) is False
         
-        # Contains NaN
         nan_emb = [0.1] * 383 + [float('nan')]
         assert generator.validate_embedding(nan_emb) is False
     

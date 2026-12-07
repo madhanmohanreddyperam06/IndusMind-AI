@@ -66,13 +66,12 @@ class TestHallucinationGuard:
         context_package = {
             'retrieved_chunks': [
                 {'chunk_id': 'chunk_1', 'score': 0.9},
-                {'chunk_id': 'chunk_2', 'score': 0.1}  # Outlier
+                {'chunk_id': 'chunk_2', 'score': 0.1}
             ]
         }
         
         result = guard._check_evidence_conflict(context_package)
         
-        # Should detect potential conflict due to score variance
         assert 'has_conflict' in result
     
     def test_check_source_coverage(self, guard, sample_context_package):

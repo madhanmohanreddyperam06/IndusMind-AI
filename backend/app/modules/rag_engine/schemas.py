@@ -1,6 +1,6 @@
 """Pydantic schemas for RAG Engine module."""
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 from enum import Enum
@@ -25,7 +25,8 @@ class GenerationRequest(BaseModel):
     max_tokens: Optional[int] = Field(2000, gt=0, description="Maximum tokens in response")
     stream: Optional[bool] = Field(False, description="Enable streaming response")
     
-    @validator('question')
+    @field_validator('question')
+    @classmethod
     def question_not_empty(cls, v):
         if not v or not v.strip():
             raise ValueError("Question cannot be empty")

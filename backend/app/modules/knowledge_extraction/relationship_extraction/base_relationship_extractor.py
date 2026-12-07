@@ -19,9 +19,47 @@ class BaseRelationshipExtractor(ABC):
     """
     
     def __init__(self):
-        """Initialize the extractor."""
         self.extractor_name = self.__class__.__name__
         self.enabled = True
+
+    @property
+    def relationship_type(self) -> RelationshipType:
+        return self.get_relationship_type()
+
+    @property
+    def name(self) -> str:
+        return self.extractor_name
+
+    @property
+    def source_entity_type(self):
+        return None
+
+    @property
+    def target_entity_type(self):
+        return None
+
+    def _within_distance(self, first, second, max_distance: int = 500) -> bool:
+        first_offset = getattr(first, 'start_offset', None)
+        second_offset = getattr(second, 'start_offset', None)
+        if first_offset is not None and second_offset is not None:
+            return abs(first_offset - second_offset) <= max_distance
+        return True
+
+    def _get_window_text(self, text: str, first, second, window_size: int = 200) -> str:
+        first_offset = getattr(first, 'start_offset', None)
+        second_offset = getattr(second, 'start_offset', None)
+        if first_offset is None or second_offset is None:
+            return text
+        start = max(0, min(first_offset, second_offset) - window_size)
+        end = min(len(text), max(first_offset, second_offset) + window_size)
+        return text[start:end]
+
+    def _get_evidence_text(self, context: ExtractionContext, first, second) -> str:
+        if getattr(first, 'context', None):
+            return first.context
+        if getattr(second, 'context', None):
+            return second.context
+        return ""
     
     @abstractmethod
     def get_relationship_type(self) -> RelationshipType:
@@ -59,44 +97,40 @@ class BaseRelationshipExtractor(ABC):
     def extract_with_result(
         self,
         context: ExtractionContext,
-        entities: List
+        entities: Optional[List] = None
     ) -> ExtractionResult:
-        """Extract relationships and return a structured result.
-        
-        Args:
-            context: Extraction context
-            entities: List of extracted entities
-            
-        Returns:
-            ExtractionResult with relationships and metadata
-        """
         start_time = time.time()
         relationships = []
         success = True
         error_message = None
-        
+
         try:
             if not self.enabled:
                 return ExtractionResult(
                     entities=[],
+                    relationships=[],
                     extraction_time_seconds=0.0,
                     extractor_name=self.extractor_name,
                     success=True,
                     error_message="Extractor is disabled"
                 )
-            
+
+            if entities is None:
+                from app.modules.knowledge_extraction.orchestrator.entity_orchestrator import EntityExtractionOrchestrator
+                entities = EntityExtractionOrchestrator(parallel=False).extract(context)
+
             relationships = self.extract(context, entities)
-            
+
         except Exception as e:
             success = False
             error_message = str(e)
-            # Log error but don't raise - allow other extractors to continue
             print(f"Error in {self.extractor_name}: {error_message}")
-            
+
         extraction_time = time.time() - start_time
-        
+
         return ExtractionResult(
-            entities=relationships,  # Relationships stored in entities field for compatibility
+            entities=[],
+            relationships=relationships,
             extraction_time_seconds=extraction_time,
             extractor_name=self.extractor_name,
             success=success,
@@ -149,7 +183,6 @@ class BaseRelationshipExtractor(ABC):
             if entity.name.lower() == name.lower():
                 return entity
             
-            # Check normalized name
             if hasattr(entity, 'normalized_name') and entity.normalized_name.lower() == name.lower():
                 return entity
         
@@ -196,7 +229,6 @@ class BaseRelationshipExtractor(ABC):
         Returns:
             Confidence score between 0.0 and 1.0
         """
-        # Default confidence - can be overridden by subclasses
         return relationship.confidence_score
     
     def enable(self):

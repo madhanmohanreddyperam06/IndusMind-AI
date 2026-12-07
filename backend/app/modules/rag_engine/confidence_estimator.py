@@ -5,7 +5,10 @@ from app.core.logging import setup_logging
 from app.modules.rag_engine.constants import (
     CONFIDENCE_THRESHOLD_HIGH,
     CONFIDENCE_THRESHOLD_MEDIUM,
-    CONFIDENCE_THRESHOLD_LOW
+    CONFIDENCE_THRESHOLD_LOW,
+    get_context_chunks,
+    get_context_entities,
+    get_context_relationships,
 )
 from app.modules.rag_engine.exceptions import ConfidenceException
 from app.modules.rag_engine.schemas import ConfidenceScores
@@ -42,16 +45,13 @@ class ConfidenceEstimator:
             ConfidenceScores object
         """
         try:
-            # Calculate individual confidence components
             retrieval_confidence = self._estimate_retrieval_confidence(context_package)
             evidence_confidence = self._estimate_evidence_confidence(context_package, citations)
             entity_confidence = self._estimate_entity_confidence(context_package)
             relationship_confidence = self._estimate_relationship_confidence(context_package)
             
-            # Calculate reasoning confidence based on response characteristics
             reasoning_confidence = self._estimate_reasoning_confidence(response_text, context_package)
             
-            # Calculate overall confidence
             overall_confidence = (
                 retrieval_confidence * self.weights['retrieval'] +
                 evidence_confidence * self.weights['evidence'] +
@@ -59,7 +59,6 @@ class ConfidenceEstimator:
                 relationship_confidence * self.weights['relationship']
             )
             
-            # Adjust overall confidence based on reasoning
             overall_confidence = (overall_confidence + reasoning_confidence) / 2
             
             return ConfidenceScores(
@@ -74,25 +73,16 @@ class ConfidenceEstimator:
             raise ConfidenceException(f"Failed to estimate confidence: {str(e)}")
     
     def _estimate_retrieval_confidence(self, context_package: Dict[str, Any]) -> float:
-        """Estimate confidence based on retrieval quality.
-        
-        Args:
-            context_package: Context package
-            
-        Returns:
-            Retrieval confidence score (0-1)
-        """
-        chunks = context_package.get('retrieved_chunks', [])
+        """Estimate confidence based on retrieval quality."""
+        chunks = get_context_chunks(context_package)
         
         if not chunks:
             return 0.0
         
-        # Average chunk scores
         scores = [chunk.get('score', 0.0) for chunk in chunks]
         avg_score = sum(scores) / len(scores) if scores else 0.0
         
-        # Adjust based on number of chunks (more chunks = better coverage)
-        chunk_count_factor = min(len(chunks) / 5.0, 1.0)  # Cap at 5 chunks
+        chunk_count_factor = min(len(chunks) / 5.0, 1.0)
         
         return avg_score * 0.7 + chunk_count_factor * 0.3
     
@@ -101,28 +91,17 @@ class ConfidenceEstimator:
         context_package: Dict[str, Any],
         citations: List[Any]
     ) -> float:
-        """Estimate confidence based on evidence quality.
-        
-        Args:
-            context_package: Context package
-            citations: List of citations
-            
-        Returns:
-            Evidence confidence score (0-1)
-        """
-        chunks = context_package.get('retrieved_chunks', [])
+        """Estimate confidence based on evidence quality."""
+        chunks = get_context_chunks(context_package)
         
         if not chunks:
             return 0.0
         
-        # Base confidence from chunk scores
         chunk_scores = [chunk.get('score', 0.0) for chunk in chunks]
         avg_chunk_score = sum(chunk_scores) / len(chunk_scores) if chunk_scores else 0.0
         
-        # Boost if citations are present
         citation_boost = min(len(citations) / 3.0, 1.0) * 0.2
         
-        # Check for evidence agreement
         evidence_agreement = self._check_evidence_agreement(chunks)
         
         return avg_chunk_score * 0.6 + citation_boost + evidence_agreement * 0.2
@@ -136,16 +115,14 @@ class ConfidenceEstimator:
         Returns:
             Entity confidence score (0-1)
         """
-        entities = context_package.get('entities', [])
+        entities = get_context_entities(context_package)
         
         if not entities:
-            return 0.5  # Neutral if no entities
+            return 0.5
         
-        # Average entity confidence
         entity_confidences = [entity.get('confidence', 0.0) for entity in entities]
         avg_entity_confidence = sum(entity_confidences) / len(entity_confidences) if entity_confidences else 0.0
         
-        # Adjust based on entity count (more entities = more context)
         entity_count_factor = min(len(entities) / 10.0, 1.0) * 0.3
         
         return avg_entity_confidence * 0.7 + entity_count_factor
@@ -159,16 +136,14 @@ class ConfidenceEstimator:
         Returns:
             Relationship confidence score (0-1)
         """
-        relationships = context_package.get('relationships', [])
+        relationships = get_context_relationships(context_package)
         
         if not relationships:
-            return 0.5  # Neutral if no relationships
+            return 0.5
         
-        # Average relationship confidence
         rel_confidences = [rel.get('confidence', 0.0) for rel in relationships]
         avg_rel_confidence = sum(rel_confidences) / len(rel_confidences) if rel_confidences else 0.0
         
-        # Adjust based on relationship count
         rel_count_factor = min(len(relationships) / 5.0, 1.0) * 0.3
         
         return avg_rel_confidence * 0.7 + rel_count_factor
@@ -186,9 +161,8 @@ class ConfidenceEstimator:
         if not response_text:
             return 0.0
         
-        confidence = 0.5  # Base confidence
+        confidence = 0.5
         
-        # Check for uncertainty indicators
         uncertainty_phrases = [
             "i don't know", "not sure", "unclear", "insufficient information",
             "cannot determine", "not available", "unknown"
@@ -199,7 +173,6 @@ class ConfidenceEstimator:
             if phrase in response_lower:
                 confidence -= 0.2
         
-        # Check for confident language
         confident_phrases = [
             "based on", "according to", "the data shows", "evidence indicates",
             "clearly", "definitely", "certainly"
@@ -209,17 +182,14 @@ class ConfidenceEstimator:
             if phrase in response_lower:
                 confidence += 0.1
         
-        # Check for citations
         if '[' in response_text and ']' in response_text:
             confidence += 0.15
         
-        # Check response length (too short = less confident)
         if len(response_text) < 50:
             confidence -= 0.1
         elif len(response_text) > 200:
             confidence += 0.1
         
-        # Clamp to valid range
         return max(0.0, min(1.0, confidence))
     
     def _check_evidence_agreement(self, chunks: List[Dict[str, Any]]) -> float:
@@ -232,19 +202,16 @@ class ConfidenceEstimator:
             Agreement score (0-1)
         """
         if len(chunks) < 2:
-            return 1.0  # No disagreement possible with single chunk
+            return 1.0
         
-        # Simple heuristic: check if scores are consistent
         scores = [chunk.get('score', 0.0) for chunk in chunks]
         
         if not scores:
             return 0.5
         
-        # Calculate variance
         avg_score = sum(scores) / len(scores)
         variance = sum((s - avg_score) ** 2 for s in scores) / len(scores)
         
-        # Lower variance = higher agreement
         agreement = max(0.0, 1.0 - variance)
         
         return agreement

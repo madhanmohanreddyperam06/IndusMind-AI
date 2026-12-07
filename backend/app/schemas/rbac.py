@@ -41,7 +41,7 @@ class RoleResponse(BaseModel):
 
 class UserRoleAssign(BaseModel):
     """Schema for assigning roles to a user."""
-    role_ids: List[int] = Field(..., min_items=1)
+    role_ids: List[int] = Field(..., min_length=1)
 
 
 class RolePermissionsUpdate(BaseModel):

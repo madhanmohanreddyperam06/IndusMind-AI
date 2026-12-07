@@ -38,7 +38,6 @@ function SignIn() {
   return (
     <div className="min-h-screen bg-white flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        {/* Header */}
         <div className="text-center mb-10">
           <Link to="/" className="inline-block mb-8">
             <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">IndusMind AI</h1>
@@ -52,14 +51,12 @@ function SignIn() {
           </p>
         </div>
 
-        {/* Form */}
         {error && (
           <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             {error}
           </div>
         )}
         <form className="space-y-5" onSubmit={handleSubmit}>
-          {/* Email Field */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
               Email address
@@ -77,7 +74,6 @@ function SignIn() {
             />
           </div>
 
-          {/* Password Field */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
               Password
@@ -113,7 +109,6 @@ function SignIn() {
             </div>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={loading}
@@ -123,7 +118,6 @@ function SignIn() {
           </button>
         </form>
 
-        {/* Back to Landing */}
         <div className="text-center mt-8">
           <Link
             to="/"

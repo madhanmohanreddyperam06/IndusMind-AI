@@ -110,7 +110,6 @@ class BaseParser(ABC):
         try:
             return func()
         except Exception as e:
-            # Log the error but don't fail the entire parsing
             return default
     
     def create_minimal_document(self) -> CanonicalDocument:

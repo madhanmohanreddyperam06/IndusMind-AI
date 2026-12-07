@@ -28,12 +28,10 @@ class AuthorizationService:
         """Fetch distinct permission names granted to a user across all assigned active roles."""
         roles = AuthorizationService.get_user_roles(db, user_id)
         
-        # Check if user is Super Administrator
         for role in roles:
             if role.name == ROLE_SUPER_ADMINISTRATOR:
                 return set(PERMISSIONS_CATALOG.keys())
 
-        # Otherwise collect permissions from assigned roles
         permission_names: Set[str] = set()
         role_ids = [role.id for role in roles]
         if not role_ids:
@@ -239,7 +237,6 @@ class AuthorizationService:
         if not resource_id and resource:
             resource_id = str(getattr(resource, "id", None) or getattr(resource, "document_id", None) or "")
 
-        # Check general permission first (e.g. document.edit)
         if AuthorizationService.has_permission(db, user, permission):
             AuthorizationService.log_audit_event(
                 db=db,
@@ -254,7 +251,6 @@ class AuthorizationService:
             )
             return True
 
-        # Check ownership permission (e.g. document.edit_own)
         own_permission = f"{permission}_own"
         if AuthorizationService.has_permission(db, user, own_permission):
             if AuthorizationService.is_owner(user, resource, owner_id_field):

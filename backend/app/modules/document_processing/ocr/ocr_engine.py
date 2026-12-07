@@ -2,8 +2,12 @@
 from abc import ABC, abstractmethod
 from typing import Optional, Tuple, List
 from pathlib import Path
-from PIL import Image
-import numpy as np
+try:
+    from PIL import Image
+    import numpy as np
+except Exception:
+    Image = None
+    np = None
 from app.modules.document_processing.exceptions import OCRException
 from app.modules.document_processing.enums import OCRProvider
 
@@ -77,7 +81,6 @@ class PaddleOCREngine(BaseOCREngine):
             if not result or not result[0]:
                 return ""
             
-            # Extract text from results
             text_lines = []
             for line in result[0]:
                 if line and len(line) > 0:
@@ -109,13 +112,11 @@ class PaddleOCREngine(BaseOCREngine):
             if not result or not result[0]:
                 return []
             
-            # Extract text with bounding boxes
             text_boxes = []
             for line in result[0]:
                 if line and len(line) > 0:
                     text = line[1][0]
                     box = line[0]
-                    # Convert box to simple bounding box (x0, y0, x1, y1)
                     x_coords = [point[0] for point in box]
                     y_coords = [point[1] for point in box]
                     bbox = (min(x_coords), min(y_coords), max(x_coords), max(y_coords))
@@ -248,7 +249,6 @@ class OCREngine:
         Raises:
             OCRException: If all OCR engines fail
         """
-        # Try primary engine
         try:
             return self.primary_engine.extract_text(image_path)
         except OCRException as e:
@@ -271,7 +271,6 @@ class OCREngine:
         Raises:
             OCRException: If all OCR engines fail
         """
-        # Try primary engine
         try:
             return self.primary_engine.extract_text_with_boxes(image_path)
         except OCRException as e:

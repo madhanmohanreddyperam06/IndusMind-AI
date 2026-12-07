@@ -39,7 +39,7 @@ class TestHasComponentExtractor:
 
     def test_extract_has_component(self, extractor, extraction_context):
         """Test HAS_COMPONENT relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -48,7 +48,7 @@ class TestHasComponentExtractor:
     def test_extract_with_empty_text(self, extractor, extraction_context):
         """Test extraction with empty text."""
         extraction_context.text = ""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) == 0
@@ -72,7 +72,7 @@ class TestFailedDueToExtractor:
 
     def test_extract_failed_due_to(self, extractor, extraction_context):
         """Test FAILED_DUE_TO relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -97,7 +97,7 @@ class TestCausedByExtractor:
 
     def test_extract_caused_by(self, extractor, extraction_context):
         """Test CAUSED_BY relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -122,7 +122,7 @@ class TestPerformedOnExtractor:
 
     def test_extract_performed_on(self, extractor, extraction_context):
         """Test PERFORMED_ON relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -147,7 +147,7 @@ class TestPerformedByExtractor:
 
     def test_extract_performed_by(self, extractor, extraction_context):
         """Test PERFORMED_BY relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -172,7 +172,7 @@ class TestInspectsExtractor:
 
     def test_extract_inspects(self, extractor, extraction_context):
         """Test INSPECTS relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -197,7 +197,7 @@ class TestReferencesExtractor:
 
     def test_extract_references(self, extractor, extraction_context):
         """Test REFERENCES relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -222,7 +222,7 @@ class TestAppliesToExtractor:
 
     def test_extract_applies_to(self, extractor, extraction_context):
         """Test APPLIES_TO relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -247,7 +247,7 @@ class TestLocatedInExtractor:
 
     def test_extract_located_in(self, extractor, extraction_context):
         """Test LOCATED_IN relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -272,7 +272,7 @@ class TestAssignedToExtractor:
 
     def test_extract_assigned_to(self, extractor, extraction_context):
         """Test ASSIGNED_TO relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0
@@ -297,7 +297,7 @@ class TestRecordedInExtractor:
 
     def test_extract_recorded_in(self, extractor, extraction_context):
         """Test RECORDED_IN relationship extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.relationships) > 0

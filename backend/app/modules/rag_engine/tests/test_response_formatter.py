@@ -82,7 +82,7 @@ class TestResponseFormatter:
         summary = formatter._generate_summary(long_answer, max_length=50)
         
         assert summary is not None
-        assert len(summary) <= 60  # Allow some margin for ellipsis
+        assert len(summary) <= 60
     
     def test_extract_supporting_documents(self, formatter, sample_citations):
         """Test supporting document extraction."""
@@ -106,7 +106,7 @@ class TestResponseFormatter:
         questions = formatter._generate_follow_up_questions('Test question', context_package)
         
         assert len(questions) > 0
-        assert len(questions) <= 5  # Should be limited
+        assert len(questions) <= 5
     
     def test_format_error_response(self, formatter):
         """Test error response formatting."""
@@ -147,7 +147,6 @@ class TestResponseFormatter:
         """Test response structure validation with invalid structure."""
         invalid_response = {
             'answer': 'Test answer'
-            # Missing confidence and statistics
         }
         
         is_valid = formatter.validate_response_structure(invalid_response)

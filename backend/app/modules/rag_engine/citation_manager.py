@@ -4,7 +4,7 @@ import re
 from typing import Dict, Any, List, Optional, Set
 from dataclasses import dataclass
 from app.core.logging import setup_logging
-from app.modules.rag_engine.constants import CITATION_FORMAT, CITATION_SEPARATOR
+from app.modules.rag_engine.constants import CITATION_FORMAT, CITATION_SEPARATOR, get_context_chunks
 from app.modules.rag_engine.exceptions import CitationException
 from app.modules.rag_engine.schemas import Citation
 
@@ -49,7 +49,6 @@ class CitationManager:
             citations = []
             citation_refs = self._find_citation_references(response_text)
             
-            # Build lookup from context package
             chunk_lookup = self._build_chunk_lookup(context_package)
             
             for ref in citation_refs:
@@ -57,7 +56,6 @@ class CitationManager:
                 if citation:
                     citations.append(citation)
             
-            # Deduplicate citations
             citations = self._deduplicate_citations(citations)
             
             logger.info(f"Extracted {len(citations)} citations from response")
@@ -90,7 +88,7 @@ class CitationManager:
         """
         lookup = {}
         
-        for chunk in context_package.get('retrieved_chunks', []):
+        for chunk in get_context_chunks(context_package):
             chunk_id = chunk.get('chunk_id')
             if chunk_id:
                 lookup[chunk_id] = chunk
@@ -112,7 +110,6 @@ class CitationManager:
             Citation object or None
         """
         try:
-            # Parse reference
             parts = ref.split(':')
             if len(parts) < 2:
                 return None
@@ -120,13 +117,11 @@ class CitationManager:
             document_id = parts[0]
             chunk_id = parts[1]
             
-            # Lookup chunk
             chunk = chunk_lookup.get(chunk_id)
             if not chunk:
                 logger.warning(f"Chunk {chunk_id} not found in lookup")
                 return None
             
-            # Extract citation information
             return Citation(
                 document_id=document_id,
                 chunk_id=chunk_id,
@@ -134,7 +129,7 @@ class CitationManager:
                 section=chunk.get('section'),
                 evidence_id=chunk.get('evidence_id'),
                 confidence=chunk.get('score', 0.0),
-                text=chunk.get('text', '')[:200]  # First 200 chars
+                text=chunk.get('text', '')[:200]
             )
             
         except Exception as e:
@@ -203,21 +198,17 @@ class CitationManager:
             return response_text
         
         try:
-            # Extract existing citations
             existing_refs = self._find_citation_references(response_text)
             
-            # If citations already exist, return as-is
             if existing_refs:
                 return response_text
             
-            # Auto-add citations based on context
-            chunks = context_package.get('retrieved_chunks', [])
+            chunks = get_context_chunks(context_package)
             if not chunks:
                 return response_text
             
-            # Add citation to end of response
             citation_text = "\n\nSources: "
-            for i, chunk in enumerate(chunks[:5], 1):  # Limit to top 5
+            for i, chunk in enumerate(chunks[:5], 1):
                 doc_id = chunk.get('document_id', 'unknown')
                 chunk_id = chunk.get('chunk_id', 'unknown')
                 ref = CITATION_FORMAT.format(doc_id=doc_id, chunk_id=chunk_id)
@@ -250,7 +241,7 @@ class CitationManager:
             'total': len(citations)
         }
         
-        chunk_ids = {chunk.get('chunk_id') for chunk in context_package.get('retrieved_chunks', [])}
+        chunk_ids = {chunk.get('chunk_id') for chunk in get_context_chunks(context_package)}
         
         for citation in citations:
             if citation.chunk_id in chunk_ids:

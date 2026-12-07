@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from app.config.database import get_db
-from app.schemas.auth import UserCreate, UserResponse, Token
+from app.schemas.auth import UserCreate, UserResponse, UserProfileUpdate, Token
 from app.repositories.user import create_user, get_user_by_email, authenticate_user
 from app.services.auth import create_access_token, decode_token
 from app.services.authorization import AuthorizationService
@@ -112,5 +112,27 @@ def get_current_user_info(
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get current authenticated user info along with permissions and roles."""
+    return _build_user_response(db, current_user)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_current_user_profile(
+    profile_update: UserProfileUpdate,
+    request: Request,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    current_user.full_name = profile_update.full_name.strip()
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+
+    AuthorizationService.log_audit_event(
+        db=db,
+        user_id=current_user.id,
+        action="PROFILE_UPDATED",
+        result="SUCCESS",
+        reason="User updated profile information",
+        request=request,
+    )
     return _build_user_response(db, current_user)

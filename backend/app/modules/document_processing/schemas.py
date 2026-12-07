@@ -5,10 +5,6 @@ from pydantic import BaseModel, Field
 from app.modules.document_processing.enums import ProcessingStage, DocumentLanguage, FileType
 
 
-# ============================================================================
-# Canonical Document Model Schemas
-# ============================================================================
-
 class BoundingBox(BaseModel):
     """Bounding box for positioning information."""
     x0: Optional[float] = None
@@ -23,7 +19,7 @@ class ParagraphSchema(BaseModel):
     page: Optional[int] = None
     text: str
     position: Optional[BoundingBox] = None
-    section: Optional[str] = None  # Section title or ID
+    section: Optional[str] = None
     font_size: Optional[float] = None
     font_name: Optional[str] = None
     is_heading: bool = False
@@ -34,7 +30,7 @@ class ParagraphSchema(BaseModel):
 class SectionSchema(BaseModel):
     """Section schema."""
     title: Optional[str] = None
-    level: Optional[int] = None  # Heading level (1, 2, 3, etc.)
+    level: Optional[int] = None
     page_number: Optional[int] = None
     content: Optional[str] = None
     paragraph_ids: List[str] = Field(default_factory=list)
@@ -61,7 +57,7 @@ class ImageSchema(BaseModel):
     path: Optional[str] = None
     width: Optional[int] = None
     height: Optional[int] = None
-    format: Optional[str] = None  # PNG, JPEG, etc.
+    format: Optional[str] = None
     position: Optional[BoundingBox] = None
     order_index: Optional[int] = None
 
@@ -76,7 +72,7 @@ class DocumentMetadataSchema(BaseModel):
     page_count: Optional[int] = None
     word_count: Optional[int] = None
     character_count: Optional[int] = None
-    estimated_reading_time: Optional[int] = None  # in minutes
+    estimated_reading_time: Optional[int] = None
     document_version: Optional[str] = None
     subject: Optional[str] = None
     keywords: List[str] = Field(default_factory=list)
@@ -107,32 +103,24 @@ class ProcessingInformation(BaseModel):
 class CanonicalDocument(BaseModel):
     """Canonical document model - the output of every parser."""
     id: str
-    document_id: str  # Reference to original document
+    document_id: str
     title: Optional[str] = None
     language: DocumentLanguage = DocumentLanguage.UNKNOWN
     page_count: Optional[int] = None
     
-    # Structured content
     sections: List[SectionSchema] = Field(default_factory=list)
     paragraphs: List[ParagraphSchema] = Field(default_factory=list)
     tables: List[TableSchema] = Field(default_factory=list)
     images: List[ImageSchema] = Field(default_factory=list)
     
-    # Metadata
     metadata: DocumentMetadataSchema = Field(default_factory=DocumentMetadataSchema)
     statistics: Optional[DocumentStatistics] = None
     
-    # Text content
     raw_text: Optional[str] = None
     normalized_text: Optional[str] = None
     
-    # Processing information
     processing_information: ProcessingInformation = Field(default_factory=ProcessingInformation)
 
-
-# ============================================================================
-# API Request/Response Schemas
-# ============================================================================
 
 class ProcessDocumentRequest(BaseModel):
     """Request to process a document."""
@@ -201,10 +189,6 @@ class ProcessingQueueItem(BaseModel):
     completed_at: Optional[datetime] = None
     error_message: Optional[str] = None
 
-
-# ============================================================================
-# Database Model Schemas (for CRUD operations)
-# ============================================================================
 
 class ProcessedDocumentCreate(BaseModel):
     """Schema for creating processed document."""

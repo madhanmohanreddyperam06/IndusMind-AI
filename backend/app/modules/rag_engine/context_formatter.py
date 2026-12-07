@@ -2,7 +2,12 @@
 
 from typing import Dict, Any, List, Optional
 from app.core.logging import setup_logging
-from app.modules.rag_engine.constants import MAX_CONTEXT_TOKENS
+from app.modules.rag_engine.constants import (
+    MAX_CONTEXT_TOKENS,
+    get_context_chunks,
+    get_context_entities,
+    get_context_relationships,
+)
 from app.modules.rag_engine.exceptions import ContextFormatException
 
 logger = setup_logging()
@@ -31,45 +36,40 @@ class ContextFormatter:
         try:
             sections = []
             
-            # Add question
             if 'question' in context_package:
                 sections.append(f"Question: {context_package['question']}")
                 sections.append("")
             
-            # Add retrieved chunks
-            if 'retrieved_chunks' in context_package and context_package['retrieved_chunks']:
+            chunks = get_context_chunks(context_package)
+            if chunks:
                 sections.append("Retrieved Document Chunks:")
-                sections.append(self._format_chunks(context_package['retrieved_chunks']))
+                sections.append(self._format_chunks(chunks))
                 sections.append("")
             
-            # Add knowledge graph context
-            if 'graph_context' in context_package:
+            if 'graph_context' in context_package and context_package['graph_context'] is not None:
                 sections.append("Knowledge Graph Context:")
                 sections.append(self._format_graph_context(context_package['graph_context']))
                 sections.append("")
             
-            # Add entities
-            if 'entities' in context_package and context_package['entities']:
+            entities = get_context_entities(context_package)
+            if entities:
                 sections.append("Related Entities:")
-                sections.append(self._format_entities(context_package['entities']))
+                sections.append(self._format_entities(entities))
                 sections.append("")
             
-            # Add relationships
-            if 'relationships' in context_package and context_package['relationships']:
+            relationships = get_context_relationships(context_package)
+            if relationships:
                 sections.append("Related Relationships:")
-                sections.append(self._format_relationships(context_package['relationships']))
+                sections.append(self._format_relationships(relationships))
                 sections.append("")
             
-            # Add metadata
             if 'metadata' in context_package:
                 sections.append("Additional Context:")
                 sections.append(self._format_metadata(context_package['metadata']))
                 sections.append("")
             
-            # Combine sections
             formatted_context = "\n".join(sections)
             
-            # Truncate if necessary
             if self.max_tokens > 0:
                 formatted_context = self._truncate_to_tokens(formatted_context, self.max_tokens)
             
@@ -141,7 +141,7 @@ class ContextFormatter:
         """
         formatted = []
         
-        for entity in entities[:20]:  # Limit to top 20 entities
+        for entity in entities[:20]:
             name = entity.get('name', 'unknown')
             entity_type = entity.get('type', 'unknown')
             confidence = entity.get('confidence', 0.0)
@@ -164,7 +164,7 @@ class ContextFormatter:
         """
         formatted = []
         
-        for rel in relationships[:15]:  # Limit to top 15 relationships
+        for rel in relationships[:15]:
             source = rel.get('source', 'unknown')
             target = rel.get('target', 'unknown')
             relation_type = rel.get('type', 'unknown')
@@ -206,16 +206,13 @@ class ContextFormatter:
         Returns:
             Truncated text
         """
-        # Rough approximation: 1 token ≈ 4 characters
         max_chars = max_tokens * 4
         
         if len(text) <= max_chars:
             return text
         
-        # Truncate and add ellipsis
-        truncated = text[:max_chars - 50]  # Leave room for ellipsis
+        truncated = text[:max_chars - 50]
         
-        # Try to truncate at a sentence boundary
         last_period = truncated.rfind('.')
         if last_period > max_chars - 100:
             truncated = truncated[:last_period + 1]
@@ -233,7 +230,6 @@ class ContextFormatter:
         Returns:
             Estimated token count
         """
-        # Rough approximation: 1 token ≈ 4 characters
         return len(text) // 4
     
     def get_context_summary(self, context_package: Dict[str, Any]) -> Dict[str, Any]:
@@ -246,14 +242,13 @@ class ContextFormatter:
             Summary statistics
         """
         summary = {
-            'total_chunks': len(context_package.get('retrieved_chunks', [])),
-            'total_entities': len(context_package.get('entities', [])),
-            'total_relationships': len(context_package.get('relationships', [])),
-            'has_graph_context': 'graph_context' in context_package,
+            'total_chunks': len(get_context_chunks(context_package)),
+            'total_entities': len(get_context_entities(context_package)),
+            'total_relationships': len(get_context_relationships(context_package)),
+            'has_graph_context': bool(context_package.get('graph_context')),
             'estimated_tokens': 0
         }
         
-        # Estimate tokens if context is formatted
         try:
             formatted = self.format_context(context_package)
             summary['estimated_tokens'] = self.estimate_tokens(formatted)

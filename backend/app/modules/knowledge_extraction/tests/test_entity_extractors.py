@@ -4,7 +4,7 @@ from app.modules.knowledge_extraction.entity_extraction.equipment_extractor impo
 from app.modules.knowledge_extraction.entity_extraction.component_extractor import ComponentExtractor
 from app.modules.knowledge_extraction.entity_extraction.failure_extractor import FailureExtractor
 from app.modules.knowledge_extraction.entity_extraction.cause_extractor import CauseExtractor
-from app.modules.knowledge_extraction.entity_extraction.maintenance_extractor import MaintenanceActivityExtractor
+from app.modules.knowledge_extraction.entity_extraction.maintenance_activity_extractor import MaintenanceActivityExtractor
 from app.modules.knowledge_extraction.entity_extraction.inspection_extractor import InspectionExtractor
 from app.modules.knowledge_extraction.entity_extraction.work_order_extractor import WorkOrderExtractor
 from app.modules.knowledge_extraction.entity_extraction.regulation_extractor import RegulationExtractor
@@ -48,7 +48,7 @@ class TestEquipmentExtractor:
 
     def test_extract_equipment(self, extractor, extraction_context):
         """Test equipment extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -58,7 +58,7 @@ class TestEquipmentExtractor:
     def test_extract_with_empty_text(self, extractor, extraction_context):
         """Test extraction with empty text."""
         extraction_context.text = ""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) == 0
@@ -82,7 +82,7 @@ class TestComponentExtractor:
 
     def test_extract_components(self, extractor, extraction_context):
         """Test component extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -107,7 +107,7 @@ class TestFailureExtractor:
 
     def test_extract_failures(self, extractor, extraction_context):
         """Test failure extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -132,7 +132,7 @@ class TestCauseExtractor:
 
     def test_extract_causes(self, extractor, extraction_context):
         """Test cause extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -157,7 +157,7 @@ class TestMaintenanceActivityExtractor:
 
     def test_extract_maintenance_activities(self, extractor, extraction_context):
         """Test maintenance activity extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -182,7 +182,7 @@ class TestInspectionExtractor:
 
     def test_extract_inspections(self, extractor, extraction_context):
         """Test inspection extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -207,7 +207,7 @@ class TestWorkOrderExtractor:
 
     def test_extract_work_orders(self, extractor, extraction_context):
         """Test work order extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -232,7 +232,7 @@ class TestRegulationExtractor:
 
     def test_extract_regulations(self, extractor, extraction_context):
         """Test regulation extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -257,7 +257,7 @@ class TestStandardExtractor:
 
     def test_extract_standards(self, extractor, extraction_context):
         """Test standard extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -282,7 +282,7 @@ class TestDocumentReferenceExtractor:
 
     def test_extract_document_references(self, extractor, extraction_context):
         """Test document reference extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -307,7 +307,7 @@ class TestPersonExtractor:
 
     def test_extract_persons(self, extractor, extraction_context):
         """Test person extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -332,7 +332,7 @@ class TestDepartmentExtractor:
 
     def test_extract_departments(self, extractor, extraction_context):
         """Test department extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -357,7 +357,7 @@ class TestOrganizationExtractor:
 
     def test_extract_organizations(self, extractor, extraction_context):
         """Test organization extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -382,7 +382,7 @@ class TestVendorExtractor:
 
     def test_extract_vendors(self, extractor, extraction_context):
         """Test vendor extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -407,7 +407,7 @@ class TestLocationExtractor:
 
     def test_extract_locations(self, extractor, extraction_context):
         """Test location extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -432,7 +432,7 @@ class TestMeasurementExtractor:
 
     def test_extract_measurements(self, extractor, extraction_context):
         """Test measurement extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -457,7 +457,7 @@ class TestDateExtractor:
 
     def test_extract_dates(self, extractor, extraction_context):
         """Test date extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -482,7 +482,7 @@ class TestProcessParameterExtractor:
 
     def test_extract_process_parameters(self, extractor, extraction_context):
         """Test process parameter extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -507,7 +507,7 @@ class TestRiskExtractor:
 
     def test_extract_risks(self, extractor, extraction_context):
         """Test risk extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -532,7 +532,7 @@ class TestSafetyExtractor:
 
     def test_extract_safety(self, extractor, extraction_context):
         """Test safety extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0
@@ -557,7 +557,7 @@ class TestQualityExtractor:
 
     def test_extract_quality(self, extractor, extraction_context):
         """Test quality extraction from text."""
-        result = extractor.extract(extraction_context)
+        result = extractor.extract_with_result(extraction_context)
         
         assert result.success is True
         assert len(result.entities) > 0

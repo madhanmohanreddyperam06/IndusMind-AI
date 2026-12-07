@@ -11,7 +11,6 @@ from alembic import op
 import sqlalchemy as sa
 
 
-# revision identifiers, used by Alembic.
 revision: str = '002_document_processing'
 down_revision: Union[str, None] = '001_rbac_tables'
 branch_labels: Union[str, Sequence[str], None] = None
@@ -19,7 +18,6 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Create processed_documents table
     op.create_table(
         'processed_documents',
         sa.Column('id', sa.String(36), nullable=False),
@@ -53,7 +51,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_processed_documents_document_id'), 'processed_documents', ['document_id'], unique=True)
     
-    # Create document_sections table
     op.create_table(
         'document_sections',
         sa.Column('id', sa.String(36), nullable=False),
@@ -69,7 +66,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_document_sections_processed_document_id'), 'document_sections', ['processed_document_id'], unique=False)
     
-    # Create document_paragraphs table
     op.create_table(
         'document_paragraphs',
         sa.Column('id', sa.String(36), nullable=False),
@@ -94,7 +90,6 @@ def upgrade() -> None:
     op.create_index(op.f('ix_document_paragraphs_processed_document_id'), 'document_paragraphs', ['processed_document_id'], unique=False)
     op.create_index(op.f('ix_document_paragraphs_section_id'), 'document_paragraphs', ['section_id'], unique=False)
     
-    # Create document_tables table
     op.create_table(
         'document_tables',
         sa.Column('id', sa.String(36), nullable=False),
@@ -117,7 +112,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_document_tables_processed_document_id'), 'document_tables', ['processed_document_id'], unique=False)
     
-    # Create document_images table
     op.create_table(
         'document_images',
         sa.Column('id', sa.String(36), nullable=False),
@@ -139,7 +133,6 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_document_images_processed_document_id'), 'document_images', ['processed_document_id'], unique=False)
     
-    # Create document_metadata table
     op.create_table(
         'document_metadata',
         sa.Column('id', sa.String(36), nullable=False),

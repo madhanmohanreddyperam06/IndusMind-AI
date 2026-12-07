@@ -1,4 +1,3 @@
-/** Knowledge Extraction Type Definitions */
 
 export interface Entity {
   id: number;
@@ -9,7 +8,7 @@ export interface Entity {
   document_id: number;
   page_number?: number;
   context?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   created_at: string;
 }
 
@@ -52,7 +51,7 @@ export interface Relationship {
   document_id: number;
   page_number?: number;
   context?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   created_at: string;
 }
 

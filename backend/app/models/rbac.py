@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, ForeignKey, UniqueConstraint
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
-from app.database.base import Base
+from app.config.database import Base
 
 
 class Role(Base):
@@ -99,7 +99,7 @@ class AuthorizationAuditLog(Base):
     action = Column(String(100), nullable=False, index=True)
     resource_type = Column(String(100), nullable=True)
     resource_id = Column(String(100), nullable=True)
-    result = Column(String(20), nullable=False)  # "ALLOW", "DENY", "SUCCESS", "FAILURE"
+    result = Column(String(20), nullable=False)
     reason = Column(Text, nullable=True)
     ip_address = Column(String(45), nullable=True)
     user_agent = Column(String(255), nullable=True)

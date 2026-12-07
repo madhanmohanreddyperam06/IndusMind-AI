@@ -104,7 +104,6 @@ class TestDocumentChunker:
         )
         
         assert len(chunks) > 0
-        # Check that section titles are preserved
         assert any(chunk.section_title for chunk in chunks if chunk.section_title)
     
     def test_chunk_document_sliding_window(self, sample_processed_document, sample_entities):
@@ -128,7 +127,6 @@ class TestDocumentChunker:
             relationships=sample_relationships
         )
         
-        # Check that entity IDs are included
         assert all(len(chunk.entity_ids) >= 0 for chunk in chunks)
         assert all(len(chunk.relationship_ids) >= 0 for chunk in chunks)
     
@@ -168,7 +166,7 @@ class TestDocumentChunker:
         text = "This is a test sentence with some words."
         tokens = chunker._estimate_tokens(text)
         assert tokens > 0
-        assert tokens == len(text) // 4  # Rough estimate
+        assert tokens == len(text) // 4
     
     def test_split_into_paragraphs(self):
         """Test paragraph splitting."""
@@ -184,7 +182,7 @@ class TestDocumentChunker:
         text = "# Introduction\nIntro text.\n\n# Section 1\nSection text."
         sections = chunker._split_into_sections(text)
         assert len(sections) >= 1
-        assert all(len(section) == 2 for section in sections)  # (title, text)
+        assert all(len(section) == 2 for section in sections)
     
     def test_split_into_sentences(self):
         """Test sentence splitting."""

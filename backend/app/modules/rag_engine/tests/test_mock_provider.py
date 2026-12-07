@@ -1,5 +1,6 @@
 """Unit tests for Mock Provider."""
 
+import asyncio
 import pytest
 from app.modules.rag_engine.llm.mock_provider import MockProvider
 from app.modules.rag_engine.llm.base_provider import GenerationConfig
@@ -9,10 +10,10 @@ class TestMockProvider:
     """Test suite for MockProvider."""
     
     @pytest.fixture
-    async def provider(self):
+    def provider(self):
         """Create and initialize a MockProvider instance."""
         provider = MockProvider()
-        await provider.initialize()
+        asyncio.run(provider.initialize())
         return provider
     
     @pytest.mark.asyncio
@@ -56,7 +57,7 @@ class TestMockProvider:
         result = await provider.summarize(text, max_length=50, style='concise')
         
         assert result.text is not None
-        assert len(result.text) <= 100  # Allow some margin
+        assert len(result.text) <= 100
         assert 'MOCK SUMMARY' in result.text
     
     @pytest.mark.asyncio

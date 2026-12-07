@@ -8,12 +8,10 @@ class PermissionMeta(TypedDict):
 
 
 PERMISSIONS_CATALOG: Dict[str, PermissionMeta] = {
-    # Profile
     "profile.view": {"module": "profile", "description": "View user profile"},
     "profile.update": {"module": "profile", "description": "Update user profile"},
     "profile.change_password": {"module": "profile", "description": "Change account password"},
 
-    # Documents
     "document.view": {"module": "document", "description": "View documents"},
     "document.upload": {"module": "document", "description": "Upload new documents"},
     "document.edit": {"module": "document", "description": "Edit any document metadata"},
@@ -24,58 +22,47 @@ PERMISSIONS_CATALOG: Dict[str, PermissionMeta] = {
     "document.process": {"module": "document", "description": "Trigger or manage document processing"},
     "document.process.all": {"module": "document", "description": "Bulk process all eligible documents"},
 
-    # Knowledge Extraction
     "extraction.view": {"module": "extraction", "description": "View knowledge extraction results"},
     "extraction.run": {"module": "extraction", "description": "Run knowledge extraction pipelines"},
     "extraction.edit": {"module": "extraction", "description": "Edit extracted entities and relationships"},
     "extraction.approve": {"module": "extraction", "description": "Approve extracted entities and relationships"},
 
-    # Knowledge Graph
     "graph.view": {"module": "graph", "description": "View knowledge graph visualization and nodes"},
     "graph.edit": {"module": "graph", "description": "Edit graph entities and relationships"},
     "graph.sync": {"module": "graph", "description": "Synchronize knowledge graph with extraction DB"},
     "graph.admin": {"module": "graph", "description": "Perform administrative operations on graph DB"},
 
-    # Search
     "search.semantic": {"module": "search", "description": "Perform vector semantic search"},
     "search.hybrid": {"module": "search", "description": "Perform hybrid dense+sparse search"},
     "search.global": {"module": "search", "description": "Perform global search across knowledge base"},
 
-    # AI
     "ai.chat": {"module": "ai", "description": "Interact with AI Copilot chat"},
     "ai.history": {"module": "ai", "description": "View AI conversation history"},
     "ai.feedback": {"module": "ai", "description": "Provide feedback on AI responses"},
 
-    # Analytics
     "analytics.view": {"module": "analytics", "description": "View platform and usage analytics"},
     "analytics.export": {"module": "analytics", "description": "Export analytics reports"},
 
-    # Users
     "user.view": {"module": "user", "description": "View registered users"},
     "user.create": {"module": "user", "description": "Create new users"},
     "user.update": {"module": "user", "description": "Update user details"},
     "user.disable": {"module": "user", "description": "Enable or disable user accounts"},
     "user.delete": {"module": "user", "description": "Delete user accounts"},
 
-    # Roles
     "role.view": {"module": "role", "description": "View system roles"},
     "role.assign": {"module": "role", "description": "Assign or revoke roles from users"},
     "role.manage": {"module": "role", "description": "Manage roles and role definitions"},
 
-    # Permissions
     "permission.view": {"module": "permission", "description": "View system permissions"},
     "permission.manage": {"module": "permission", "description": "Manage permission assignments"},
 
-    # Audit
     "audit.view": {"module": "audit", "description": "View authorization and security audit logs"},
 
-    # System
     "system.health": {"module": "system", "description": "View system health and service status"},
     "settings.view": {"module": "settings", "description": "View system settings"},
     "settings.update": {"module": "settings", "description": "Update system settings"},
 }
 
-# The 6 Primary Production Roles
 ROLE_SUPER_ADMINISTRATOR = "Super Administrator"
 ROLE_ADMINISTRATOR = "Administrator"
 ROLE_KNOWLEDGE_MANAGER = "Knowledge Manager"
@@ -102,7 +89,7 @@ ROLE_DESCRIPTIONS = {
 }
 
 ROLE_PERMISSIONS_MAPPING: Dict[str, List[str]] = {
-    ROLE_SUPER_ADMINISTRATOR: list(PERMISSIONS_CATALOG.keys()),  # Full platform access (*)
+    ROLE_SUPER_ADMINISTRATOR: list(PERMISSIONS_CATALOG.keys()),
 
     ROLE_ADMINISTRATOR: [
         "profile.view",

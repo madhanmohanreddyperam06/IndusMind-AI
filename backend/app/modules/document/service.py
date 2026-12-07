@@ -68,19 +68,21 @@ class DocumentService:
             DuplicateFileException: If document with same checksum exists
             StorageException: If storage operation fails
         """
-        # Validate file
         sanitized_filename, extension, checksum = FileValidator.validate_file(
             filename, content, mime_type
         )
-        
-        # Generate storage path using UUID
+
+        existing = self.repository.get_by_checksum(checksum)
+        if existing and not existing.is_deleted:
+            raise DuplicateFileException(
+                f"Document with checksum {checksum} already exists"
+            )
+
         file_uuid = str(uuid.uuid4())
         storage_path = f"{file_uuid[:2]}/{file_uuid[2:4]}/{file_uuid}.{extension}"
-        
-        # Save to storage
+
         await self.storage.save(storage_path, content)
-        
-        # Create document record
+
         document_data = DocumentCreate(
             document_name=document_name or sanitized_filename,
             original_filename=sanitized_filename,
@@ -94,8 +96,12 @@ class DocumentService:
             document_category=category or "UNKNOWN",
             uploaded_by=uploaded_by
         )
-        
-        document = self.repository.create(document_data)
+
+        try:
+            document = self.repository.create(document_data)
+        except Exception:
+            await self.storage.delete(storage_path)
+            raise
         return DocumentResponse.model_validate(document)
     
     async def upload_multiple_documents(
@@ -139,7 +145,6 @@ class DocumentService:
         if not document:
             raise DocumentNotFoundException(f"Document with ID {document_id} not found")
         
-        # Update last accessed
         self.repository.update_last_accessed(document_id)
         
         return DocumentResponse.model_validate(document)
@@ -202,10 +207,21 @@ class DocumentService:
         
         content = await self.storage.download(document.storage_path)
         
-        # Update last accessed
         self.repository.update_last_accessed(document_id)
         
         return content, document.original_filename, document.mime_type
+
+    async def get_download_file(self, document_id: str) -> Tuple[str, str, str]:
+        document = self.repository.get_by_id(document_id)
+        if not document:
+            raise DocumentNotFoundException(f"Document with ID {document_id} not found")
+
+        if not await self.storage.exists(document.storage_path):
+            raise StorageException(f"File not found in storage: {document.storage_path}")
+
+        file_path = self.storage.get_path(document.storage_path)
+        self.repository.update_last_accessed(document_id)
+        return file_path, document.original_filename, document.mime_type
     
     def update_document(
         self,
@@ -233,7 +249,6 @@ class DocumentService:
         Args:
             document_id: Document UUID
         """
-        # Purge Qdrant vectors for document
         try:
             from app.modules.embedding_pipeline.qdrant_repository import QdrantRepository
             qdrant_repo = QdrantRepository()
@@ -241,7 +256,6 @@ class DocumentService:
         except Exception:
             pass
 
-        # Purge Neo4j graph nodes for document
         try:
             from app.modules.knowledge_graph.repository import GraphRepository
             graph_repo = GraphRepository()
@@ -282,10 +296,8 @@ class DocumentService:
         if not document:
             raise DocumentNotFoundException(f"Document with ID {document_id} not found")
         
-        # Delete from storage
         await self.storage.delete(document.storage_path)
         
-        # Soft delete record
         self.repository.soft_delete(document_id)
         self._cleanup_document_knowledge(document_id)
         

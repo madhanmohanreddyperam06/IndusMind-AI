@@ -1,5 +1,5 @@
 """Document schemas for API requests and responses."""
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import Optional, List
 from datetime import datetime
 from app.modules.document.enums import DocumentCategory, ProcessingStatus
@@ -56,8 +56,7 @@ class DocumentResponse(BaseModel):
     last_accessed: Optional[datetime]
     future_metadata: Optional[dict]
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DocumentListResponse(BaseModel):

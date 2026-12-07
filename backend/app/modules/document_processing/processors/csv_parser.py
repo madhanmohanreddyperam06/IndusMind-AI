@@ -38,23 +38,18 @@ class CSVParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
-            # Read CSV file
             df = pd.read_csv(self.file_path)
             
-            # Convert to table schema
             table = self._dataframe_to_table(df)
             
-            # Extract metadata
             metadata = DocumentMetadataSchema(
                 title=self.extract_title_from_filename(),
                 language=DocumentLanguage.UNKNOWN,
                 page_count=1
             )
             
-            # Calculate statistics
             statistics = self._calculate_statistics(table)
             
-            # Build canonical document
             document = CanonicalDocument(
                 id=str(uuid.uuid4()),
                 document_id=self.document_id,
@@ -89,18 +84,14 @@ class CSVParser(BaseParser):
         Returns:
             TableSchema object
         """
-        # Convert NaN to empty strings
         df = df.fillna('')
         
-        # Extract headers
         headers = [str(col) for col in df.columns]
         
-        # Extract rows
         rows = []
         for _, row in df.iterrows():
             rows.append([str(val) for val in row.values])
         
-        # Generate CSV representation
         csv_lines = [','.join(headers)]
         csv_lines.extend([','.join(row) for row in rows])
         csv_representation = '\n'.join(csv_lines)

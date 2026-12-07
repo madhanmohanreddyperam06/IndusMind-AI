@@ -1,9 +1,9 @@
 """Document database model."""
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, BigInteger, Boolean, DateTime, JSON, Text
 from sqlalchemy.dialects.mysql import CHAR
-from app.database.base import Base
+from app.config.database import Base
 from app.modules.document.enums import DocumentCategory, ProcessingStatus
 
 
@@ -26,8 +26,8 @@ class Document(Base):
     description = Column(Text, nullable=True)
     tags = Column(JSON, nullable=True)
     uploaded_by = Column(String(255), nullable=True, index=True)
-    uploaded_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=datetime.utcnow)
+    uploaded_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=lambda: datetime.now(timezone.utc))
     is_deleted = Column(Boolean, nullable=False, default=False, index=True)
     processing_started_at = Column(DateTime(timezone=True), nullable=True)
     processing_completed_at = Column(DateTime(timezone=True), nullable=True)

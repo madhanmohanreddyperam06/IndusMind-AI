@@ -7,59 +7,20 @@ identified in the migration plan.
 IMPORTANT: These decisions must be reviewed and approved before running the migration.
 """
 
-# ============================================================================
-# ROLE MAPPING DECISIONS
-# ============================================================================
 
-# Legacy role mapping: 'user' → Contributor or Knowledge Manager
-# The legacy 'user' role has graph.update capability which is NOT in Contributor
-# but IS in Knowledge Manager.
-#
-# Options:
-#   "contributor" - Map to Contributor (loses graph.edit privilege)
-#   "knowledge_manager" - Map to Knowledge Manager (gains extraction/graph privileges)
-#
-# REQUIRED: Set one of these to True before migration
-LEGACY_USER_ROLE_TARGET = None  # Must be "contributor" or "knowledge_manager"
+LEGACY_USER_ROLE_TARGET = None
 
-# ============================================================================
-# PERMISSION MAPPING DECISIONS
-# ============================================================================
 
-# Legacy permission mapping: documents:update → document.edit or document.edit_own
-# Legacy has no ownership concept; mapping to edit grants privilege to edit all documents.
-#
-# Options:
-#   "edit" - Map to document.edit (all documents)
-#   "edit_own" - Map to document.edit_own (own documents only)
-#
-# REQUIRED: Set one of these to True before migration
-DOCUMENTS_UPDATE_TARGET = None  # Must be "edit" or "edit_own"
+DOCUMENTS_UPDATE_TARGET = None
 
-# Legacy permission mapping: rag:query → search.semantic or search.hybrid
-# Legacy RAG query could be either semantic or hybrid search.
-#
-# Options:
-#   "semantic" - Map to search.semantic (vector search only)
-#   "hybrid" - Map to search.hybrid (vector + keyword search)
-#
-# REQUIRED: Set one of these to True before migration
-RAG_QUERY_TARGET = None  # Must be "semantic" or "hybrid"
+RAG_QUERY_TARGET = None
 
-# ============================================================================
-# DEPRECATED PERMISSIONS
-# ============================================================================
 
-# These permissions have no target equivalent and will be deprecated.
-# No configuration needed - they will be silently deprecated as per migration plan.
 DEPRECATED_PERMISSIONS = [
     "graph:delete",
     "rag:delete",
 ]
 
-# ============================================================================
-# VALIDATION
-# ============================================================================
 
 def validate_config() -> tuple[bool, list[str]]:
     """Validate that all required migration decisions have been made.

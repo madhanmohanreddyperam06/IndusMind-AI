@@ -1,30 +1,20 @@
 """Organization entity extractor using spaCy NLP."""
+import re
 from typing import List
-from app.modules.knowledge_extraction.entity_extraction.base_extractor import BaseEntityExtractor
+from app.modules.knowledge_extraction.entity_extraction.base_extractor import BaseEntityExtractor, get_spacy_nlp
 from app.modules.knowledge_extraction.schemas import ExtractedEntity, ExtractionContext
 from app.modules.knowledge_extraction.enums import EntityType, ExtractionMethod
 
 
 class OrganizationExtractor(BaseEntityExtractor):
-    """Extractor for organization entities using spaCy NER."""
-    
+
     def __init__(self):
         super().__init__()
         self.nlp = None
         self._load_spacy_model()
-    
+
     def _load_spacy_model(self):
-        """Load spaCy NLP model."""
-        try:
-            import spacy
-            try:
-                self.nlp = spacy.load("en_core_web_sm")
-            except OSError:
-                self.nlp = spacy.load("en_core_web_lg")
-        except ImportError:
-            print("spaCy not installed, OrganizationExtractor will not work")
-        except Exception as e:
-            print(f"Error loading spaCy model: {e}")
+        self.nlp = get_spacy_nlp()
     
     def get_entity_type(self) -> EntityType:
         return EntityType.ORGANIZATION
@@ -33,42 +23,63 @@ class OrganizationExtractor(BaseEntityExtractor):
         return ExtractionMethod.SPACY_NER
     
     def extract(self, context: ExtractionContext) -> List[ExtractedEntity]:
-        """Extract organization entities using spaCy NER."""
         entities = []
-        
-        if not self.nlp:
-            return entities
-        
         text = context.text
-        doc = self.nlp(text)
-        
-        for ent in doc.ents:
-            if ent.label_ in ["ORG", "COMPANY"]:
-                org_name = ent.text.strip()
-                start_offset = ent.start_char
-                end_offset = ent.end_char
-                
-                page_number = self._find_page_number(context, start_offset)
-                section = self._find_section(context, start_offset)
-                context_text = self._get_context_text(text, start_offset, end_offset)
-                confidence = self._calculate_confidence(org_name, context_text)
-                
-                entity = ExtractedEntity(
-                    name=org_name,
-                    entity_type=EntityType.ORGANIZATION,
-                    confidence_score=confidence,
-                    page_number=page_number,
-                    section=section,
-                    start_offset=start_offset,
-                    end_offset=end_offset,
-                    context=context_text,
-                    extraction_method=self.get_extraction_method(),
-                    metadata={"spacy_label": ent.label_}
-                )
-                
-                if self.validate_entity(entity):
-                    entities.append(entity)
-        
+        seen = set()
+
+        if self.nlp:
+            doc = self.nlp(text)
+            for ent in doc.ents:
+                if ent.label_ in ["ORG", "COMPANY"]:
+                    org_name = ent.text.strip()
+                    seen.add(org_name.lower())
+                    start_offset = ent.start_char
+                    end_offset = ent.end_char
+                    page_number = self._find_page_number(context, start_offset)
+                    section = self._find_section(context, start_offset)
+                    context_text = self._get_context_text(text, start_offset, end_offset)
+                    confidence = self._calculate_confidence(org_name, context_text)
+                    entity = ExtractedEntity(
+                        name=org_name,
+                        entity_type=EntityType.ORGANIZATION,
+                        confidence_score=confidence,
+                        page_number=page_number,
+                        section=section,
+                        start_offset=start_offset,
+                        end_offset=end_offset,
+                        context=context_text,
+                        extraction_method=self.get_extraction_method(),
+                        metadata={"spacy_label": ent.label_}
+                    )
+                    if self.validate_entity(entity):
+                        entities.append(entity)
+
+        org_pattern = re.compile(
+            r'\b([A-Z][A-Za-z0-9&]+(?:\s+[A-Z][A-Za-z0-9&]+)*\s+(?:Corporation|Corp\.?|Industries|Inc\.?|Ltd\.?|LLC|GmbH|Co\.?))\b'
+        )
+        for match in org_pattern.finditer(text):
+            org_name = match.group(1).strip()
+            if org_name.lower() in seen:
+                continue
+            seen.add(org_name.lower())
+            start_offset = match.start()
+            end_offset = match.end()
+            context_text = self._get_context_text(text, start_offset, end_offset)
+            entity = ExtractedEntity(
+                name=org_name,
+                entity_type=EntityType.ORGANIZATION,
+                confidence_score=self._calculate_confidence(org_name, context_text),
+                page_number=self._find_page_number(context, start_offset),
+                section=self._find_section(context, start_offset),
+                start_offset=start_offset,
+                end_offset=end_offset,
+                context=context_text,
+                extraction_method=ExtractionMethod.PATTERN_MATCHING,
+                metadata={}
+            )
+            if self.validate_entity(entity):
+                entities.append(entity)
+
         return entities
     
     def _calculate_confidence(self, org_name: str, context: str) -> float:
@@ -78,26 +89,3 @@ class OrganizationExtractor(BaseEntityExtractor):
         if any(keyword in context_lower for keyword in org_keywords):
             confidence += 0.1
         return min(confidence, 1.0)
-    
-    def _find_page_number(self, context: ExtractionContext, offset: int) -> int:
-        if not context.paragraphs:
-            return None
-        for para in context.paragraphs:
-            if para.get('start_offset') and offset >= para['start_offset']:
-                if para.get('end_offset') and offset <= para['end_offset']:
-                    return para.get('page_number')
-        return None
-    
-    def _find_section(self, context: ExtractionContext, offset: int) -> str:
-        if not context.sections:
-            return None
-        for section in context.sections:
-            if section.get('start_offset') and offset >= section['start_offset']:
-                if section.get('end_offset') and offset <= section['end_offset']:
-                    return section.get('title')
-        return None
-    
-    def _get_context_text(self, text: str, start: int, end: int, window: int = 50) -> str:
-        context_start = max(0, start - window)
-        context_end = min(len(text), end + window)
-        return text[context_start:context_end].strip()

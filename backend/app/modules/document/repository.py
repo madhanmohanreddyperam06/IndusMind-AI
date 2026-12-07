@@ -1,6 +1,6 @@
 """Document repository for database operations."""
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 from app.modules.document.models import Document
@@ -32,13 +32,24 @@ class DocumentRepository:
         Raises:
             DuplicateFileException: If document with same checksum exists
         """
-        # Check for duplicate checksum
         existing = self.get_by_checksum(document_data.checksum)
         if existing and not existing.is_deleted:
             raise DuplicateFileException(
                 f"Document with checksum {document_data.checksum} already exists"
             )
-        
+
+        if existing and existing.is_deleted:
+            for field, value in document_data.model_dump().items():
+                setattr(existing, field, value)
+            existing.is_deleted = False
+            existing.processing_status = ProcessingStatus.UPLOADED
+            existing.uploaded_at = datetime.now(timezone.utc)
+            existing.processing_started_at = None
+            existing.processing_completed_at = None
+            self.db.commit()
+            self.db.refresh(existing)
+            return existing
+
         db_document = Document(**document_data.model_dump())
         self.db.add(db_document)
         self.db.commit()
@@ -93,7 +104,6 @@ class DocumentRepository:
         """
         query = self.db.query(Document).filter(Document.is_deleted == False)
         
-        # Apply filters
         if filters:
             if filters.filename:
                 query = query.filter(Document.document_name.ilike(f"%{filters.filename}%"))
@@ -108,17 +118,14 @@ class DocumentRepository:
             if filters.date_to:
                 query = query.filter(Document.uploaded_at <= filters.date_to)
         
-        # Get total count
         total = query.count()
         
-        # Apply sorting
         sort_column = getattr(Document, sort_by, Document.uploaded_at)
         if sort_order.lower() == "desc":
             query = query.order_by(sort_column.desc())
         else:
             query = query.order_by(sort_column.asc())
         
-        # Apply pagination
         documents = query.offset(skip).limit(limit).all()
         
         return documents, total
@@ -177,7 +184,7 @@ class DocumentRepository:
         """
         document = self.get_by_id(document_id)
         if document:
-            document.last_accessed = datetime.utcnow()
+            document.last_accessed = datetime.now(timezone.utc)
             self.db.commit()
     
     def update_processing_status(

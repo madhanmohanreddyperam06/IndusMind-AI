@@ -2,7 +2,7 @@
 
 from sqlalchemy import Column, Integer, String, Text, Float, DateTime, JSON, ForeignKey
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 from app.config.database import Base
 
 
@@ -15,12 +15,11 @@ class Conversation(Base):
     conversation_id = Column(String(100), unique=True, index=True, nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     title = Column(String(255), nullable=True)
-    status = Column(String(50), default="active")  # active, archived, deleted
-    metadata = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    status = Column(String(50), default="active")
+    extra_metadata = Column("metadata", JSON, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     messages = relationship("ConversationMessage", back_populates="conversation", cascade="all, delete-orphan")
 
 
@@ -31,13 +30,12 @@ class ConversationMessage(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     conversation_id = Column(String(100), ForeignKey("conversations.conversation_id"), nullable=False)
-    role = Column(String(50), nullable=False)  # user, assistant, system
+    role = Column(String(50), nullable=False)
     content = Column(Text, nullable=False)
-    metadata = Column(JSON, nullable=True)
+    extra_metadata = Column("metadata", JSON, nullable=True)
     tokens = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     conversation = relationship("Conversation", back_populates="messages")
 
 
@@ -58,10 +56,10 @@ class GenerationLog(Base):
     latency_ms = Column(Float, nullable=True)
     confidence = Column(Float, nullable=True)
     citations_count = Column(Integer, nullable=True)
-    success = Column(Integer, default=1)  # 1 for success, 0 for failure
+    success = Column(Integer, default=1)
     error_message = Column(Text, nullable=True)
-    metadata = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    extra_metadata = Column("metadata", JSON, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 class PromptLog(Base):
@@ -77,4 +75,4 @@ class PromptLog(Base):
     context_sections = Column(JSON, nullable=True)
     prompt_length = Column(Integer, nullable=True)
     estimated_tokens = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

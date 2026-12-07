@@ -27,11 +27,9 @@ class ImageExtractor:
         Returns:
             Path to saved image
         """
-        # Create storage path
         image_filename = f"{document_id}_page{page_number}_img{image_index}.png"
         image_path = self.storage_dir / image_filename
         
-        # Save image
         with open(image_path, 'wb') as f:
             f.write(image_data)
         
@@ -73,10 +71,8 @@ class ImageExtractor:
         try:
             img = Image.open(image_path)
             
-            # Calculate new dimensions
             img.thumbnail((max_width, max_height), Image.Resampling.LANCZOS)
             
-            # Save resized image
             resized_path = image_path.replace('.png', '_resized.png')
             img.save(resized_path, 'PNG')
             

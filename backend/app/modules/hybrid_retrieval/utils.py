@@ -1,7 +1,8 @@
 """Utility functions for hybrid retrieval."""
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 import re
-from typing import List, Dict, Any, Optional, Set
+from typing import List, Dict, Any, Optional, Set, Callable, TypeVar
 from datetime import datetime
 from app.core.logging import setup_logging
 
@@ -17,13 +18,10 @@ def normalize_text(text: str) -> str:
     Returns:
         Normalized text
     """
-    # Convert to lowercase
     text = text.lower()
     
-    # Remove extra whitespace
     text = re.sub(r'\s+', ' ', text)
     
-    # Remove special characters (keep alphanumeric and spaces)
     text = re.sub(r'[^a-zA-Z0-9\s]', '', text)
     
     return text.strip()
@@ -39,10 +37,8 @@ def extract_keywords(text: str, min_length: int = 3) -> List[str]:
     Returns:
         List of keywords
     """
-    # Tokenize
     words = re.findall(r'\b[a-zA-Z]+\b', text.lower())
     
-    # Filter by length and remove common stop words
     stop_words = {
         'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
         'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could',
@@ -56,7 +52,6 @@ def extract_keywords(text: str, min_length: int = 3) -> List[str]:
     
     keywords = [word for word in words if len(word) >= min_length and word not in stop_words]
     
-    # Remove duplicates while preserving order
     seen = set()
     unique_keywords = []
     for word in keywords:
@@ -77,14 +72,12 @@ def calculate_text_similarity(text1: str, text2: str) -> float:
     Returns:
         Similarity score (0-1)
     """
-    # Extract keywords
     keywords1 = set(extract_keywords(text1))
     keywords2 = set(extract_keywords(text2))
     
     if not keywords1 or not keywords2:
         return 0.0
     
-    # Calculate Jaccard similarity
     intersection = len(keywords1 & keywords2)
     union = len(keywords1 | keywords2)
     
@@ -106,7 +99,7 @@ def format_timestamp(timestamp: Optional[str]) -> str:
     try:
         dt = datetime.fromisoformat(timestamp)
         return dt.strftime("%Y-%m-%d %H:%M:%S")
-    except:
+    except Exception:
         return timestamp
 
 
@@ -178,7 +171,7 @@ def safe_divide(numerator: float, denominator: float, default: float = 0.0) -> f
         if denominator == 0:
             return default
         return numerator / denominator
-    except:
+    except Exception:
         return default
 
 
@@ -262,10 +255,8 @@ def sanitize_query(query: str) -> str:
     Returns:
         Sanitized query
     """
-    # Remove potentially harmful characters
     query = re.sub(r'[<>"\']', '', query)
     
-    # Trim whitespace
     query = query.strip()
     
     return query
@@ -363,12 +354,32 @@ def calculate_confidence_interval(
     mean = statistics.mean(values)
     stdev = statistics.stdev(values) if len(values) > 1 else 0
     
-    # Simple approximation using standard deviation
-    # For production, use proper statistical methods
-    z_score = 1.96  # For 95% confidence
+    z_score = 1.96
     margin_of_error = z_score * (stdev / (len(values) ** 0.5))
     
     lower = max(0, mean - margin_of_error)
     upper = min(1, mean + margin_of_error)
     
     return (lower, upper)
+
+
+T = TypeVar("T")
+
+
+def run_with_timeout(
+    func: Callable[..., T],
+    timeout: float,
+    on_timeout: Callable[[], Exception],
+    *args: Any,
+    **kwargs: Any,
+) -> T:
+    """Execute a synchronous callable with a cross-platform timeout."""
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = executor.submit(func, *args, **kwargs)
+    try:
+        return future.result(timeout=timeout)
+    except FuturesTimeoutError as exc:
+        future.cancel()
+        raise on_timeout() from exc
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)

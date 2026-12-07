@@ -42,9 +42,7 @@ class EvidenceMerger:
                 source = evidence_set.source
                 source_counts[source] = len(evidence_set.evidence_items)
                 
-                # Add source metadata to each evidence item
                 for evidence_item in evidence_set.evidence_items:
-                    # Add provenance information
                     evidence_item.metadata['retrieval_source'] = source
                     evidence_item.metadata['retrieval_time_ms'] = evidence_set.retrieval_time_ms
                     evidence_item.metadata['retrieval_status'] = evidence_set.status.value
@@ -73,7 +71,6 @@ class EvidenceMerger:
         """
         merged_evidence = self.merge(evidence_sets)
         
-        # Add additional provenance metadata
         for i, evidence_item in enumerate(merged_evidence):
             evidence_item.metadata['merge_position'] = i
             evidence_item.metadata['total_merged_items'] = len(merged_evidence)
@@ -127,25 +124,20 @@ class EvidenceMerger:
         """
         merged_evidence = self.merge(evidence_sets)
         
-        # Group by document_id or entity_id to combine confidences
         confidence_groups = {}
         
         for evidence_item in merged_evidence:
-            # Use document_id or entity_id as grouping key
             key = evidence_item.document_id or evidence_item.entity_id or evidence_item.chunk_id
             
             if key not in confidence_groups:
                 confidence_groups[key] = []
             confidence_groups[key].append(evidence_item)
         
-        # Calculate combined confidence for each group
         for key, items in confidence_groups.items():
             if len(items) > 1:
-                # Average confidence across sources
                 confidences = [item.confidence or item.score for item in items]
                 combined_confidence = sum(confidences) / len(confidences)
                 
-                # Update all items in group with combined confidence
                 for item in items:
                     item.metadata['combined_confidence'] = combined_confidence
                     item.metadata['confidence_sources'] = len(items)

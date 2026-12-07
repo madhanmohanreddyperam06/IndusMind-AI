@@ -18,14 +18,11 @@ class MetadataExtractor:
         Returns:
             DocumentMetadataSchema
         """
-        # Calculate statistics
         word_count = len(text.split())
         character_count = len(text)
         
-        # Estimate reading time (200 words per minute)
         reading_time = max(1, word_count // 200)
         
-        # Extract title from filename
         title = filename.replace('_', ' ').replace('-', ' ').title()
         
         return DocumentMetadataSchema(
@@ -76,7 +73,6 @@ class MetadataExtractor:
             if isinstance(date_str, datetime):
                 return date_str
             
-            # Try common formats
             for fmt in ['%Y-%m-%d', '%Y-%m-%d %H:%M:%S', '%Y/%m/%d', '%d/%m/%Y']:
                 try:
                     return datetime.strptime(date_str, fmt)
@@ -96,6 +92,4 @@ class MetadataExtractor:
         Returns:
             Detected language
         """
-        # Simple heuristic - could use langdetect library for better accuracy
-        # For now, return UNKNOWN
         return DocumentLanguage.UNKNOWN

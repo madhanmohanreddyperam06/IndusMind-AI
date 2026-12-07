@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import Mock, patch
-from app.main import create_app
+from main import create_app
 from app.modules.knowledge_graph.schemas import (
     GraphHealth,
     GraphStatistics,
@@ -74,7 +74,7 @@ class TestGraphAPIIntegration:
     def test_get_node(self, client):
         """Test getting a node by ID."""
         mock_node = {
-            "uuid": "test-uuid",
+            "uuid": "11111111-1111-1111-1111-111111111111",
             "entity_id": "entity-123",
             "entity_type": "Equipment",
             "normalized_name": "pump-101",
@@ -104,7 +104,7 @@ class TestGraphAPIIntegration:
         """Test searching for nodes."""
         mock_nodes = [
             {
-                "uuid": "test-uuid-1",
+                "uuid": "22222222-2222-2222-2222-222222222222",
                 "entity_id": "entity-1",
                 "entity_type": "Equipment",
                 "normalized_name": "pump-101",
@@ -129,7 +129,7 @@ class TestGraphAPIIntegration:
         """Test getting neighbors of a node."""
         mock_neighbors = [
             {
-                "uuid": "neighbor-uuid",
+                "uuid": "33333333-3333-3333-3333-333333333333",
                 "entity_id": "neighbor-123",
                 "entity_type": "Component",
                 "normalized_name": "motor-202",
@@ -176,7 +176,7 @@ class TestGraphAPIIntegration:
             "nodes": [],
             "relationships": [],
             "center_node": {
-                "uuid": "center-uuid",
+                "uuid": "44444444-4444-4444-4444-444444444444",
                 "entity_id": "center-123",
                 "entity_type": "Equipment",
                 "normalized_name": "pump-101",
@@ -282,7 +282,7 @@ class TestGraphAPIIntegration:
         """Test getting equipment connections."""
         mock_neighbors = [
             {
-                "uuid": "neighbor-uuid",
+                "uuid": "33333333-3333-3333-3333-333333333333",
                 "entity_id": "neighbor-123",
                 "entity_type": "Component",
                 "normalized_name": "motor-202",
@@ -304,7 +304,7 @@ class TestGraphAPIIntegration:
         """Test getting maintenance history."""
         mock_maintenance = [
             {
-                "uuid": "maint-uuid",
+                "uuid": "55555555-5555-5555-5555-555555555555",
                 "entity_id": "maint-123",
                 "entity_type": "MaintenanceActivity",
                 "normalized_name": "maintenance-001",
@@ -388,7 +388,7 @@ class TestGraphAPIIntegration:
         """Test getting nodes by type."""
         mock_nodes = [
             {
-                "uuid": "node-uuid",
+                "uuid": "66666666-6666-6666-6666-666666666666",
                 "entity_id": "entity-123",
                 "entity_type": "Equipment",
                 "normalized_name": "pump-101",

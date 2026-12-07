@@ -4,7 +4,7 @@ import re
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 from uuid import uuid4
-from datetime import datetime
+from datetime import datetime, timezone
 from app.modules.embedding_pipeline.enums import ChunkingStrategy
 from app.modules.embedding_pipeline.exceptions import ChunkingError
 from app.config.settings import settings
@@ -107,13 +107,11 @@ class DocumentChunker:
             if not text_content:
                 raise ChunkingError("Document has no text content", document_id)
             
-            # Extract entity and relationship IDs for metadata
             entity_ids = [e.get("entity_id") for e in entities] if entities else []
             equipment_entities = [e.get("entity_id") for e in entities if e.get("entity_type") == "Equipment"] if entities else []
             component_entities = [e.get("entity_id") for e in entities if e.get("entity_type") == "Component"] if entities else []
             relationship_ids = [r.get("relationship_id") for r in relationships] if relationships else []
             
-            # Select chunking strategy
             if self.strategy == ChunkingStrategy.PARAGRAPH:
                 chunks = self._chunk_by_paragraph(
                     document_id, processed_document_id, text_content, pages,
@@ -132,7 +130,7 @@ class DocumentChunker:
                     document_type, equipment_entities, component_entities,
                     relationship_ids, entity_ids
                 )
-            else:  # HIERARCHICAL (default)
+            else:
                 chunks = self._chunk_hierarchical(
                     document_id, processed_document_id, text_content, pages,
                     document_type, equipment_entities, component_entities,
@@ -184,8 +182,7 @@ class DocumentChunker:
         for i, paragraph in enumerate(paragraphs):
             paragraph_tokens = self._estimate_tokens(paragraph)
             
-            if len(current_chunk_text) + len(paragraph) > self.chunk_size * 4:  # Approximate token to char ratio
-                # Save current chunk
+            if len(current_chunk_text) + len(paragraph) > self.chunk_size * 4:
                 if current_chunk_text.strip():
                     chunks.append(self._create_chunk(
                         document_id, processed_document_id, current_chunk_text,
@@ -194,14 +191,12 @@ class DocumentChunker:
                     ))
                     chunk_index += 1
                 
-                # Start new chunk with overlap
                 current_chunk_text = ""
                 current_paragraphs = []
             
             current_chunk_text += paragraph + "\n\n"
             current_paragraphs.append(i)
         
-        # Add final chunk
         if current_chunk_text.strip():
             chunks.append(self._create_chunk(
                 document_id, processed_document_id, current_chunk_text,
@@ -244,7 +239,6 @@ class DocumentChunker:
         
         chunk_index = 0
         for section_title, section_text in sections:
-            # Split large sections into smaller chunks
             if self._estimate_tokens(section_text) > self.chunk_size:
                 sub_chunks = self._split_large_text(section_text)
                 for i, sub_chunk in enumerate(sub_chunks):
@@ -298,21 +292,22 @@ class DocumentChunker:
         sentences = self._split_into_sentences(text_content)
         
         chunk_index = 0
+        overlap_sentences = max(0, int(self.chunk_overlap / 10))
         i = 0
-        
+
         while i < len(sentences):
+            start_i = i
             chunk_sentences = []
             chunk_tokens = 0
-            
-            # Build chunk with overlap
+
             while i < len(sentences) and chunk_tokens < self.chunk_size:
                 sentence_tokens = self._estimate_tokens(sentences[i])
-                if chunk_tokens + sentence_tokens > self.chunk_size:
+                if chunk_tokens + sentence_tokens > self.chunk_size and chunk_sentences:
                     break
                 chunk_sentences.append(sentences[i])
                 chunk_tokens += sentence_tokens
                 i += 1
-            
+
             if chunk_sentences:
                 chunk_text = " ".join(chunk_sentences)
                 chunks.append(self._create_chunk(
@@ -321,9 +316,11 @@ class DocumentChunker:
                     equipment_entities, component_entities, relationship_ids, entity_ids
                 ))
                 chunk_index += 1
-            
-            # Move back for overlap
-            i = max(0, i - int(self.chunk_overlap / 10))  # Approximate overlap in sentences
+
+            if i >= len(sentences):
+                break
+
+            i = max(start_i + 1, i - overlap_sentences)
         
         return chunks
     
@@ -380,7 +377,6 @@ class DocumentChunker:
                 current_chunk += paragraph + "\n\n"
                 current_paragraphs.append(para_index)
             
-            # Add remaining content
             if current_chunk.strip():
                 chunks.append(self._create_chunk(
                     document_id, processed_document_id, current_chunk,
@@ -430,13 +426,12 @@ class DocumentChunker:
         token_count = self._estimate_tokens(chunk_text)
         character_count = len(chunk_text)
         
-        # Determine page number
         page_number = None
         if pages and chunk_index < len(pages):
             page_number = pages[chunk_index].get("page_number")
         
         metadata = {
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
             "chunk_index": chunk_index,
             "chunking_strategy": self.strategy.value
         }
@@ -468,7 +463,6 @@ class DocumentChunker:
         Returns:
             List of paragraphs
         """
-        # Split by double newlines or multiple newlines
         paragraphs = re.split(r'\n\s*\n|\n{3,}', text)
         return [p.strip() for p in paragraphs if p.strip()]
     
@@ -481,7 +475,6 @@ class DocumentChunker:
         Returns:
             List of (section_title, section_text) tuples
         """
-        # Match common header patterns (Markdown, numbered, etc.)
         header_pattern = r'^(#{1,6}\s+|Chapter\s+\d+|Section\s+\d+|\d+\.\d+\s+)(.+)$'
         
         sections = []
@@ -491,15 +484,12 @@ class DocumentChunker:
         for line in lines:
             match = re.match(header_pattern, line)
             if match:
-                # Save previous section
                 if current_section[1].strip():
                     sections.append(current_section)
-                # Start new section
                 current_section = (match.group(2).strip(), "")
             else:
                 current_section = (current_section[0], current_section[1] + line + "\n")
         
-        # Add final section
         if current_section[1].strip():
             sections.append(current_section)
         
@@ -514,7 +504,6 @@ class DocumentChunker:
         Returns:
             List of sentences
         """
-        # Simple sentence splitting (can be enhanced with spaCy)
         sentences = re.split(r'(?<=[.!?])\s+(?=[A-Z])', text)
         return [s.strip() for s in sentences if s.strip()]
     
@@ -552,5 +541,4 @@ class DocumentChunker:
         Returns:
             Estimated token count
         """
-        # Rough estimate: 1 token ≈ 4 characters for English
         return len(text) // 4

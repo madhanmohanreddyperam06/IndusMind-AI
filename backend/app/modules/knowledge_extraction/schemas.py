@@ -1,13 +1,9 @@
 """Pydantic schemas for knowledge extraction module."""
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from app.modules.knowledge_extraction.enums import EntityType, RelationshipType, ConfidenceLevel, ExtractionMethod
 
-
-# ============================================================================
-# Entity Schemas
-# ============================================================================
 
 class EntitySchema(BaseModel):
     """Base entity schema."""
@@ -26,21 +22,17 @@ class EntitySchema(BaseModel):
     created_at: datetime
     aliases: List[str] = Field(default_factory=list)
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EntityAliasSchema(BaseModel):
-    """Entity alias schema."""
     alias: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EntityOccurrenceSchema(BaseModel):
-    """Entity occurrence schema."""
     entity_id: str
     source_document_id: str
     page_number: Optional[int] = None
@@ -51,16 +43,10 @@ class EntityOccurrenceSchema(BaseModel):
     context_text: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-
-# ============================================================================
-# Relationship Schemas
-# ============================================================================
 
 class RelationshipSchema(BaseModel):
-    """Relationship schema."""
     relationship_id: str
     source_entity_id: str
     target_entity_id: str
@@ -72,12 +58,10 @@ class RelationshipSchema(BaseModel):
     evidence_text: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class RelationshipEvidenceSchema(BaseModel):
-    """Relationship evidence schema."""
     relationship_id: str
     source_document_id: str
     page_number: Optional[int] = None
@@ -87,24 +71,19 @@ class RelationshipEvidenceSchema(BaseModel):
     confidence_score: float = Field(default=0.7, ge=0.0, le=1.0)
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-
-# ============================================================================
-# API Request/Response Schemas
-# ============================================================================
 
 class ExtractEntitiesRequest(BaseModel):
     """Request to extract entities from a document."""
     force_reextract: bool = False
-    extractors: Optional[List[str]] = None  # Specific extractors to run, None = all
+    extractors: Optional[List[str]] = None
 
 
 class ExtractRelationshipsRequest(BaseModel):
     """Request to extract relationships from a document."""
     force_reextract: bool = False
-    relationship_types: Optional[List[str]] = None  # Specific relationship types to extract, None = all
+    relationship_types: Optional[List[str]] = None
 
 
 class ProcessKnowledgeExtractionRequest(BaseModel):
@@ -138,7 +117,7 @@ class KnowledgeExtractionStatistics(BaseModel):
     relationship_count: int
     entity_types: Dict[str, int]
     relationship_types: Dict[str, int]
-    confidence_distribution: Dict[str, int]
+    confidence_distribution: Dict[str, Any]
     duplicate_count: int
     extraction_time_seconds: float
 
@@ -153,10 +132,6 @@ class ExtractionStatusResponse(BaseModel):
     last_extraction_time: Optional[datetime] = None
     extraction_duration_seconds: Optional[float] = None
 
-
-# ============================================================================
-# Database Model Schemas (for CRUD operations)
-# ============================================================================
 
 class EntityCreate(BaseModel):
     """Schema for creating entity."""
@@ -229,13 +204,9 @@ class RelationshipEvidenceCreate(BaseModel):
     confidence_score: float = 0.7
 
 
-# ============================================================================
-# Internal Schemas for Extractors
-# ============================================================================
-
 class ExtractedEntity(BaseModel):
-    """Internal schema for extracted entity before normalization."""
     name: str
+    normalized_name: Optional[str] = None
     entity_type: EntityType
     confidence_score: float = 0.7
     page_number: Optional[int] = None
@@ -273,10 +244,28 @@ class ExtractionContext(BaseModel):
 
 
 class ExtractionResult(BaseModel):
-    """Result from an extractor."""
     entities: List[ExtractedEntity] = Field(default_factory=list)
     relationships: List[ExtractedRelationship] = Field(default_factory=list)
     extraction_time_seconds: float
     extractor_name: str
     success: bool
+    error_message: Optional[str] = None
+
+
+class OrchestratorStatistics(BaseModel):
+    total_extractors: int = 0
+    successful_extractors: int = 0
+    failed_extractors: int = 0
+    total_entities: int = 0
+    total_relationships: int = 0
+    extraction_time_seconds: float = 0.0
+    extractor_details: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class OrchestratorResult(BaseModel):
+    entities: List[ExtractedEntity] = Field(default_factory=list)
+    relationships: List[ExtractedRelationship] = Field(default_factory=list)
+    extraction_time_seconds: float
+    success: bool = True
+    statistics: OrchestratorStatistics = Field(default_factory=OrchestratorStatistics)
     error_message: Optional[str] = None

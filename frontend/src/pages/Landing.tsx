@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 function Landing() {
   return (
     <div className="min-h-screen bg-white">
-      {/* Navigation */}
       <nav className="bg-white border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-6 lg:px-8">
           <div className="flex justify-between h-20 items-center">
@@ -28,7 +27,6 @@ function Landing() {
         </div>
       </nav>
 
-      {/* Hero Section */}
       <div className="max-w-6xl mx-auto px-6 lg:px-8 pt-32 pb-32 relative">
         <div className="max-w-4xl">
           <h1 className="text-5xl md:text-6xl font-semibold text-gray-900 tracking-tight leading-[1.1] mb-8">
@@ -57,7 +55,6 @@ function Landing() {
         </div>
       </div>
 
-      {/* Features Section */}
       <div className="max-w-6xl mx-auto px-6 lg:px-8 py-24">
         <div className="mb-16">
           <h2 className="text-3xl font-semibold text-gray-900 tracking-tight mb-4">What We Do</h2>
@@ -102,7 +99,6 @@ function Landing() {
         </div>
       </div>
 
-      {/* CTA Section */}
       <div className="bg-gray-50 py-24">
         <div className="max-w-6xl mx-auto px-6 lg:px-8 text-center">
           <h2 className="text-3xl font-semibold text-gray-900 tracking-tight mb-4">Ready to Get Started?</h2>
@@ -118,7 +114,6 @@ function Landing() {
         </div>
       </div>
 
-      {/* Footer */}
       <footer className="bg-gray-900 text-gray-100 py-16">
         <div className="max-w-6xl mx-auto px-6 lg:px-8">
           <div className="flex flex-col md:flex-row justify-between items-center">

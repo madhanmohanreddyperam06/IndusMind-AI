@@ -19,7 +19,9 @@ from app.modules.hybrid_retrieval.constants import (
     SOURCE_GRAPH,
     LOG_GRAPH_RETRIEVAL
 )
+from app.modules.hybrid_retrieval.utils import run_with_timeout
 from app.modules.knowledge_graph.graph_queries import GraphQueryEngine
+from app.modules.knowledge_graph.schemas import PathQuery, SubgraphQuery
 from app.core.logging import setup_logging
 
 logger = setup_logging()
@@ -61,11 +63,9 @@ class GraphRetriever:
         start_time = time.time()
         
         try:
-            # Validate parameters
             traversal_depth = min(max(traversal_depth, 1), MAX_GRAPH_TRAVERSAL_DEPTH)
             node_limit = min(max(node_limit, 1), MAX_GRAPH_NODE_LIMIT)
             
-            # Perform graph traversal with timeout
             graph_context = self._traverse_with_timeout(
                 entity_id,
                 traversal_depth,
@@ -75,7 +75,6 @@ class GraphRetriever:
                 timeout
             )
             
-            # Convert to evidence items
             evidence_items = self._convert_to_evidence(graph_context, start_time)
             
             retrieval_time_ms = (time.time() - start_time) * 1000
@@ -183,10 +182,9 @@ class GraphRetriever:
         start_time = time.time()
         
         try:
-            # Query for entities by type
-            nodes = self.query_engine.get_nodes_by_entity_type(entity_type, limit=node_limit)
-            
-            # Convert to evidence items
+            raw_nodes = self.query_engine.get_entity_by_type(entity_type, limit=node_limit)
+            nodes = [self._to_dict(node) for node in (raw_nodes or [])]
+
             evidence_items = []
             for i, node in enumerate(nodes):
                 evidence_id = str(uuid.uuid4())
@@ -195,8 +193,8 @@ class GraphRetriever:
                     evidence_id=evidence_id,
                     evidence_type=EvidenceType.GRAPH_NODE,
                     source=EvidenceSource.GRAPH,
-                    score=1.0,  # Exact match
-                    confidence=node.get('confidence', 0.8),
+                    score=1.0,
+                    confidence=node.get('confidence_score', node.get('confidence', 0.8)),
                     content=node.get('normalized_name', ''),
                     chunk_text=None,
                     document_id=None,
@@ -205,7 +203,7 @@ class GraphRetriever:
                     relationship_id=None,
                     graph_node_id=node.get('entity_id'),
                     metadata={
-                        'entity_type': node.get('entity_type'),
+                        'entity_type': getattr(node.get('entity_type'), 'value', node.get('entity_type')),
                         'normalized_name': node.get('normalized_name'),
                         'original_name': node.get('original_name'),
                         'ranking_position': i + 1
@@ -261,14 +259,20 @@ class GraphRetriever:
         start_time = time.time()
         
         try:
-            # Find shortest path
-            path = self.query_engine.find_shortest_path(
-                source_entity_id,
-                target_entity_id,
-                max_depth=max_depth
+            path_result = self.query_engine.execute_path_query(
+                PathQuery(
+                    source_entity_id=source_entity_id,
+                    target_entity_id=target_entity_id,
+                    max_length=max_depth,
+                )
             )
-            
-            # Convert to evidence items
+            raw_path = (
+                path_result.nodes
+                if path_result is not None and hasattr(path_result, 'nodes')
+                else (path_result or [])
+            )
+            path = [self._to_dict(node) for node in raw_path]
+
             evidence_items = []
             if path:
                 for i, node in enumerate(path):
@@ -278,8 +282,8 @@ class GraphRetriever:
                         evidence_id=evidence_id,
                         evidence_type=EvidenceType.GRAPH_NODE,
                         source=EvidenceSource.GRAPH,
-                        score=1.0 - (i * 0.1),  # Decrease score along path
-                        confidence=node.get('confidence', 0.8),
+                        score=1.0 - (i * 0.1),
+                        confidence=node.get('confidence_score', node.get('confidence', 0.8)),
                         content=node.get('normalized_name', ''),
                         chunk_text=None,
                         document_id=None,
@@ -288,7 +292,7 @@ class GraphRetriever:
                         relationship_id=None,
                         graph_node_id=node.get('entity_id'),
                         metadata={
-                            'entity_type': node.get('entity_type'),
+                            'entity_type': getattr(node.get('entity_type'), 'value', node.get('entity_type')),
                             'normalized_name': node.get('normalized_name'),
                             'path_position': i,
                             'path_length': len(path)
@@ -323,6 +327,57 @@ class GraphRetriever:
                 error_message=str(e)
             )
     
+    def _to_dict(self, item: Any) -> Dict[str, Any]:
+        """Convert schema objects or dicts uniformly to dictionaries."""
+        if isinstance(item, dict):
+            return item
+        if hasattr(item, "model_dump"):
+            return item.model_dump()
+        if hasattr(item, "dict"):
+            return item.dict()
+        return {}
+
+    def _execute_traversal(
+        self,
+        entity_id: str,
+        traversal_depth: int,
+        node_limit: int,
+        include_relationships: bool,
+        include_documents: bool,
+    ) -> Dict[str, Any]:
+        subgraph_obj = self.query_engine.execute_subgraph_query(
+            SubgraphQuery(
+                entity_id=entity_id,
+                radius=traversal_depth,
+                max_nodes=node_limit,
+            )
+        )
+        if subgraph_obj is None:
+            subgraph: Dict[str, Any] = {
+                "nodes": [],
+                "relationships": [],
+                "include_relationships": include_relationships,
+            }
+        elif isinstance(subgraph_obj, dict):
+            subgraph = dict(subgraph_obj)
+            subgraph.setdefault("include_relationships", include_relationships)
+        else:
+            subgraph = {
+                "nodes": [self._to_dict(n) for n in getattr(subgraph_obj, "nodes", [])],
+                "relationships": (
+                    [self._to_dict(r) for r in getattr(subgraph_obj, "relationships", [])]
+                    if include_relationships
+                    else []
+                ),
+                "include_relationships": include_relationships,
+            }
+
+        if include_documents:
+            documents = self.query_engine.get_connected_documents(entity_id)
+            subgraph["connected_documents"] = [self._to_dict(doc) for doc in (documents or [])]
+
+        return subgraph
+
     def _traverse_with_timeout(
         self,
         entity_id: str,
@@ -332,55 +387,25 @@ class GraphRetriever:
         include_documents: bool,
         timeout: float
     ) -> Dict[str, Any]:
-        """Perform graph traversal with timeout.
-        
-        Args:
-            entity_id: Entity ID
-            traversal_depth: Traversal depth
-            node_limit: Node limit
-            include_relationships: Include relationships
-            include_documents: Include documents
-            timeout: Timeout in seconds
-            
-        Returns:
-            Graph context dictionary
-            
-        Raises:
-            SearchTimeoutException: If traversal times out
-        """
-        import signal
-        
-        def timeout_handler(signum, frame):
-            raise SearchTimeoutException(
-                f"Graph retrieval timeout after {timeout}s",
-                source=SOURCE_GRAPH,
-                timeout=timeout
-            )
-        
-        # Set timeout signal
-        signal.signal(signal.SIGALRM, timeout_handler)
-        signal.alarm(int(timeout))
-        
+        """Perform graph traversal with timeout."""
         try:
-            # Get subgraph
-            subgraph = self.query_engine.get_subgraph(
+            return run_with_timeout(
+                self._execute_traversal,
+                timeout,
+                lambda: SearchTimeoutException(
+                    f"Graph retrieval timeout after {timeout}s",
+                    source=SOURCE_GRAPH,
+                    timeout=timeout,
+                ),
                 entity_id,
-                depth=traversal_depth,
-                node_limit=node_limit
+                traversal_depth,
+                node_limit,
+                include_relationships,
+                include_documents,
             )
-            
-            # Get connected documents if requested
-            if include_documents:
-                documents = self.query_engine.get_entity_documents(entity_id)
-                subgraph['connected_documents'] = documents
-            
-            signal.alarm(0)  # Cancel alarm
-            return subgraph
-            
+        except SearchTimeoutException:
+            raise
         except Exception as e:
-            signal.alarm(0)  # Cancel alarm
-            if isinstance(e, SearchTimeoutException):
-                raise
             raise GraphRetrievalException(f"Graph traversal failed: {str(e)}")
     
     def _convert_to_evidence(self, graph_context: Dict[str, Any], start_time: float) -> List[EvidenceItem]:
@@ -395,8 +420,7 @@ class GraphRetriever:
         """
         evidence_items = []
         
-        # Convert nodes to evidence items
-        nodes = graph_context.get('nodes', [])
+        nodes = [self._to_dict(n) for n in graph_context.get('nodes', [])]
         for i, node in enumerate(nodes):
             evidence_id = str(uuid.uuid4())
             
@@ -404,8 +428,8 @@ class GraphRetriever:
                 evidence_id=evidence_id,
                 evidence_type=EvidenceType.GRAPH_NODE,
                 source=EvidenceSource.GRAPH,
-                score=1.0 - (i * 0.05),  # Slight score decrease for distance
-                confidence=node.get('confidence', 0.8),
+                score=1.0 - (i * 0.05),
+                confidence=node.get('confidence_score', node.get('confidence', 0.8)),
                 content=node.get('normalized_name', ''),
                 chunk_text=None,
                 document_id=None,
@@ -414,7 +438,7 @@ class GraphRetriever:
                 relationship_id=None,
                 graph_node_id=node.get('entity_id'),
                 metadata={
-                    'entity_type': node.get('entity_type'),
+                    'entity_type': getattr(node.get('entity_type'), 'value', node.get('entity_type')),
                     'normalized_name': node.get('normalized_name'),
                     'original_name': node.get('original_name'),
                     'distance': i,
@@ -426,9 +450,8 @@ class GraphRetriever:
             
             evidence_items.append(evidence_item)
         
-        # Convert relationships to evidence items
         if graph_context.get('include_relationships', True):
-            relationships = graph_context.get('relationships', [])
+            relationships = [self._to_dict(r) for r in graph_context.get('relationships', [])]
             for i, rel in enumerate(relationships):
                 evidence_id = str(uuid.uuid4())
                 
@@ -437,7 +460,7 @@ class GraphRetriever:
                     evidence_type=EvidenceType.GRAPH_EDGE,
                     source=EvidenceSource.GRAPH,
                     score=0.9,
-                    confidence=rel.get('confidence', 0.7),
+                    confidence=rel.get('confidence_score', rel.get('confidence', 0.7)),
                     content=f"{rel.get('source_entity_id')} -> {rel.get('target_entity_id')}",
                     chunk_text=None,
                     document_id=None,
@@ -446,7 +469,7 @@ class GraphRetriever:
                     relationship_id=rel.get('relationship_id'),
                     graph_node_id=None,
                     metadata={
-                        'relationship_type': rel.get('relationship_type'),
+                        'relationship_type': getattr(rel.get('relationship_type'), 'value', rel.get('relationship_type')),
                         'source_entity_id': rel.get('source_entity_id'),
                         'target_entity_id': rel.get('target_entity_id'),
                         'ranking_position': len(nodes) + i + 1
@@ -465,7 +488,6 @@ class GraphRetriever:
         Returns:
             Statistics dictionary
         """
-        # This would return statistics about the graph retriever
         return {
             'source': SOURCE_GRAPH,
             'engine': 'GraphQueryEngine',

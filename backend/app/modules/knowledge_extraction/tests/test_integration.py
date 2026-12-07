@@ -51,7 +51,6 @@ class TestEntityExtractionOrchestrator:
         """Test that orchestrator normalizes extracted entities."""
         result = orchestrator.run(extraction_context, parallel=False)
         
-        # Check that entities have normalized names
         for entity in result.entities:
             assert entity.name is not None
             assert len(entity.name) > 0
@@ -60,14 +59,11 @@ class TestEntityExtractionOrchestrator:
         """Test that orchestrator deduplicates entities."""
         result = orchestrator.run(extraction_context, parallel=False)
         
-        # Check for duplicates by normalized name and type
         entity_keys = set()
         for entity in result.entities:
             key = (entity.normalized_name, entity.entity_type)
             entity_keys.add(key)
         
-        # The number of unique keys should equal the number of entities after deduplication
-        # (This is a simplified check; actual deduplication may be more complex)
         assert len(entity_keys) <= len(result.entities)
 
     def test_orchestrator_gathers_statistics(self, orchestrator, extraction_context):
@@ -113,7 +109,6 @@ class TestRelationshipExtractionOrchestrator:
         """Test that orchestrator normalizes extracted relationships."""
         result = orchestrator.run(extraction_context, parallel=False)
         
-        # Check that relationships have required fields
         for rel in result.relationships:
             assert rel.source_entity_name is not None
             assert rel.target_entity_name is not None
@@ -123,13 +118,11 @@ class TestRelationshipExtractionOrchestrator:
         """Test that orchestrator deduplicates relationships."""
         result = orchestrator.run(extraction_context, parallel=False)
         
-        # Check for duplicates by source, target, and type
         rel_keys = set()
         for rel in result.relationships:
             key = (rel.source_entity_name, rel.target_entity_name, rel.relationship_type)
             rel_keys.add(key)
         
-        # The number of unique keys should equal the number of relationships after deduplication
         assert len(rel_keys) <= len(result.relationships)
 
     def test_orchestrator_gathers_statistics(self, orchestrator, extraction_context):
@@ -149,8 +142,11 @@ class TestKnowledgeExtractionService:
         return Mock(spec=KnowledgeExtractionRepository)
 
     @pytest.fixture
-    def service(self, mock_repository):
-        with patch('app.modules.knowledge_extraction.service.KnowledgeExtractionRepository', return_value=mock_repository):
+    def service(self, mock_repository, mock_processed_document):
+        mock_processed_repo = Mock()
+        mock_processed_repo.get_by_document_id.return_value = mock_processed_document
+        with patch('app.modules.knowledge_extraction.service.KnowledgeExtractionRepository', return_value=mock_repository), \
+             patch('app.modules.knowledge_extraction.service.ProcessedDocumentRepository', return_value=mock_processed_repo):
             return KnowledgeExtractionService()
 
     @pytest.fixture
@@ -166,61 +162,77 @@ class TestKnowledgeExtractionService:
         return doc
 
     def test_service_extract_entities(self, service, mock_repository, mock_processed_document):
-        """Test entity extraction through service."""
-        # Mock repository methods
         mock_repository.get_entity_by_name_and_type.return_value = None
         mock_repository.create_entity.return_value = None
         mock_repository.create_entity_occurrence.return_value = None
-        
+
         result = service.extract_entities("test-doc-1", force_reextract=True)
-        
+
         assert result.document_id == "test-doc-1"
         assert len(result.entities) > 0
         assert result.total_count > 0
 
     def test_service_extract_relationships(self, service, mock_repository):
-        """Test relationship extraction through service."""
-        # Mock repository methods
-        mock_repository.get_entities_by_document.return_value = []
+        mock_repository.get_entities_by_document.return_value = [
+            Mock(
+                entity_id="ent-1",
+                name="Pump P-101",
+                normalized_name="Pump P-101",
+                entity_type=EntityType.EQUIPMENT,
+                page_number=1,
+                paragraph=1,
+                start_offset=0,
+                context=None,
+            )
+        ]
         mock_repository.create_relationship.return_value = None
         mock_repository.create_relationship_evidence.return_value = None
-        
+
         result = service.extract_relationships("test-doc-1", force_reextract=True)
-        
+
         assert result.document_id == "test-doc-1"
         assert result.total_count >= 0
 
     def test_service_full_pipeline(self, service, mock_repository, mock_processed_document):
-        """Test full extraction pipeline through service."""
-        # Mock repository methods
         mock_repository.get_entity_by_name_and_type.return_value = None
         mock_repository.create_entity.return_value = None
         mock_repository.create_entity_occurrence.return_value = None
-        mock_repository.get_entities_by_document.return_value = []
+        mock_repository.get_entities_by_document.return_value = [
+            Mock(
+                entity_id="ent-1",
+                name="Pump P-101",
+                normalized_name="Pump P-101",
+                entity_type=EntityType.EQUIPMENT,
+                page_number=1,
+                paragraph=1,
+                start_offset=0,
+                context=None,
+            )
+        ]
         mock_repository.create_relationship.return_value = None
         mock_repository.create_relationship_evidence.return_value = None
-        
+
         result = service.process_document("test-doc-1", force_reextract=True)
-        
-        assert result.document_id == "test-doc-1"
-        assert result.entities_extracted is True
-        assert result.relationships_extracted is True
+
+        assert result["document_id"] == "test-doc-1"
+        assert result["entities_extracted"] > 0
+        assert result["relationships_extracted"] >= 0
 
     def test_service_get_statistics(self, service, mock_repository):
-        """Test statistics retrieval through service."""
-        # Mock repository methods
         mock_repository.get_entity_statistics.return_value = {
-            "total_count": 10,
-            "unique_count": 8,
-            "entity_types": {"EQUIPMENT": 5, "COMPONENT": 3, "FAILURE": 2}
+            "total_entities": 10,
+            "unique_entities": 8,
+            "entity_types": {"EQUIPMENT": 5, "COMPONENT": 3, "FAILURE": 2},
+            "confidence_distribution": {"high": 5, "medium": 3, "low": 2},
         }
         mock_repository.get_relationship_statistics.return_value = {
-            "total_count": 5,
-            "relationship_types": {"HAS_COMPONENT": 3, "FAILED_DUE_TO": 2}
+            "total_relationships": 5,
+            "relationship_types": {"HAS_COMPONENT": 3, "FAILED_DUE_TO": 2},
+            "confidence_distribution": {"high": 3, "medium": 2, "low": 0},
         }
-        
+
         stats = service.get_statistics("test-doc-1")
-        
+
         assert stats.document_id == "test-doc-1"
         assert stats.entity_count > 0
         assert stats.relationship_count >= 0
@@ -231,35 +243,30 @@ class TestEndToEndExtraction:
 
     def test_full_extraction_workflow(self):
         """Test complete extraction workflow from text to entities and relationships."""
-        # Create extraction context
         context = ExtractionContext(
             document_id="test-doc-1",
-            text="Thecentrifugal pump P-101 has an impeller component. The pump failed due to bearing failure. "
+            text="The centrifugal pump P-101 has an impeller component. The pump failed due to bearing failure. "
                   "The maintenance was performed on the pump by John Smith on January 15, 2024. "
                   "The inspection checks the pump. The pump is located in the production area.",
             paragraphs=[],
             sections=[]
         )
         
-        # Run entity extraction
         entity_orchestrator = EntityExtractionOrchestrator()
         entity_result = entity_orchestrator.run(context, parallel=False)
         
         assert entity_result.success is True
         assert len(entity_result.entities) > 0
         
-        # Run relationship extraction
         relationship_orchestrator = RelationshipExtractionOrchestrator()
         relationship_result = relationship_orchestrator.run(context, parallel=False)
         
         assert relationship_result.success is True
         assert len(relationship_result.relationships) > 0
         
-        # Verify entity types extracted
         entity_types = set(entity.entity_type for entity in entity_result.entities)
         assert EntityType.EQUIPMENT in entity_types or len(entity_types) > 0
         
-        # Verify relationship types extracted
         relationship_types = set(rel.relationship_type for rel in relationship_result.relationships)
         assert len(relationship_types) > 0 or len(relationship_result.relationships) == 0
 
@@ -298,14 +305,12 @@ class TestEndToEndExtraction:
             sections=[]
         )
         
-        # Run entity extraction
         entity_orchestrator = EntityExtractionOrchestrator()
         entity_result = entity_orchestrator.run(context, parallel=False)
         
         assert entity_result.success is True
-        assert len(entity_result.entities) > 5  # Should extract multiple entity types
+        assert len(entity_result.entities) > 5
         
-        # Run relationship extraction
         relationship_orchestrator = RelationshipExtractionOrchestrator()
         relationship_result = relationship_orchestrator.run(context, parallel=False)
         

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import Forbidden from '../pages/Forbidden';
 
 interface ProtectedRouteProps {
@@ -26,7 +26,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
-  if (!user && !localStorage.getItem('token')) {
+  if (!user) {
     return <Navigate to="/signin" replace />;
   }
 

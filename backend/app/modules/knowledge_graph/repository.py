@@ -1,9 +1,13 @@
 """Repository for knowledge graph data access using Neo4j."""
 
+import json
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
-from neo4j import GraphDatabase
+try:
+    from neo4j import GraphDatabase
+except Exception:
+    GraphDatabase = None
 from app.config.neo4j import get_neo4j
 from app.config.settings import settings
 from app.modules.knowledge_graph.schemas import (
@@ -36,8 +40,21 @@ class GraphRepository:
     
     def __init__(self):
         """Initialize the graph repository."""
-        self.driver = get_neo4j()
         self.database = settings.neo4j_database
+        try:
+            self._driver = get_neo4j()
+        except Exception:
+            self._driver = None
+
+    @property
+    def driver(self):
+        if self._driver is None:
+            self._driver = get_neo4j()
+        return self._driver
+
+    @driver.setter
+    def driver(self, value):
+        self._driver = value
     
     def _get_session(self):
         """Get a Neo4j session.
@@ -47,9 +64,6 @@ class GraphRepository:
         """
         return self.driver.session(database=self.database)
     
-    # ============================================================================
-    # Node Operations
-    # ============================================================================
     
     def create_node(self, node_data: GraphNodeCreate) -> GraphNode:
         """Create a new node in the graph.
@@ -66,7 +80,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Use MERGE to prevent duplicates
                 query = f"""
                 MERGE (n:{node_data.entity_type} {{entity_id: $entity_id}})
                 ON CREATE SET 
@@ -88,6 +101,8 @@ class GraphRepository:
                 RETURN n
                 """
                 
+                metadata_val = json.dumps(node_data.metadata) if isinstance(node_data.metadata, dict) else node_data.metadata
+                now_utc = datetime.now(timezone.utc)
                 result = session.run(
                     query,
                     entity_id=node_data.entity_id,
@@ -97,9 +112,9 @@ class GraphRepository:
                     original_name=node_data.original_name,
                     confidence_score=node_data.confidence_score,
                     extraction_method=node_data.extraction_method,
-                    metadata=node_data.metadata,
-                    created_at=datetime.utcnow(),
-                    updated_at=datetime.utcnow()
+                    metadata=metadata_val,
+                    created_at=now_utc,
+                    updated_at=now_utc
                 )
                 
                 record = result.single()
@@ -215,7 +230,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Build dynamic SET clause
                 set_clauses = []
                 params = {"entity_id": entity_id}
                 
@@ -229,11 +243,11 @@ class GraphRepository:
                 
                 if update_data.metadata is not None:
                     set_clauses.append("n.metadata = $metadata")
-                    params["metadata"] = update_data.metadata
-                
+                    params["metadata"] = json.dumps(update_data.metadata) if isinstance(update_data.metadata, dict) else update_data.metadata
+
                 if set_clauses:
                     set_clauses.append("n.updated_at = $updated_at")
-                    params["updated_at"] = datetime.utcnow()
+                    params["updated_at"] = datetime.now(timezone.utc)
                     
                     query = f"""
                     MATCH (n {{entity_id: $entity_id}})
@@ -279,9 +293,6 @@ class GraphRepository:
             logger.error(f"Error deleting node: {e}")
             raise GraphQueryError(f"Failed to delete node: {str(e)}")
     
-    # ============================================================================
-    # Relationship Operations
-    # ============================================================================
     
     def create_relationship(self, rel_data: GraphRelationshipCreate) -> Optional[GraphRelationship]:
         """Create a relationship between nodes.
@@ -294,7 +305,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Use MERGE to prevent duplicates
                 query = f"""
                 MATCH (source {{entity_id: $source_entity_id}})
                 MATCH (target {{entity_id: $target_entity_id}})
@@ -318,7 +328,7 @@ class GraphRepository:
                     uuid=str(rel_data.uuid),
                     confidence_score=rel_data.confidence_score,
                     evidence=rel_data.evidence,
-                    created_at=datetime.utcnow()
+                    created_at=datetime.now(timezone.utc)
                 )
                 
                 record = result.single()
@@ -380,7 +390,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Build dynamic SET clause
                 set_clauses = []
                 params = {"relationship_id": relationship_id}
                 
@@ -441,9 +450,6 @@ class GraphRepository:
             logger.error(f"Error deleting relationship: {e}")
             raise GraphQueryError(f"Failed to delete relationship: {str(e)}")
     
-    # ============================================================================
-    # Graph Query Operations
-    # ============================================================================
     
     def get_neighbors(
         self,
@@ -465,7 +471,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Build relationship filter
                 rel_filter = ""
                 if relationship_types:
                     rel_types = "|".join([f":{rt}" for rt in relationship_types])
@@ -474,7 +479,8 @@ class GraphRepository:
                     rel_filter = "[r]"
                 
                 query = f"""
-                MATCH (source {{entity_id: $entity_id}})-{rel_filter}*1..{max_depth}-(neighbor)
+                MATCH path = (source {{entity_id: $entity_id}})-{rel_filter}*1..{max_depth}-(neighbor)
+                WITH neighbor, last(relationships(path)) as last_rel
                 RETURN DISTINCT
                     neighbor.uuid as uuid,
                     neighbor.entity_id as entity_id,
@@ -482,8 +488,8 @@ class GraphRepository:
                     neighbor.normalized_name as normalized_name,
                     neighbor.original_name as original_name,
                     neighbor.confidence_score as confidence_score,
-                    type(r) as relationship_type,
-                    r.confidence_score as relationship_confidence
+                    type(last_rel) as relationship_type,
+                    last_rel.confidence_score as relationship_confidence
                 LIMIT $limit
                 """
                 
@@ -532,7 +538,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Build relationship filter
                 rel_filter = ""
                 if relationship_types:
                     rel_types = "|".join([f":{rt}" for rt in relationship_types])
@@ -584,7 +589,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Build relationship filter
                 rel_filter = ""
                 if relationship_types:
                     rel_types = "|".join([f":{rt}" for rt in relationship_types])
@@ -616,7 +620,6 @@ class GraphRepository:
                     nodes = [self._record_to_node(n) for n in record["nodes"]]
                     relationships = []
                     for rel in record["relationships"]:
-                        # Get source and target from relationship
                         source = rel.start_node
                         target = rel.end_node
                         relationships.append(self._record_to_relationship(
@@ -634,7 +637,6 @@ class GraphRepository:
                     )
                     
         except Exception as e:
-            # Fallback to simpler query if APOC not available
             logger.warning(f"APOC not available, using fallback query: {e}")
             return self._get_subgraph_fallback(entity_id, radius, relationship_types, max_nodes)
         
@@ -650,7 +652,6 @@ class GraphRepository:
         """Fallback subgraph query without APOC."""
         try:
             with self._get_session() as session:
-                # Build relationship filter
                 rel_filter = ""
                 if relationship_types:
                     rel_types = "|".join([f":{rt}" for rt in relationship_types])
@@ -702,9 +703,6 @@ class GraphRepository:
         
         return None
     
-    # ============================================================================
-    # Statistics Operations
-    # ============================================================================
     
     def get_graph_statistics(self) -> Dict[str, Any]:
         """Get overall graph statistics.
@@ -714,7 +712,6 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                # Node counts by type
                 node_query = """
                 MATCH (n)
                 RETURN n.entity_type as entity_type, count(n) as count
@@ -723,7 +720,6 @@ class GraphRepository:
                 nodes_by_type = {record["entity_type"]: record["count"] for record in node_result}
                 total_nodes = sum(nodes_by_type.values())
                 
-                # Relationship counts by type
                 rel_query = """
                 MATCH ()-[r]->()
                 RETURN type(r) as rel_type, count(r) as count
@@ -732,7 +728,6 @@ class GraphRepository:
                 relationships_by_type = {record["rel_type"]: record["count"] for record in rel_result}
                 total_relationships = sum(relationships_by_type.values())
                 
-                # Average node degree
                 degree_query = """
                 MATCH (n)-[r]-()
                 WITH n, count(r) as degree
@@ -742,7 +737,6 @@ class GraphRepository:
                 avg_degree_record = degree_result.single()
                 avg_degree = avg_degree_record["avg_degree"] if avg_degree_record else 0.0
                 
-                # Most connected entities
                 connected_query = """
                 MATCH (n)-[r]-()
                 WITH n, count(r) as degree
@@ -810,9 +804,6 @@ class GraphRepository:
         
         return {"in_degree": 0, "out_degree": 0, "total_degree": 0}
     
-    # ============================================================================
-    # Utility Methods
-    # ============================================================================
     
     def _record_to_node(self, record) -> GraphNode:
         """Convert Neo4j record to GraphNode schema.
@@ -823,6 +814,12 @@ class GraphRepository:
         Returns:
             GraphNode schema
         """
+        raw_metadata = record.get("metadata")
+        if isinstance(raw_metadata, str):
+            try:
+                raw_metadata = json.loads(raw_metadata)
+            except Exception:
+                raw_metadata = {"raw": raw_metadata}
         return GraphNode(
             uuid=record["uuid"],
             entity_id=record["entity_id"],
@@ -831,27 +828,22 @@ class GraphRepository:
             original_name=record["original_name"],
             confidence_score=record["confidence_score"],
             extraction_method=record.get("extraction_method"),
-            metadata=record.get("metadata"),
+            metadata=raw_metadata,
             created_at=record["created_at"],
             updated_at=record.get("updated_at")
         )
-    
+
     def _record_to_relationship(self, record, source_id: str, target_id: str) -> GraphRelationship:
-        """Convert Neo4j record to GraphRelationship schema.
-        
-        Args:
-            record: Neo4j relationship record
-            source_id: Source entity ID
-            target_id: Target entity ID
-            
-        Returns:
-            GraphRelationship schema
-        """
+        rel_type = getattr(record, "type", None)
+        if not rel_type or not isinstance(rel_type, str):
+            rel_type = record.get("relationship_type") if hasattr(record, "get") else None
+        if not rel_type or not isinstance(rel_type, str):
+            rel_type = type(record).__name__
         return GraphRelationship(
             uuid=record["uuid"],
             source_entity_id=source_id,
             target_entity_id=target_id,
-            relationship_type=type(record).__name__,
+            relationship_type=rel_type,
             confidence_score=record["confidence_score"],
             evidence=record.get("evidence"),
             relationship_id=record.get("relationship_id"),
@@ -888,7 +880,6 @@ class GraphRepository:
         """Create indexes and constraints for the graph."""
         try:
             with self._get_session() as session:
-                # Create unique constraints
                 from app.modules.knowledge_graph.constants import CONSTRAINTS
                 for constraint in CONSTRAINTS:
                     label = constraint["label"]
@@ -901,7 +892,6 @@ class GraphRepository:
                     session.run(query)
                     logger.info(f"Created constraint: {label}.{property_name}")
                 
-                # Create indexes
                 from app.modules.knowledge_graph.constants import INDEXES
                 for index in INDEXES:
                     label = index["label"]

@@ -8,6 +8,14 @@ from app.modules.knowledge_extraction.enums import RelationshipType, EntityType,
 class CausedByExtractor(BaseRelationshipExtractor):
     """Extractor for CAUSED_BY relationships (Failure -> Cause)."""
     
+    @property
+    def source_entity_type(self) -> EntityType:
+        return EntityType.FAILURE
+
+    @property
+    def target_entity_type(self) -> EntityType:
+        return EntityType.CAUSE
+
     def get_relationship_type(self) -> RelationshipType:
         return RelationshipType.CAUSED_BY
     
@@ -19,7 +27,6 @@ class CausedByExtractor(BaseRelationshipExtractor):
         relationships = []
         text = context.text.lower()
         
-        # Get failure and cause entities
         failure_entities = [e for e in entities if e.entity_type == EntityType.FAILURE]
         cause_entities = [e for e in entities if e.entity_type == EntityType.CAUSE]
         
@@ -46,10 +53,8 @@ class CausedByExtractor(BaseRelationshipExtractor):
     
     def _are_related(self, failure, cause, text: str, context: ExtractionContext) -> bool:
         """Check if failure and cause are related."""
-        if hasattr(failure, 'start_offset') and hasattr(cause, 'start_offset'):
-            distance = abs(failure.start_offset - cause.start_offset)
-            if distance > 500:
-                return False
+        if not self._within_distance(failure, cause, 500):
+            return False
         
         window = self._get_window_text(text, failure, cause)
         relationship_keywords = ['caused by', 'due to', 'because of', 'result of']
@@ -57,21 +62,3 @@ class CausedByExtractor(BaseRelationshipExtractor):
             return True
         
         return True
-    
-    def _get_window_text(self, text: str, failure, cause, window_size: int = 200) -> str:
-        """Get text window around entities."""
-        if not hasattr(failure, 'start_offset') or not hasattr(cause, 'start_offset'):
-            return ""
-        start = min(failure.start_offset, cause.start_offset)
-        end = max(failure.start_offset, cause.start_offset)
-        start = max(0, start - window_size)
-        end = min(len(text), end + window_size)
-        return text[start:end]
-    
-    def _get_evidence_text(self, context: ExtractionContext, failure, cause) -> str:
-        """Get evidence text for the relationship."""
-        if hasattr(failure, 'context') and failure.context:
-            return failure.context
-        if hasattr(cause, 'context') and cause.context:
-            return cause.context
-        return ""

@@ -44,18 +44,57 @@ class HybridRetrievalService:
         """
         self.db = db
         self.repository = HybridRetrievalRepository(db)
-        self.orchestrator = RetrievalOrchestrator(db)
-        self.context_builder = ContextBuilder()
-        self.query_analyzer = QueryAnalyzer()
-        self.query_expander = QueryExpander(db)
+        self._orchestrator = None
+        self._context_builder = None
+        self._query_analyzer = None
+        self._query_expander = None
         
-        # Statistics tracking
         self.stats = {
             'total_queries': 0,
             'successful_queries': 0,
             'failed_queries': 0,
             'total_retrieval_time_ms': 0
         }
+
+    @property
+    def orchestrator(self):
+        if self._orchestrator is None:
+            self._orchestrator = RetrievalOrchestrator(self.db)
+        return self._orchestrator
+
+    @orchestrator.setter
+    def orchestrator(self, value):
+        self._orchestrator = value
+
+    @property
+    def context_builder(self):
+        if self._context_builder is None:
+            self._context_builder = ContextBuilder()
+        return self._context_builder
+
+    @context_builder.setter
+    def context_builder(self, value):
+        self._context_builder = value
+
+    @property
+    def query_analyzer(self):
+        if self._query_analyzer is None:
+            self._query_analyzer = QueryAnalyzer()
+        return self._query_analyzer
+
+    @query_analyzer.setter
+    def query_analyzer(self, value):
+        self._query_analyzer = value
+
+    @property
+    def query_expander(self):
+        if self._query_expander is None:
+            self._query_expander = QueryExpander(self.db)
+        return self._query_expander
+
+    @query_expander.setter
+    def query_expander(self, value):
+        self._query_expander = value
     
     def query(self, request: RetrievalRequest) -> RetrievalResponse:
         """Execute hybrid retrieval query.
@@ -96,7 +135,6 @@ class HybridRetrievalService:
             Context response
         """
         try:
-            # Execute retrieval
             retrieval_request = RetrievalRequest(
                 query=request.query,
                 config=request.config
@@ -104,7 +142,6 @@ class HybridRetrievalService:
             
             retrieval_response = self.query(retrieval_request)
             
-            # Build context package
             retrieval_times = {
                 'query_analysis': retrieval_response.query_analysis.analysis_time_ms if retrieval_response.query_analysis else 0,
                 'query_expansion': retrieval_response.query_expansion.expansion_time_ms if retrieval_response.query_expansion else 0,
@@ -173,16 +210,12 @@ class HybridRetrievalService:
             Health check response
         """
         try:
-            # Check vector retrieval
             vector_healthy = self._check_vector_retrieval()
             
-            # Check graph retrieval
             graph_healthy = self._check_graph_retrieval()
             
-            # Check keyword retrieval
             keyword_healthy = self._check_keyword_retrieval()
             
-            # Check metadata retrieval
             metadata_healthy = self._check_metadata_retrieval()
             
             overall_healthy = all([vector_healthy, graph_healthy, keyword_healthy, metadata_healthy])
@@ -220,7 +253,6 @@ class HybridRetrievalService:
             if self.stats['successful_queries'] > 0:
                 avg_retrieval_time = self.stats['total_retrieval_time_ms'] / self.stats['successful_queries']
             
-            # Get repository statistics
             repo_stats = self.repository.get_statistics()
             
             return StatisticsResponse(
@@ -228,7 +260,7 @@ class HybridRetrievalService:
                 successful_queries=self.stats['successful_queries'],
                 failed_queries=self.stats['failed_queries'],
                 average_retrieval_time_ms=avg_retrieval_time,
-                average_context_size_tokens=0,  # Would need to track this
+                average_context_size_tokens=0,
                 source_usage=self._get_source_usage()
             )
             
@@ -268,17 +300,14 @@ class HybridRetrievalService:
         try:
             test_start_time = time.time()
             
-            # Build retrieval request
             retrieval_request = RetrievalRequest(
                 query=request.query,
                 config=request.config,
                 enable_sources=request.test_sources
             )
             
-            # Execute retrieval
             retrieval_response = self.query(retrieval_request)
             
-            # Get source-specific results
             source_results = {}
             for evidence_set in retrieval_response.evidence_sets:
                 source_results[evidence_set.source.value] = {
@@ -313,34 +342,30 @@ class HybridRetrievalService:
         try:
             debug_start_time = time.time()
             
-            # Step 1: Query Analysis
             query_analysis = None
             if request.include_intermediate:
                 analysis_response = self.analyze(QueryAnalysisRequest(query=request.query))
                 query_analysis = analysis_response.analysis
             
-            # Step 2: Query Expansion
             query_expansion = None
             if request.include_intermediate:
                 expansion_response = self.expand(QueryExpansionRequest(query=request.query))
                 query_expansion = expansion_response.expansion
             
-            # Step 3: Retrieval
             retrieval_request = RetrievalRequest(query=request.query)
             retrieval_response = self.query(retrieval_request)
             
-            # Build debug response
             retrieval_steps = []
             if request.include_intermediate:
                 retrieval_steps.append({
                     'step': 'query_analysis',
                     'time_ms': query_analysis.analysis_time_ms if query_analysis else 0,
-                    'result': query_analysis.dict() if query_analysis else None
+                    'result': query_analysis.model_dump() if query_analysis and hasattr(query_analysis, 'model_dump') else (query_analysis.dict() if query_analysis else None)
                 })
                 retrieval_steps.append({
                     'step': 'query_expansion',
                     'time_ms': query_expansion.expansion_time_ms if query_expansion else 0,
-                    'result': query_expansion.dict() if query_expansion else None
+                    'result': query_expansion.model_dump() if query_expansion and hasattr(query_expansion, 'model_dump') else (query_expansion.dict() if query_expansion else None)
                 })
             
             for evidence_set in retrieval_response.evidence_sets:
@@ -358,9 +383,9 @@ class HybridRetrievalService:
                 query_analysis=query_analysis,
                 query_expansion=query_expansion,
                 retrieval_steps=retrieval_steps,
-                ranking_details=None,  # Would need to extract from ranking engine
-                deduplication_details=None,  # Would need to extract from deduplicator
-                context_build_details=None,  # Would need to extract from context builder
+                ranking_details=None,
+                deduplication_details=None,
+                context_build_details=None,
                 total_time_ms=total_time_ms
             )
             
@@ -369,51 +394,33 @@ class HybridRetrievalService:
             raise HybridRetrievalError(f"Debug execution failed: {str(e)}")
     
     def _check_vector_retrieval(self) -> bool:
-        """Check vector retrieval health.
-        
-        Returns:
-            Health status
-        """
+        """Check vector retrieval health."""
         try:
             from app.config.qdrant import check_qdrant_health
             return check_qdrant_health()
-        except:
+        except Exception:
             return False
-    
+
     def _check_graph_retrieval(self) -> bool:
-        """Check graph retrieval health.
-        
-        Returns:
-            Health status
-        """
+        """Check graph retrieval health."""
         try:
             from app.config.neo4j import check_neo4j_health
             return check_neo4j_health()
-        except:
+        except Exception:
             return False
-    
+
     def _check_keyword_retrieval(self) -> bool:
-        """Check keyword retrieval health.
-        
-        Returns:
-            Health status
-        """
+        """Check keyword retrieval health."""
         try:
-            # Keyword retriever should always be healthy if database is accessible
             return self.db is not None
-        except:
+        except Exception:
             return False
-    
+
     def _check_metadata_retrieval(self) -> bool:
-        """Check metadata retrieval health.
-        
-        Returns:
-            Health status
-        """
+        """Check metadata retrieval health."""
         try:
-            # Metadata retriever should always be healthy if database is accessible
             return self.db is not None
-        except:
+        except Exception:
             return False
     
     def _get_source_usage(self) -> Dict[str, int]:
@@ -422,7 +429,6 @@ class HybridRetrievalService:
         Returns:
             Source usage dictionary
         """
-        # This would need to track source usage over time
         return {
             'vector': 0,
             'graph': 0,

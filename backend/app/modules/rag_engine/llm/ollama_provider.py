@@ -26,7 +26,6 @@ class OllamaProvider(LLMProvider):
     
     async def initialize(self) -> None:
         """Initialize Ollama client (placeholder)."""
-        # Placeholder - actual implementation would use httpx/aiohttp to connect to Ollama
         self._is_initialized = True
     
     async def generate_answer(
@@ -46,7 +45,6 @@ class OllamaProvider(LLMProvider):
         self._ensure_initialized()
         config = self._validate_config(config)
         
-        # Placeholder implementation
         raise ProviderException("Ollama provider is not yet implemented. Use Gemini provider instead.")
     
     async def generate_answer_stream(
@@ -66,7 +64,6 @@ class OllamaProvider(LLMProvider):
         self._ensure_initialized()
         config = self._validate_config(config)
         
-        # Placeholder implementation
         raise ProviderException("Ollama provider is not yet implemented. Use Gemini provider instead.")
     
     async def summarize(
@@ -87,7 +84,6 @@ class OllamaProvider(LLMProvider):
         """
         self._ensure_initialized()
         
-        # Placeholder implementation
         raise ProviderException("Ollama provider is not yet implemented. Use Gemini provider instead.")
     
     async def generate_structured_output(
@@ -108,7 +104,6 @@ class OllamaProvider(LLMProvider):
         """
         self._ensure_initialized()
         
-        # Placeholder implementation
         raise ProviderException("Ollama provider is not yet implemented. Use Gemini provider instead.")
     
     async def health_check(self) -> bool:
@@ -117,7 +112,6 @@ class OllamaProvider(LLMProvider):
         Returns:
             True if healthy
         """
-        # Placeholder - always returns False since not implemented
         return False
     
     def get_model_info(self) -> Dict[str, Any]:

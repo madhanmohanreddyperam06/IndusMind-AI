@@ -12,8 +12,9 @@ class StandardExtractor(BaseEntityExtractor):
     def __init__(self):
         super().__init__()
         self.standard_patterns = [
-            r'\bASTM\s+[A-Z]\d+\b',
-            r'\bASME\s+[A-Z]+\d+\.\d+\b',
+            r'\bISO\s+\d{4,5}\b',
+            r'\bASTM(?:\s+[A-Z]\d+)?\b',
+            r'\bASME(?:\s+[A-Z]+\d+\.\d+)?\b',
             r'\bAPI\s+\d+[A-Z]*\b',
             r'\bANSI\s+[A-Z]+\d+\.\d+\b',
             r'\bDIN\s+\d+\b',
@@ -73,26 +74,3 @@ class StandardExtractor(BaseEntityExtractor):
         if any(keyword in context_lower for keyword in std_keywords):
             confidence += 0.1
         return min(confidence, 1.0)
-    
-    def _find_page_number(self, context: ExtractionContext, offset: int) -> int:
-        if not context.paragraphs:
-            return None
-        for para in context.paragraphs:
-            if para.get('start_offset') and offset >= para['start_offset']:
-                if para.get('end_offset') and offset <= para['end_offset']:
-                    return para.get('page_number')
-        return None
-    
-    def _find_section(self, context: ExtractionContext, offset: int) -> str:
-        if not context.sections:
-            return None
-        for section in context.sections:
-            if section.get('start_offset') and offset >= section['start_offset']:
-                if section.get('end_offset') and offset <= section['end_offset']:
-                    return section.get('title')
-        return None
-    
-    def _get_context_text(self, text: str, start: int, end: int, window: int = 50) -> str:
-        context_start = max(0, start - window)
-        context_end = min(len(text), end + window)
-        return text[context_start:context_end].strip()

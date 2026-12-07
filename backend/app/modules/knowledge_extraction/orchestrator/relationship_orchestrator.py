@@ -6,7 +6,9 @@ from app.modules.knowledge_extraction.relationship_extraction.base_relationship_
 from app.modules.knowledge_extraction.schemas import (
     ExtractedRelationship,
     ExtractionContext,
-    ExtractionResult
+    ExtractionResult,
+    OrchestratorResult,
+    OrchestratorStatistics
 )
 from app.modules.knowledge_extraction.enums import RelationshipType
 from app.modules.knowledge_extraction.exceptions import OrchestratorException
@@ -54,7 +56,6 @@ class RelationshipExtractionOrchestrator:
             from app.modules.knowledge_extraction.relationship_extraction.assigned_to_extractor import AssignedToExtractor
             from app.modules.knowledge_extraction.relationship_extraction.recorded_in_extractor import RecordedInExtractor
             
-            # Register extractors
             self.register_extractor(HasComponentExtractor())
             self.register_extractor(FailedDueToExtractor())
             self.register_extractor(CausedByExtractor())
@@ -119,7 +120,6 @@ class RelationshipExtractionOrchestrator:
         """
         results = []
         
-        # Filter extractors if specific names provided
         extractors_to_run = self.get_all_extractors()
         if extractor_names:
             extractors_to_run = [
@@ -131,7 +131,6 @@ class RelationshipExtractionOrchestrator:
             logger.warning("No relationship extractors to run")
             return results
         
-        # Run extractors
         if self.parallel and len(extractors_to_run) > 1:
             results = self._run_parallel(extractors_to_run, context, entities)
         else:
@@ -152,11 +151,12 @@ class RelationshipExtractionOrchestrator:
             try:
                 result = extractor.extract_with_result(context, entities)
                 results.append(result)
-                logger.info(f"{extractor.extractor_name}: {len(result.entities)} relationships, {result.extraction_time_seconds:.2f}s")
+                logger.info(f"{extractor.extractor_name}: {len(result.relationships)} relationships, {result.extraction_time_seconds:.2f}s")
             except Exception as e:
                 logger.error(f"Error running {extractor.extractor_name}: {e}")
                 results.append(ExtractionResult(
                     entities=[],
+                    relationships=[],
                     extraction_time_seconds=0.0,
                     extractor_name=extractor.extractor_name,
                     success=False,
@@ -185,11 +185,12 @@ class RelationshipExtractionOrchestrator:
                 try:
                     result = future.result()
                     results.append(result)
-                    logger.info(f"{extractor.extractor_name}: {len(result.entities)} relationships, {result.extraction_time_seconds:.2f}s")
+                    logger.info(f"{extractor.extractor_name}: {len(result.relationships)} relationships, {result.extraction_time_seconds:.2f}s")
                 except Exception as e:
                     logger.error(f"Error running {extractor.extractor_name}: {e}")
                     results.append(ExtractionResult(
                         entities=[],
+                        relationships=[],
                         extraction_time_seconds=0.0,
                         extractor_name=extractor.extractor_name,
                         success=False,
@@ -199,19 +200,11 @@ class RelationshipExtractionOrchestrator:
         return results
     
     def merge_results(self, results: List[ExtractionResult]) -> List[ExtractedRelationship]:
-        """Merge extraction results from multiple extractors.
-        
-        Args:
-            results: List of extraction results
-            
-        Returns:
-            Merged list of relationships
-        """
         relationships = []
-        
+
         for result in results:
-            relationships.extend(result.entities)  # Relationships stored in entities field
-        
+            relationships.extend(result.relationships)
+
         return relationships
     
     def deduplicate_relationships(self, relationships: List[ExtractedRelationship]) -> List[ExtractedRelationship]:
@@ -227,7 +220,6 @@ class RelationshipExtractionOrchestrator:
         deduplicated = []
         
         for relationship in relationships:
-            # Create a key based on source, target, and relationship type
             key = (
                 relationship.source_entity_name.lower(),
                 relationship.target_entity_name.lower(),
@@ -238,7 +230,6 @@ class RelationshipExtractionOrchestrator:
                 seen[key] = relationship
                 deduplicated.append(relationship)
             else:
-                # Keep the relationship with higher confidence
                 if relationship.confidence_score > seen[key].confidence_score:
                     idx = deduplicated.index(seen[key])
                     deduplicated[idx] = relationship
@@ -248,81 +239,99 @@ class RelationshipExtractionOrchestrator:
         return deduplicated
     
     def normalize_relationships(self, relationships: List[ExtractedRelationship]) -> List[ExtractedRelationship]:
-        """Normalize relationship names.
-        
-        Args:
-            relationships: List of relationships to normalize
-            
-        Returns:
-            Normalized list of relationships
-        """
         normalized = []
-        
+
         for relationship in relationships:
-            # Apply normalization - strip whitespace and capitalize
-            relationship.source_entity_name = relationship.source_entity_name.strip().title()
-            relationship.target_entity_name = relationship.target_entity_name.strip().title()
+            relationship.source_entity_name = relationship.source_entity_name.strip()
+            relationship.target_entity_name = relationship.target_entity_name.strip()
             normalized.append(relationship)
-        
+
         return normalized
-    
-    def extract(self, context: ExtractionContext, entities: List) -> List[ExtractedRelationship]:
-        """Run full relationship extraction pipeline.
-        
-        Args:
-            context: Extraction context
-            entities: List of extracted entities
-            
-        Returns:
-            Final list of extracted relationships
-        """
+
+    def extract(
+        self,
+        context: ExtractionContext,
+        entities: Optional[List] = None,
+        extractor_names: Optional[List[str]] = None
+    ) -> List[ExtractedRelationship]:
         start_time = time.time()
-        
+
         logger.info(f"Starting relationship extraction for document {context.document_id}")
-        
-        # Run extractors
-        results = self.run_extractors(context, entities)
-        
-        # Merge results
+
+        if entities is None:
+            from app.modules.knowledge_extraction.orchestrator.entity_orchestrator import EntityExtractionOrchestrator
+            entities = EntityExtractionOrchestrator(parallel=False).extract(context)
+
+        results = self.run_extractors(context, entities, extractor_names=extractor_names)
+
         relationships = self.merge_results(results)
         logger.info(f"Merged {len(relationships)} relationships from {len(results)} extractors")
-        
-        # Normalize relationships
+
         relationships = self.normalize_relationships(relationships)
-        
-        # Deduplicate relationships
         relationships = self.deduplicate_relationships(relationships)
-        
+
         extraction_time = time.time() - start_time
         logger.info(f"Relationship extraction completed in {extraction_time:.2f}s: {len(relationships)} final relationships")
-        
+
         return relationships
-    
+
+    def run(
+        self,
+        context: ExtractionContext,
+        entities: Optional[List] = None,
+        parallel: Optional[bool] = None,
+        extractor_names: Optional[List[str]] = None
+    ) -> OrchestratorResult:
+        start_time = time.time()
+        original_parallel = self.parallel
+        if parallel is not None:
+            self.parallel = parallel
+
+        try:
+            if entities is None:
+                from app.modules.knowledge_extraction.orchestrator.entity_orchestrator import EntityExtractionOrchestrator
+                entities = EntityExtractionOrchestrator(parallel=False).extract(context)
+
+            results = self.run_extractors(context, entities, extractor_names=extractor_names)
+            relationships = self.merge_results(results)
+            relationships = self.normalize_relationships(relationships)
+            relationships = self.deduplicate_relationships(relationships)
+            elapsed = max(time.time() - start_time, 1e-6)
+            raw_stats = self.get_extractor_statistics(results)
+
+            return OrchestratorResult(
+                relationships=relationships,
+                extraction_time_seconds=elapsed,
+                success=raw_stats["failed_extractors"] == 0,
+                statistics=OrchestratorStatistics(
+                    total_extractors=raw_stats["total_extractors"],
+                    successful_extractors=raw_stats["successful_extractors"],
+                    failed_extractors=raw_stats["failed_extractors"],
+                    total_relationships=len(relationships),
+                    extraction_time_seconds=elapsed,
+                    extractor_details=raw_stats["extractor_details"],
+                ),
+            )
+        finally:
+            self.parallel = original_parallel
+
     def get_extractor_statistics(self, results: List[ExtractionResult]) -> Dict[str, any]:
-        """Get statistics about extractor performance.
-        
-        Args:
-            results: List of extraction results
-            
-        Returns:
-            Dictionary with statistics
-        """
         stats = {
             "total_extractors": len(results),
             "successful_extractors": sum(1 for r in results if r.success),
             "failed_extractors": sum(1 for r in results if not r.success),
-            "total_relationships": sum(len(r.entities) for r in results),
+            "total_relationships": sum(len(r.relationships) for r in results),
             "total_extraction_time": sum(r.extraction_time_seconds for r in results),
             "extractor_details": []
         }
-        
+
         for result in results:
             stats["extractor_details"].append({
                 "name": result.extractor_name,
                 "success": result.success,
-                "relationship_count": len(result.entities),
+                "relationship_count": len(result.relationships),
                 "extraction_time": result.extraction_time_seconds,
                 "error": result.error_message
             })
-        
+
         return stats

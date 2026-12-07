@@ -1,14 +1,23 @@
 """Qdrant client configuration and initialization."""
 
-from qdrant_client import QdrantClient
-from qdrant_client.http.exceptions import UnexpectedResponse
+from __future__ import annotations
+
+from typing import Optional, Any, TYPE_CHECKING
+if TYPE_CHECKING:
+    from qdrant_client import QdrantClient
+
+try:
+    from qdrant_client import QdrantClient
+    from qdrant_client.http.exceptions import UnexpectedResponse
+except Exception:
+    QdrantClient = None
+    UnexpectedResponse = Exception
 from app.config.settings import settings
 from app.core.logging import setup_logging
 
 logger = setup_logging()
 
-# Qdrant client singleton
-qdrant_client: QdrantClient = None
+qdrant_client: Optional[QdrantClient] = None
 
 
 def init_qdrant() -> QdrantClient:
@@ -29,10 +38,9 @@ def init_qdrant() -> QdrantClient:
             url=settings.qdrant_url,
             api_key=settings.qdrant_api_key,
             timeout=settings.qdrant_timeout,
-            prefer_grpc=False  # Use REST by default, can be enabled for performance
+            prefer_grpc=False
         )
         
-        # Verify connection
         collections = qdrant_client.get_collections()
         logger.info(f"Qdrant client initialized successfully. Found {len(collections.collections)} collections.")
         

@@ -11,6 +11,8 @@ from app.config.database import Base
 from app.models import user, rbac
 from app.modules.document import models as document_models
 from app.modules.document_processing import models as document_processing_models
+from app.modules.knowledge_extraction import models as knowledge_extraction_models
+from app.modules.rag_engine import models as rag_engine_models
 
 config = context.config
 

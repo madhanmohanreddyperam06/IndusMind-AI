@@ -56,7 +56,6 @@ async def process_document(
         Processing status response
     """
     try:
-        # Verify user has access to the specific document
         doc = doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
@@ -139,7 +138,6 @@ def get_processing_status(
         Processing status response
     """
     try:
-        # Verify user has access to the specific document
         doc = doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
@@ -190,7 +188,6 @@ def get_processed_document(
         Processed document response
     """
     try:
-        # Verify user has access to the specific document
         doc = doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
@@ -247,7 +244,6 @@ def get_document_statistics(
         Document statistics response
     """
     try:
-        # Verify user has access to the specific document
         doc = doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(

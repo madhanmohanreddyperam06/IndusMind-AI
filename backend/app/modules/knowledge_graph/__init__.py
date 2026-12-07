@@ -21,17 +21,14 @@ from .constants import (
 )
 
 __all__ = [
-    # Exceptions
     'GraphConnectionError',
     'GraphSynchronizationError',
     'NodeNotFoundError',
     'RelationshipNotFoundError',
     'DuplicateNodeError',
     'DuplicateRelationshipError',
-    # Enums
     'GraphEntityType',
     'GraphRelationshipType',
-    # Constants
     'ENTITY_LABELS',
     'RELATIONSHIP_TYPES',
     'GRAPH_CONFIG',

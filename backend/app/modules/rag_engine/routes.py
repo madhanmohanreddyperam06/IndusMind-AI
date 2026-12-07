@@ -39,8 +39,6 @@ def get_rag_service(db: Session = Depends(get_db)) -> RAGService:
     return RAGService(db)
 
 
-# Generation Endpoints
-
 @router.post("/generate", response_model=GenerationResponse, status_code=status.HTTP_200_OK)
 async def generate_answer(
     request: GenerationRequest,
@@ -153,8 +151,6 @@ async def generate_structured_output(
         )
 
 
-# Conversation Endpoints
-
 @router.post("/conversation/start", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
 async def start_conversation(
     request: ConversationCreate,
@@ -262,8 +258,6 @@ async def delete_conversation(
         )
 
 
-# Provider and Configuration Endpoints
-
 @router.get("/providers", response_model=list[ProviderInfo])
 async def get_providers(service: RAGService = Depends(get_rag_service)):
     """Get available LLM providers.
@@ -325,8 +319,6 @@ async def health_check(service: RAGService = Depends(get_rag_service)):
             detail=str(e)
         )
 
-
-# Debug Endpoint
 
 @router.post("/debug", response_model=DebugResponse)
 async def debug_generation(

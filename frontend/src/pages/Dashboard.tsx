@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 const Dashboard: React.FC = () => {
   const { user, hasPermission, hasRole } = useAuth();
@@ -8,7 +8,6 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-indigo-800 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">
@@ -38,10 +37,6 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Role-Specific Composed Widgets */}
-      {/* ------------------------------------------------------------- */}
-      {/* SUPER ADMINISTRATOR DASHBOARD WIDGETS */}
-      {/* ------------------------------------------------------------- */}
       {hasRole('Super Administrator') && (
         <div className="space-y-6">
           <h2 className="text-lg font-bold text-gray-900">System & Security Monitoring</h2>
@@ -109,9 +104,6 @@ const Dashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* ADMINISTRATOR DASHBOARD WIDGETS */}
-      {/* ------------------------------------------------------------- */}
       {hasRole('Administrator') && !hasRole('Super Administrator') && (
         <div className="space-y-6">
           <h2 className="text-lg font-bold text-gray-900">Operational Overview</h2>
@@ -132,9 +124,6 @@ const Dashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* KNOWLEDGE MANAGER DASHBOARD WIDGETS */}
-      {/* ------------------------------------------------------------- */}
       {hasRole('Knowledge Manager') && (
         <div className="space-y-6">
           <h2 className="text-lg font-bold text-gray-900">Knowledge Lifecycle & Graph Management</h2>
@@ -159,9 +148,6 @@ const Dashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* ANALYST DASHBOARD WIDGETS */}
-      {/* ------------------------------------------------------------- */}
       {hasRole('Analyst') && (
         <div className="space-y-6">
           <h2 className="text-lg font-bold text-gray-900">Industrial Analysis & Search Insights</h2>
@@ -182,9 +168,6 @@ const Dashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* CONTRIBUTOR DASHBOARD WIDGETS */}
-      {/* ------------------------------------------------------------- */}
       {hasRole('Contributor') && (
         <div className="space-y-6">
           <h2 className="text-lg font-bold text-gray-900">My Workspace & Documents</h2>
@@ -207,9 +190,6 @@ const Dashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ------------------------------------------------------------- */}
-      {/* VIEWER DASHBOARD WIDGETS */}
-      {/* ------------------------------------------------------------- */}
       {hasRole('Viewer') && (
         <div className="space-y-6">
           <h2 className="text-lg font-bold text-gray-900">Knowledge Platform Read-Only Portal</h2>

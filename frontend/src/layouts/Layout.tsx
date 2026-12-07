@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 interface NavItem {
   label: string;
@@ -20,28 +20,23 @@ const Layout: React.FC = () => {
     navigate('/signin');
   };
 
-  // Determine active primary role name for display badge
   const primaryRole = user?.roles?.[0]?.name || 'User';
 
-  // Navigation Items matching role specifications in prompt
   const allNavItems: NavItem[] = [
     { label: 'Dashboard', path: '/dashboard' },
     { label: hasRole('Contributor') ? 'My Documents' : 'Documents', path: '/documents', permission: 'document.view' },
     { label: 'Upload Document', path: '/documents?upload=true', permission: 'document.upload' },
-    { label: 'Knowledge Extraction', path: '/knowledge-extraction', permission: 'extraction.view' },
     { label: 'Knowledge Graph', path: '/knowledge-graph', permission: 'graph.view' },
-    { label: 'Semantic Search', path: '/search/semantic', permission: 'search.semantic' },
-    { label: 'Hybrid Search', path: '/search/hybrid', permission: 'search.hybrid' },
     { label: 'AI Copilot', path: '/ai-copilot', permission: 'ai.chat' },
-    { label: 'Analytics', path: '/analytics', permission: 'analytics.view' },
+    { label: 'Maintenance', path: '/maintenance', permission: 'analytics.view' },
+    { label: 'Compliance', path: '/compliance', permission: 'analytics.view' },
     { label: 'Users', path: '/admin/users', permission: 'user.view' },
-    { label: 'Roles & Permissions', path: '/admin/roles', permission: 'role.view' },
+    { label: 'Roles', path: '/admin/roles', permission: 'role.view' },
+    { label: 'Permissions', path: '/admin/permissions', permission: 'permission.view' },
     { label: 'Audit Logs', path: '/admin/audit-logs', permission: 'audit.view' },
-    { label: 'System Health', path: '/system-health', permission: 'system.health' },
     { label: 'Settings', path: '/settings', permission: 'settings.view' },
   ];
 
-  // Filter items user is authorized to see
   const navItems = allNavItems.filter((item) => {
     if (!item.permission) return true;
     return hasPermission(item.permission);
@@ -49,7 +44,6 @@ const Layout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Top Navbar */}
       <nav className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
@@ -62,10 +56,11 @@ const Layout: React.FC = () => {
               </Link>
             </div>
 
-            {/* Navigation links */}
             <div className="hidden md:flex md:space-x-4 md:items-center overflow-x-auto">
               {navItems.map((item) => {
-                const isActive = location.pathname === item.path;
+                const isActive = item.path.includes('?')
+                  ? `${location.pathname}${location.search}` === item.path
+                  : location.pathname === item.path && !location.search;
                 return (
                   <Link
                     key={item.path}
@@ -82,7 +77,6 @@ const Layout: React.FC = () => {
               })}
             </div>
 
-            {/* Right side user menu */}
             <div className="flex items-center space-x-4">
               <span className="hidden sm:inline-flex px-2.5 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
                 {primaryRole}
@@ -127,7 +121,6 @@ const Layout: React.FC = () => {
         </div>
       </nav>
 
-      {/* Main Content Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto py-6 px-4 sm:px-6 lg:px-8">
         <Outlet />
       </main>

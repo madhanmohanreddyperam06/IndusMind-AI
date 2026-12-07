@@ -29,10 +29,6 @@ logger = setup_logging()
 router = APIRouter(prefix="/api/v1/graph", tags=["knowledge-graph"])
 
 
-# ============================================================================
-# Health Check
-# ============================================================================
-
 @router.get("/health", response_model=GraphHealth)
 async def get_graph_health(db: Session = Depends(get_db)):
     """Get graph health status."""
@@ -43,10 +39,6 @@ async def get_graph_health(db: Session = Depends(get_db)):
         logger.error(f"Error checking graph health: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Statistics
-# ============================================================================
 
 @router.get("/statistics", response_model=GraphStatistics)
 async def get_graph_statistics(db: Session = Depends(get_db)):
@@ -73,10 +65,6 @@ async def get_node_statistics(entity_id: str, db: Session = Depends(get_db)):
         logger.error(f"Error getting node statistics: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Node Operations
-# ============================================================================
 
 @router.get("/node/{entity_id}", response_model=GraphNode)
 async def get_node(entity_id: str, db: Session = Depends(get_db)):
@@ -126,10 +114,6 @@ async def get_nodes_by_type(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ============================================================================
-# Graph Query Operations
-# ============================================================================
-
 @router.post("/neighbors", response_model=list[NeighborNode])
 async def get_neighbors(query: NeighborsQuery, db: Session = Depends(get_db)):
     """Get neighbors of a node."""
@@ -178,10 +162,6 @@ async def get_subgraph(query: SubgraphQuery, db: Session = Depends(get_db)):
         logger.error(f"Error getting subgraph: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Specialized Queries
-# ============================================================================
 
 @router.get("/equipment/{entity_id}/connections", response_model=list[NeighborNode])
 async def get_equipment_connections(
@@ -291,10 +271,6 @@ async def get_connected_personnel(entity_id: str, db: Session = Depends(get_db))
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ============================================================================
-# Synchronization Operations
-# ============================================================================
-
 @router.post("/sync/document/{document_id}", response_model=SyncResult)
 async def sync_document(document_id: str, force_rebuild: bool = False, db: Session = Depends(get_db)):
     """Synchronize a document to the graph."""
@@ -347,10 +323,6 @@ async def get_sync_status(document_id: str, db: Session = Depends(get_db)):
         logger.error(f"Error getting sync status: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Graph Management
-# ============================================================================
 
 @router.post("/initialize")
 async def initialize_graph(db: Session = Depends(get_db)):

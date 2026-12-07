@@ -3,7 +3,7 @@
 import time
 import uuid
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from app.modules.hybrid_retrieval.schemas import (
     ContextPackage,
     DocumentReference,
@@ -70,46 +70,36 @@ class ContextBuilder:
         
         try:
             package_id = str(uuid.uuid4())
-            created_at = datetime.utcnow().isoformat()
+            created_at = datetime.now(timezone.utc).isoformat()
             
-            # Extract and organize evidence by type
             chunks = self._extract_chunks(evidence_items)
             entities = self._extract_entities(evidence_items)
             relationships = self._extract_relationships(evidence_items)
             
-            # Apply limits
             chunks = chunks[:MAX_DOCUMENT_CHUNKS]
             entities = entities[:MAX_ENTITIES]
             relationships = relationships[:MAX_RELATIONSHIPS]
             
-            # Build graph context if requested
             graph_context = None
             if include_graph_context:
                 graph_context = self._build_graph_context(evidence_items)
             
-            # Build document references
             document_references = self._build_document_references(chunks)
             
-            # Calculate confidence metrics
             confidence_metrics = self._calculate_confidence_metrics(evidence_items)
             
-            # Build retrieval statistics
             retrieval_statistics = self._build_retrieval_statistics(
                 evidence_items,
                 retrieval_times,
                 start_time
             )
             
-            # Build metadata summary
             metadata_summary = self._build_metadata_summary(evidence_items)
             
-            # Determine supporting evidence
             supporting_evidence = evidence_items if include_all_evidence else chunks
             
-            # Calculate context size
             context_size_tokens = self._estimate_token_count(supporting_evidence)
             
-            # Determine package status
             status = self._determine_status(evidence_items, retrieval_statistics)
             
             context_build_time_ms = (time.time() - start_time) * 1000
@@ -234,13 +224,12 @@ class ContextBuilder:
         nodes = self._extract_entities(evidence_items)
         edges = self._extract_relationships(evidence_items)
         
-        # Limit graph nodes
         nodes = nodes[:MAX_GRAPH_NODES]
         
         return GraphContext(
             nodes=nodes,
             edges=edges,
-            traversal_depth=2,  # Default depth
+            traversal_depth=2,
             total_nodes=len(nodes),
             total_edges=len(edges)
         )
@@ -271,11 +260,9 @@ class ContextBuilder:
                 }
             
             doc_refs[doc_id]['chunk_count'] += 1
-            # Update to max relevance score
             if chunk.score > doc_refs[doc_id]['relevance_score']:
                 doc_refs[doc_id]['relevance_score'] = chunk.score
         
-        # Convert to DocumentReference objects
         document_references = []
         for doc_id, ref_data in doc_refs.items():
             doc_ref = DocumentReference(
@@ -287,7 +274,6 @@ class ContextBuilder:
             )
             document_references.append(doc_ref)
         
-        # Sort by relevance
         document_references.sort(key=lambda x: x.relevance_score, reverse=True)
         
         return document_references
@@ -310,7 +296,6 @@ class ContextBuilder:
                 metadata_confidence=0.0
             )
         
-        # Calculate source-specific confidences
         source_scores = {
             EvidenceSource.VECTOR: [],
             EvidenceSource.GRAPH: [],
@@ -323,13 +308,11 @@ class ContextBuilder:
             score = item.score or item.confidence or 0
             source_scores[source].append(score)
         
-        # Calculate average confidence per source
         vector_confidence = sum(source_scores[EvidenceSource.VECTOR]) / len(source_scores[EvidenceSource.VECTOR]) if source_scores[EvidenceSource.VECTOR] else 0
         graph_confidence = sum(source_scores[EvidenceSource.GRAPH]) / len(source_scores[EvidenceSource.GRAPH]) if source_scores[EvidenceSource.GRAPH] else 0
         keyword_confidence = sum(source_scores[EvidenceSource.KEYWORD]) / len(source_scores[EvidenceSource.KEYWORD]) if source_scores[EvidenceSource.KEYWORD] else 0
         metadata_confidence = sum(source_scores[EvidenceSource.METADATA]) / len(source_scores[EvidenceSource.METADATA]) if source_scores[EvidenceSource.METADATA] else 0
         
-        # Calculate overall confidence (weighted average)
         source_weights = {
             EvidenceSource.VECTOR: 0.4,
             EvidenceSource.GRAPH: 0.3,
@@ -368,20 +351,17 @@ class ContextBuilder:
         Returns:
             Retrieval statistics
         """
-        # Count evidence by type
         total_chunks = len([item for item in evidence_items if item.evidence_type == EvidenceType.CHUNK])
         total_entities = len([item for item in evidence_items if item.evidence_type in [EvidenceType.ENTITY, EvidenceType.GRAPH_NODE]])
         total_relationships = len([item for item in evidence_items if item.evidence_type in [EvidenceType.RELATIONSHIP, EvidenceType.GRAPH_EDGE]])
         total_graph_nodes = len([item for item in evidence_items if item.evidence_type == EvidenceType.GRAPH_NODE])
         total_evidence_items = len(evidence_items)
         
-        # Source distribution
         source_distribution = {}
         for item in evidence_items:
             source = item.source.value
             source_distribution[source] = source_distribution.get(source, 0) + 1
         
-        # Estimate context size
         context_size_tokens = self._estimate_token_count(evidence_items)
         
         return RetrievalStatistics(
@@ -394,7 +374,7 @@ class ContextBuilder:
             metadata_retrieval_time_ms=retrieval_times.get('metadata', 0),
             ranking_time_ms=retrieval_times.get('ranking', 0),
             deduplication_time_ms=retrieval_times.get('deduplication', 0),
-            context_build_time_ms=0,  # Will be set after build
+            context_build_time_ms=0,
             total_chunks=total_chunks,
             total_entities=total_entities,
             total_relationships=total_relationships,
@@ -424,26 +404,21 @@ class ContextBuilder:
         confidences = []
         
         for item in evidence_items:
-            # Document types
             doc_type = item.metadata.get('document_type')
             if doc_type:
                 summary['document_types'][doc_type] = summary['document_types'].get(doc_type, 0) + 1
             
-            # Entity types
             entity_type = item.metadata.get('entity_type')
             if entity_type:
                 summary['entity_types'][entity_type] = summary['entity_types'].get(entity_type, 0) + 1
             
-            # Relationship types
             rel_type = item.metadata.get('relationship_type')
             if rel_type:
                 summary['relationship_types'][rel_type] = summary['relationship_types'].get(rel_type, 0) + 1
             
-            # Sources
             source = item.source.value
             summary['sources'][source] = summary['sources'].get(source, 0) + 1
             
-            # Confidence
             conf = item.confidence or item.score
             if conf:
                 confidences.append(conf)
@@ -468,7 +443,6 @@ class ContextBuilder:
             content = item.content or item.chunk_text or ''
             total_chars += len(content)
         
-        # Rough estimate: 4 characters per token
         return total_chars // 4
     
     def _determine_status(
@@ -491,7 +465,7 @@ class ContextBuilder:
         if retrieval_statistics.total_chunks == 0:
             return ContextPackageStatus.PARTIAL
         
-        if retrieval_statistics.total_retrieval_time_ms > 60000:  # 60 seconds
+        if retrieval_statistics.total_retrieval_time_ms > 60000:
             return ContextPackageStatus.TIMEOUT
         
         return ContextPackageStatus.SUCCESS

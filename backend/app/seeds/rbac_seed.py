@@ -19,7 +19,6 @@ def seed_rbac(db: Session) -> None:
     """Seed permissions, roles, role-permission mappings, and assign default roles to users."""
     logger.info("Starting RBAC seeding process...")
 
-    # 1. Seed Permissions
     permission_records = {}
     for perm_name, meta in PERMISSIONS_CATALOG.items():
         existing_perm = db.query(Permission).filter(Permission.name == perm_name).first()
@@ -34,7 +33,6 @@ def seed_rbac(db: Session) -> None:
             logger.info(f"Seeded permission: {perm_name}")
         permission_records[perm_name] = existing_perm
 
-    # 2. Seed Roles
     role_records = {}
     for role_name in PRIMARY_ROLES:
         existing_role = db.query(Role).filter(Role.name == role_name).first()
@@ -52,7 +50,6 @@ def seed_rbac(db: Session) -> None:
 
     db.commit()
 
-    # 3. Seed Role-Permission Mappings
     for role_name, perm_names in ROLE_PERMISSIONS_MAPPING.items():
         role = role_records[role_name]
         for perm_name in perm_names:
@@ -74,7 +71,6 @@ def seed_rbac(db: Session) -> None:
     db.commit()
     logger.info("Seeded role-permission mappings successfully.")
 
-    # 4. Migrate existing users without assigned roles
     users_without_roles = (
         db.query(User)
         .outerjoin(UserRole, User.id == UserRole.user_id)

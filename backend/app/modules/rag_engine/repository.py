@@ -1,7 +1,7 @@
 """Repository layer for RAG Engine module."""
 
 from typing import Optional, List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 import uuid
@@ -28,7 +28,6 @@ class RAGRepository:
         """
         self.db = db
     
-    # Conversation Operations
     
     def create_conversation(
         self,
@@ -53,7 +52,7 @@ class RAGRepository:
             user_id=user_id,
             title=title,
             status="active",
-            metadata=metadata
+            extra_metadata=metadata
         )
         
         self.db.add(conversation)
@@ -127,9 +126,9 @@ class RAGRepository:
         if status is not None:
             conversation.status = status
         if metadata is not None:
-            conversation.metadata = metadata
+            conversation.extra_metadata = metadata
         
-        conversation.updated_at = datetime.utcnow()
+        conversation.updated_at = datetime.now(timezone.utc)
         
         self.db.commit()
         self.db.refresh(conversation)
@@ -152,14 +151,13 @@ class RAGRepository:
             return False
         
         conversation.status = "deleted"
-        conversation.updated_at = datetime.utcnow()
+        conversation.updated_at = datetime.now(timezone.utc)
         
         self.db.commit()
         
         logger.info(f"Deleted conversation {conversation_id}")
         return True
     
-    # Message Operations
     
     def add_message(
         self,
@@ -185,16 +183,15 @@ class RAGRepository:
             conversation_id=conversation_id,
             role=role,
             content=content,
-            metadata=metadata,
+            extra_metadata=metadata,
             tokens=tokens
         )
         
         self.db.add(message)
         
-        # Update conversation timestamp
         conversation = self.get_conversation(conversation_id)
         if conversation:
-            conversation.updated_at = datetime.utcnow()
+            conversation.updated_at = datetime.now(timezone.utc)
         
         self.db.commit()
         self.db.refresh(message)
@@ -244,7 +241,6 @@ class RAGRepository:
             for msg in messages
         ]
     
-    # Generation Log Operations
     
     def log_generation(
         self,
@@ -298,7 +294,7 @@ class RAGRepository:
             citations_count=citations_count,
             success=1 if success else 0,
             error_message=error_message,
-            metadata=metadata
+            extra_metadata=metadata
         )
         
         self.db.add(log)
@@ -328,7 +324,6 @@ class RAGRepository:
         
         return query.order_by(GenerationLog.created_at.desc()).limit(limit).all()
     
-    # Prompt Log Operations
     
     def log_prompt(
         self,
@@ -391,7 +386,6 @@ class RAGRepository:
         
         return query.order_by(PromptLog.created_at.desc()).limit(limit).all()
     
-    # Statistics Operations
     
     def get_generation_statistics(
         self,
@@ -407,7 +401,7 @@ class RAGRepository:
         Returns:
             Statistics dictionary
         """
-        since_date = datetime.utcnow() - timedelta(days=days)
+        since_date = datetime.now(timezone.utc) - timedelta(days=days)
         
         query = self.db.query(GenerationLog).filter(
             GenerationLog.created_at >= since_date

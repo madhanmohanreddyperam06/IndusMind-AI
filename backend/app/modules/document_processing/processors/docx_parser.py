@@ -42,19 +42,14 @@ class DOCXParser(BaseParser):
         try:
             doc = Document(str(self.file_path))
             
-            # Extract metadata
             metadata = self._extract_metadata(doc)
             
-            # Extract text content
             paragraphs, sections = self._extract_text_content(doc)
             
-            # Extract tables
             tables = self._extract_tables(doc)
             
-            # Calculate statistics
             statistics = self._calculate_statistics(paragraphs, tables, sections)
             
-            # Build canonical document
             document = CanonicalDocument(
                 id=str(uuid.uuid4()),
                 document_id=self.document_id,
@@ -64,7 +59,7 @@ class DOCXParser(BaseParser):
                 sections=sections,
                 paragraphs=paragraphs,
                 tables=tables,
-                images=[],  # DOCX images could be extracted but keeping simple for now
+                images=[],
                 metadata=metadata,
                 statistics=statistics,
                 raw_text=self._extract_raw_text(doc),
@@ -97,7 +92,7 @@ class DOCXParser(BaseParser):
             creation_date=core_props.created,
             modification_date=core_props.modified,
             language=DocumentLanguage.UNKNOWN,
-            page_count=None,  # DOCX doesn't have pages
+            page_count=None,
             subject=core_props.subject,
             keywords=core_props.keywords.split(',') if core_props.keywords else []
         )
@@ -120,7 +115,6 @@ class DOCXParser(BaseParser):
             if not text:
                 continue
             
-            # Check if this is a heading
             if para.style and para.style.name.startswith('Heading'):
                 heading_level = self._get_heading_level_from_style(para.style.name)
                 sections.append(SectionSchema(
@@ -153,15 +147,12 @@ class DOCXParser(BaseParser):
             if not table.rows or len(table.rows) < 2:
                 continue
             
-            # Extract headers (first row)
             headers = [cell.text.strip() for cell in table.rows[0].cells]
             
-            # Extract rows
             rows = []
             for row in table.rows[1:]:
                 rows.append([cell.text.strip() for cell in row.cells])
             
-            # Generate CSV representation
             csv_lines = [','.join(headers)]
             csv_lines.extend([','.join(row) for row in rows])
             csv_representation = '\n'.join(csv_lines)
@@ -218,7 +209,7 @@ class DOCXParser(BaseParser):
         character_count = sum(len(p.text) for p in paragraphs)
         
         return DocumentStatistics(
-            pages=1,  # DOCX is continuous, not paginated
+            pages=1,
             words=word_count,
             characters=character_count,
             paragraphs=len(paragraphs),

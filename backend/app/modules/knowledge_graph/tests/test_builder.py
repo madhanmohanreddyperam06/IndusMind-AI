@@ -98,27 +98,25 @@ class TestGraphBuilder:
         assert rel_data.relationship_id == sample_mysql_relationship.relationship_id
     
     def test_relationship_to_rel_create_missing_ids(self, builder, sample_mysql_relationship):
-        """Test relationship conversion with missing entity IDs."""
+        sample_mysql_relationship.source_entity_id = None
         entity_name_to_id = {}
-        
+
         rel_data = builder._relationship_to_rel_create(
             sample_mysql_relationship,
             entity_name_to_id
         )
-        
+
         assert rel_data is None
     
     def test_build_from_document(self, builder, mock_mysql_repo, mock_graph_repo, 
                                  sample_mysql_entity, sample_mysql_relationship):
         """Test building graph from a single document."""
-        # Mock MySQL repository
         mock_mysql_repo.get_entities_by_document.return_value = [sample_mysql_entity]
         mock_mysql_repo.get_relationships_by_document.return_value = [sample_mysql_relationship]
         
-        # Mock graph repository
-        mock_graph_repo.get_node_by_id.return_value = None  # Node doesn't exist
+        mock_graph_repo.get_node_by_id.return_value = None
         mock_graph_repo.create_node.return_value = Mock()
-        mock_graph_repo.get_relationship_by_id.return_value = None  # Relationship doesn't exist
+        mock_graph_repo.get_relationship_by_id.return_value = None
         mock_graph_repo.create_relationship.return_value = Mock()
         
         stats = builder.build_from_document("doc-123")
@@ -132,11 +130,9 @@ class TestGraphBuilder:
     def test_build_from_document_existing_nodes(self, builder, mock_mysql_repo, mock_graph_repo,
                                                sample_mysql_entity, sample_mysql_relationship):
         """Test building graph when nodes already exist."""
-        # Mock MySQL repository
         mock_mysql_repo.get_entities_by_document.return_value = [sample_mysql_entity]
         mock_mysql_repo.get_relationships_by_document.return_value = [sample_mysql_relationship]
         
-        # Mock graph repository - node exists
         mock_graph_repo.get_node_by_id.return_value = Mock()
         mock_graph_repo.update_node.return_value = Mock()
         mock_graph_repo.get_relationship_by_id.return_value = None
@@ -148,14 +144,11 @@ class TestGraphBuilder:
         assert stats["nodes_created"] == 0
     
     def test_build_from_all_documents(self, builder, mock_mysql_repo, mock_graph_repo):
-        """Test building graph from all documents."""
-        # Mock distinct document IDs
-        mock_mysql_db = Mock()
-        mock_mysql_db.query.return_value.distinct.return_value.all.return_value = [
+        mock_mysql_db = MagicMock()
+        mock_mysql_db.query.return_value.all.return_value = [
             ("doc-123",), ("doc-456",)
         ]
         
-        # Mock individual document build
         builder.build_from_document = Mock(side_effect=[
             {
                 "document_id": "doc-123",
@@ -185,11 +178,9 @@ class TestGraphBuilder:
         assert stats["total_relationships"] == 5
     
     def test_rebuild_graph(self, builder, mock_graph_repo):
-        """Test rebuilding entire graph."""
-        # Mock delete all
+        mock_graph_repo._get_session = MagicMock()
         mock_graph_repo._get_session.return_value.__enter__.return_value.run.return_value = None
         
-        # Mock build from all documents
         builder.build_from_all_documents = Mock(return_value={
             "documents_processed": 2,
             "total_entities": 10,
@@ -232,7 +223,7 @@ class TestGraphBuilder:
         entity.name = "Pump-101"
         entity.confidence_score = 0.9
         entity.extraction_method = "RULE_BASED"
-        entity.entity_metadata = '{"tag": "P-101"}'  # JSON string
+        entity.entity_metadata = '{"tag": "P-101"}'
         
         node_data = builder._entity_to_node_create(entity)
         

@@ -39,13 +39,40 @@ class KnowledgeGraphService:
             mysql_db: MySQL database session
         """
         self.mysql_db = mysql_db
-        self.repository = GraphRepository()
-        self.query_engine = GraphQueryEngine()
-        self.sync_service = GraphSynchronizationService(mysql_db)
+        self._repository = None
+        self._query_engine = None
+        self._sync_service = None
+
+    @property
+    def repository(self):
+        if self._repository is None:
+            self._repository = GraphRepository()
+        return self._repository
+
+    @repository.setter
+    def repository(self, value):
+        self._repository = value
+
+    @property
+    def query_engine(self):
+        if self._query_engine is None:
+            self._query_engine = GraphQueryEngine()
+        return self._query_engine
+
+    @query_engine.setter
+    def query_engine(self, value):
+        self._query_engine = value
+
+    @property
+    def sync_service(self):
+        if self._sync_service is None:
+            self._sync_service = GraphSynchronizationService(self.mysql_db)
+        return self._sync_service
+
+    @sync_service.setter
+    def sync_service(self, value):
+        self._sync_service = value
     
-    # ============================================================================
-    # Health Check
-    # ============================================================================
     
     def check_health(self) -> GraphHealth:
         """Check graph health status.
@@ -56,7 +83,6 @@ class KnowledgeGraphService:
         try:
             is_healthy = check_neo4j_health()
             
-            # Get Neo4j version if available
             version = None
             uptime = None
             if is_healthy:
@@ -67,7 +93,6 @@ class KnowledgeGraphService:
                         if record:
                             version = record["versions"][0] if record["versions"] else None
                         
-                        # Get uptime
                         result = session.run("CALL dbms.queryJmx('org.neo4j:instance=kernel#0,name=Kernel') YIELD attributes")
                         record = result.single()
                         if record and "attributes" in record:
@@ -95,9 +120,6 @@ class KnowledgeGraphService:
                 message=f"Health check failed: {str(e)}"
             )
     
-    # ============================================================================
-    # Statistics
-    # ============================================================================
     
     def get_statistics(self) -> GraphStatistics:
         """Get overall graph statistics.
@@ -108,7 +130,6 @@ class KnowledgeGraphService:
         try:
             stats = self.repository.get_graph_statistics()
             
-            # Calculate largest component size
             largest_component = self._calculate_largest_component_size()
             
             return GraphStatistics(
@@ -149,7 +170,7 @@ class KnowledgeGraphService:
                 degree=degree_stats["total_degree"],
                 in_degree=degree_stats["in_degree"],
                 out_degree=degree_stats["out_degree"],
-                connected_components=1  # Simplified
+                connected_components=1
             )
             
         except Exception as e:
@@ -171,7 +192,7 @@ class KnowledgeGraphService:
                 try:
                     session.run(query)
                 except:
-                    pass  # Graph might already exist
+                    pass
                 
                 query = """
                 CALL gds.wcc.stream('myGraph')
@@ -191,13 +212,9 @@ class KnowledgeGraphService:
         except Exception as e:
             logger.warning(f"Could not calculate largest component (GDS not available): {e}")
         
-        # Fallback: return total nodes as approximation
         stats = self.repository.get_graph_statistics()
         return stats["total_nodes"]
     
-    # ============================================================================
-    # Node Operations
-    # ============================================================================
     
     def get_node(self, entity_id: str) -> Optional[GraphNode]:
         """Get a node by entity ID.
@@ -245,9 +262,6 @@ class KnowledgeGraphService:
             logger.error(f"Error getting nodes by type: {e}")
             raise GraphConnectionError(f"Failed to get nodes by type: {str(e)}")
     
-    # ============================================================================
-    # Graph Query Operations
-    # ============================================================================
     
     def get_neighbors(self, query: NeighborsQuery) -> List[NeighborNode]:
         """Get neighbors of a node.
@@ -294,9 +308,6 @@ class KnowledgeGraphService:
             logger.error(f"Error getting subgraph: {e}")
             raise GraphConnectionError(f"Failed to get subgraph: {str(e)}")
     
-    # ============================================================================
-    # Specialized Queries
-    # ============================================================================
     
     def get_equipment_connections(self, entity_id: str, max_depth: int = 3) -> List[NeighborNode]:
         """Get all entities connected to equipment.
@@ -419,9 +430,6 @@ class KnowledgeGraphService:
             logger.error(f"Error getting connected personnel: {e}")
             raise GraphConnectionError(f"Failed to get connected personnel: {str(e)}")
     
-    # ============================================================================
-    # Synchronization Operations
-    # ============================================================================
     
     def sync_document(self, request: SyncRequest) -> SyncResult:
         """Synchronize a document to the graph.
@@ -483,9 +491,6 @@ class KnowledgeGraphService:
             logger.error(f"Error getting sync status: {e}")
             raise GraphConnectionError(f"Failed to get sync status: {str(e)}")
     
-    # ============================================================================
-    # Graph Management
-    # ============================================================================
     
     def initialize_graph(self):
         """Initialize graph indexes and constraints."""

@@ -12,6 +12,7 @@ from app.modules.knowledge_graph.schemas import (
     Subgraph,
     GraphNode
 )
+from app.modules.knowledge_graph.constants import ENTITY_LABELS
 from app.modules.knowledge_graph.enums import GraphEntityType, GraphRelationshipType
 from app.modules.knowledge_graph.exceptions import GraphQueryError
 from app.core.logging import setup_logging
@@ -65,7 +66,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for maintenance activities
             maintenance_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.MAINTENANCE_ACTIVITY:
@@ -101,7 +101,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for failures
             failure_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.FAILURE:
@@ -134,7 +133,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for inspections
             inspection_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.INSPECTION:
@@ -167,7 +165,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for vendors
             vendor_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.VENDOR:
@@ -200,7 +197,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for standards
             standard_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.STANDARD:
@@ -233,7 +229,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for documents
             document_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.DOCUMENT:
@@ -269,7 +264,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for persons
             person_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.PERSON:
@@ -354,10 +348,8 @@ class GraphQueryEngine:
         """
         try:
             if query.fuzzy:
-                # Fuzzy search using partial matching
                 nodes = self.repository.get_node_by_name(query.name[:len(query.name)//2])
             else:
-                # Exact match
                 nodes = self.repository.get_node_by_name(query.name, query.entity_type)
             
             return nodes[:query.limit]
@@ -378,8 +370,9 @@ class GraphQueryEngine:
         """
         try:
             with self.repository._get_session() as session:
+                label = ENTITY_LABELS.get(entity_type, getattr(entity_type, "value", str(entity_type)))
                 query = f"""
-                MATCH (n:{entity_type})
+                MATCH (n:{label})
                 RETURN n
                 LIMIT $limit
                 """
@@ -414,7 +407,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for components
             component_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.COMPONENT:
@@ -447,7 +439,6 @@ class GraphQueryEngine:
                 limit=100
             )
             
-            # Filter for equipment
             equipment_nodes = []
             for neighbor in neighbors:
                 if neighbor.entity_type == GraphEntityType.EQUIPMENT:

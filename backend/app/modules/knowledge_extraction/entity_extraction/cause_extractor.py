@@ -53,7 +53,6 @@ class CauseExtractor(BaseEntityExtractor):
         text_lower = text.lower()
         
         for keyword in self.cause_keywords:
-            # Find all occurrences of the keyword
             pattern = re.compile(r'\b' + re.escape(keyword) + r'\b', re.IGNORECASE)
             matches = pattern.finditer(text)
             
@@ -62,12 +61,10 @@ class CauseExtractor(BaseEntityExtractor):
                 start_offset = match.start()
                 end_offset = match.end()
                 
-                # Get position information
                 page_number = self._find_page_number(context, start_offset)
                 section = self._find_section(context, start_offset)
                 context_text = self._get_context_text(text, start_offset, end_offset)
                 
-                # Calculate confidence
                 confidence = self._calculate_confidence(cause_name, context_text)
                 
                 entity = ExtractedEntity(
@@ -95,45 +92,13 @@ class CauseExtractor(BaseEntityExtractor):
         """Calculate confidence score for the entity."""
         confidence = 0.6
         
-        # Higher confidence if context contains cause-related words
         context_lower = context.lower()
         cause_context_keywords = ['cause', 'caused by', 'due to', 'reason', 'root cause']
         if any(keyword in context_lower for keyword in cause_context_keywords):
             confidence += 0.2
         
-        # Higher confidence if context contains failure/problem words
         failure_keywords = ['failure', 'problem', 'issue', 'incident', 'accident']
         if any(keyword in context_lower for keyword in failure_keywords):
             confidence += 0.1
         
         return min(confidence, 1.0)
-    
-    def _find_page_number(self, context: ExtractionContext, offset: int) -> int:
-        """Find page number for the given offset."""
-        if not context.paragraphs:
-            return None
-        
-        for para in context.paragraphs:
-            if para.get('start_offset') and offset >= para['start_offset']:
-                if para.get('end_offset') and offset <= para['end_offset']:
-                    return para.get('page_number')
-        
-        return None
-    
-    def _find_section(self, context: ExtractionContext, offset: int) -> str:
-        """Find section for the given offset."""
-        if not context.sections:
-            return None
-        
-        for section in context.sections:
-            if section.get('start_offset') and offset >= section['start_offset']:
-                if section.get('end_offset') and offset <= section['end_offset']:
-                    return section.get('title')
-        
-        return None
-    
-    def _get_context_text(self, text: str, start: int, end: int, window: int = 50) -> str:
-        """Get context text around the match."""
-        context_start = max(0, start - window)
-        context_end = min(len(text), end + window)
-        return text[context_start:context_end].strip()

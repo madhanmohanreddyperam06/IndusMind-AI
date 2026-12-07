@@ -36,7 +36,6 @@ def create_user(db: Session, user: UserCreate, default_role_name: str = ROLE_CON
     db.commit()
     db.refresh(db_user)
 
-    # Assign default role
     default_role = db.query(Role).filter(Role.name == default_role_name).first()
     if default_role:
         user_role = UserRole(user_id=db_user.id, role_id=default_role.id)

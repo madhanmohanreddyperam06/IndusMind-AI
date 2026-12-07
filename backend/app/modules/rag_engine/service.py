@@ -1,11 +1,13 @@
 """Service layer for RAG Engine module."""
 
 import time
+from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
 from sqlalchemy.orm import Session
 
 from app.core.logging import setup_logging
 from app.config.settings import settings
+from app.modules.rag_engine.constants import get_context_chunks
 from app.modules.rag_engine.llm.provider_factory import ProviderFactory
 from app.modules.rag_engine.llm.base_provider import GenerationConfig
 from app.modules.rag_engine.prompt_builder import PromptBuilder
@@ -47,7 +49,6 @@ class RAGService:
         self.db = db
         self.repository = RAGRepository(db)
         
-        # Initialize components
         self.prompt_builder = PromptBuilder()
         self.context_formatter = ContextFormatter()
         self.citation_manager = CitationManager()
@@ -55,7 +56,6 @@ class RAGService:
         self.hallucination_guard = HallucinationGuard()
         self.response_formatter = ResponseFormatter()
         
-        # Processing steps tracking
         self.processing_steps = []
     
     async def generate_answer(
@@ -75,13 +75,11 @@ class RAGService:
         errors = []
         
         try:
-            # Step 1: Validate context
             processing_steps.append({"step": "validation", "status": "started"})
             if not self.hallucination_guard.validate_before_generation(request.context_package):
                 raise InsufficientEvidenceException("Insufficient context for generation")
             processing_steps.append({"step": "validation", "status": "completed"})
             
-            # Step 2: Build prompt
             processing_steps.append({"step": "prompt_building", "status": "started"})
             conversation_history = None
             if request.conversation_id:
@@ -93,7 +91,6 @@ class RAGService:
                 conversation_history=conversation_history
             )
             
-            # Log prompt
             self.repository.log_prompt(
                 conversation_id=request.conversation_id,
                 question=request.question,
@@ -105,12 +102,10 @@ class RAGService:
             )
             processing_steps.append({"step": "prompt_building", "status": "completed"})
             
-            # Step 3: Get provider
             processing_steps.append({"step": "provider_initialization", "status": "started"})
             provider = await ProviderFactory.initialize_provider(request.provider)
             processing_steps.append({"step": "provider_initialization", "status": "completed"})
             
-            # Step 4: Generate response
             processing_steps.append({"step": "generation", "status": "started"})
             config = GenerationConfig(
                 temperature=request.temperature,
@@ -121,7 +116,6 @@ class RAGService:
             answer = result.text
             processing_steps.append({"step": "generation", "status": "completed"})
             
-            # Step 5: Extract citations
             processing_steps.append({"step": "citation_extraction", "status": "started"})
             citations = self.citation_manager.extract_citations_from_response(
                 answer,
@@ -129,7 +123,6 @@ class RAGService:
             )
             processing_steps.append({"step": "citation_extraction", "status": "completed"})
             
-            # Step 6: Estimate confidence
             processing_steps.append({"step": "confidence_estimation", "status": "started"})
             confidence_scores = self.confidence_estimator.estimate_confidence(
                 request.context_package,
@@ -138,7 +131,6 @@ class RAGService:
             )
             processing_steps.append({"step": "confidence_estimation", "status": "completed"})
             
-            # Step 7: Check for hallucinations
             processing_steps.append({"step": "hallucination_check", "status": "started"})
             hallucination_check = self.hallucination_guard.check_response(
                 answer,
@@ -157,7 +149,6 @@ class RAGService:
                 answer = fallback
             processing_steps.append({"step": "hallucination_check", "status": "completed"})
             
-            # Step 8: Format response
             processing_steps.append({"step": "response_formatting", "status": "started"})
             processing_time_ms = (time.time() - start_time) * 1000
             
@@ -167,7 +158,7 @@ class RAGService:
                 completion_tokens=result.completion_tokens,
                 total_tokens=result.total_tokens,
                 context_size=len(str(request.context_package)),
-                evidence_count=len(request.context_package.get('retrieved_chunks', [])),
+                evidence_count=len(get_context_chunks(request.context_package)),
                 citation_count=len(citations),
                 provider=provider.provider_name
             )
@@ -182,7 +173,6 @@ class RAGService:
             )
             processing_steps.append({"step": "response_formatting", "status": "completed"})
             
-            # Step 9: Log generation
             self.repository.log_generation(
                 conversation_id=request.conversation_id,
                 question=request.question,
@@ -198,7 +188,6 @@ class RAGService:
                 success=True
             )
             
-            # Step 10: Add to conversation if provided
             if request.conversation_id:
                 self.repository.add_message(
                     conversation_id=request.conversation_id,
@@ -220,12 +209,11 @@ class RAGService:
             processing_time_ms = (time.time() - start_time) * 1000
             errors.append(str(e))
             
-            # Log failed generation
             self.repository.log_generation(
                 conversation_id=request.conversation_id,
                 question=request.question,
                 context_size=len(str(request.context_package)),
-                evidence_count=len(request.context_package.get('retrieved_chunks', [])),
+                evidence_count=len(get_context_chunks(request.context_package)),
                 provider=request.provider or 'unknown',
                 prompt_tokens=0,
                 completion_tokens=0,
@@ -255,7 +243,6 @@ class RAGService:
         start_time = time.time()
         
         try:
-            # Validate context
             if not self.hallucination_guard.validate_before_generation(request.context_package):
                 yield self.response_formatter.format_streaming_chunk(
                     "I could not find sufficient supporting information.",
@@ -263,7 +250,6 @@ class RAGService:
                 )
                 return
             
-            # Build prompt
             conversation_history = None
             if request.conversation_id:
                 conversation_history = self.repository.get_conversation_history(request.conversation_id)
@@ -274,23 +260,19 @@ class RAGService:
                 conversation_history=conversation_history
             )
             
-            # Get provider
             provider = await ProviderFactory.initialize_provider(request.provider)
             config = GenerationConfig(
                 temperature=request.temperature,
                 max_tokens=request.max_tokens
             )
             
-            # Stream response
             full_response = ""
             async for chunk in provider.generate_answer_stream(prompt, config):
                 full_response += chunk
                 yield self.response_formatter.format_streaming_chunk(chunk, is_final=False)
             
-            # Final chunk
             yield self.response_formatter.format_streaming_chunk("", is_final=True)
             
-            # Post-processing (citations, confidence, etc.)
             citations = self.citation_manager.extract_citations_from_response(
                 full_response,
                 request.context_package
@@ -302,13 +284,12 @@ class RAGService:
                 citations
             )
             
-            # Log generation
             processing_time_ms = (time.time() - start_time) * 1000
             self.repository.log_generation(
                 conversation_id=request.conversation_id,
                 question=request.question,
                 context_size=len(str(request.context_package)),
-                evidence_count=len(request.context_package.get('retrieved_chunks', [])),
+                evidence_count=len(get_context_chunks(request.context_package)),
                 provider=provider.provider_name,
                 prompt_tokens=self.context_formatter.estimate_tokens(prompt),
                 completion_tokens=self.context_formatter.estimate_tokens(full_response),
@@ -368,7 +349,6 @@ class RAGService:
         provider_instance = await ProviderFactory.initialize_provider(provider)
         return await provider_instance.generate_structured_output(prompt, schema_definition)
     
-    # Conversation Operations
     
     def create_conversation(
         self,
@@ -393,7 +373,7 @@ class RAGService:
             user_id=conversation.user_id,
             title=conversation.title,
             status=conversation.status,
-            metadata=conversation.metadata,
+            metadata=conversation.extra_metadata,
             created_at=conversation.created_at,
             updated_at=conversation.updated_at,
             message_count=0
@@ -420,7 +400,7 @@ class RAGService:
             user_id=conversation.user_id,
             title=conversation.title,
             status=conversation.status,
-            metadata=conversation.metadata,
+            metadata=conversation.extra_metadata,
             created_at=conversation.created_at,
             updated_at=conversation.updated_at,
             message_count=len(messages)
@@ -451,7 +431,7 @@ class RAGService:
             conversation_id=message.conversation_id,
             role=message.role,
             content=message.content,
-            metadata=message.metadata,
+            metadata=message.extra_metadata,
             tokens=message.tokens,
             created_at=message.created_at
         )
@@ -467,7 +447,6 @@ class RAGService:
         """
         return self.repository.delete_conversation(conversation_id)
     
-    # Provider Operations
     
     async def get_providers(self) -> List[ProviderInfo]:
         """Get available providers.
@@ -511,8 +490,8 @@ class RAGService:
         return HealthCheckResponse(
             status="healthy" if any(provider_status.values()) else "unhealthy",
             providers=provider_status,
-            database=True,  # Assuming DB is healthy if we got here
-            timestamp=time.time()
+            database=True,
+            timestamp=datetime.now(timezone.utc)
         )
     
     async def debug_generation(
@@ -531,18 +510,15 @@ class RAGService:
         errors = []
         
         try:
-            # Build prompt
             prompt = self.prompt_builder.build_prompt(
                 question=request.question,
                 context_package=request.context_package
             )
             processing_steps.append({"step": "prompt_building", "status": "completed"})
             
-            # Get provider
             provider = await ProviderFactory.initialize_provider(request.provider)
             processing_steps.append({"step": "provider_initialization", "status": "completed"})
             
-            # Generate
             config = GenerationConfig(
                 temperature=request.temperature,
                 max_tokens=request.max_tokens

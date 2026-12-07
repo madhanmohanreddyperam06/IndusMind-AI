@@ -57,14 +57,51 @@ class EmbeddingService:
         """
         self.db = db
         self.chunker = None
-        self.embedding_generator = get_embedding_generator()
-        self.qdrant_repo = QdrantRepository()
-        self.sync_service = EmbeddingSynchronizationService(db)
-        self.search_engine = SemanticSearchEngine()
+        self._embedding_generator = None
+        self._qdrant_repo = None
+        self._sync_service = None
+        self._search_engine = None
+
+    @property
+    def embedding_generator(self):
+        if self._embedding_generator is None:
+            self._embedding_generator = get_embedding_generator()
+        return self._embedding_generator
+
+    @embedding_generator.setter
+    def embedding_generator(self, value):
+        self._embedding_generator = value
+
+    @property
+    def qdrant_repo(self):
+        if self._qdrant_repo is None:
+            self._qdrant_repo = QdrantRepository()
+        return self._qdrant_repo
+
+    @qdrant_repo.setter
+    def qdrant_repo(self, value):
+        self._qdrant_repo = value
+
+    @property
+    def sync_service(self):
+        if self._sync_service is None:
+            self._sync_service = EmbeddingSynchronizationService(self.db)
+        return self._sync_service
+
+    @sync_service.setter
+    def sync_service(self, value):
+        self._sync_service = value
+
+    @property
+    def search_engine(self):
+        if self._search_engine is None:
+            self._search_engine = SemanticSearchEngine()
+        return self._search_engine
+
+    @search_engine.setter
+    def search_engine(self, value):
+        self._search_engine = value
     
-    # ============================================================================
-    # Health Check
-    # ============================================================================
     
     def check_health(self) -> HealthCheckResponse:
         """Check embedding pipeline health status.
@@ -77,13 +114,11 @@ class EmbeddingService:
             model_loaded = self.embedding_generator._model is not None
             collection_exists = self.qdrant_repo.collection_exists()
             
-            # Get model info
             model_info = None
             if model_loaded:
                 model_info_dict = self.embedding_generator.get_model_info()
                 model_info = EmbeddingModelInfo(**model_info_dict)
             
-            # Get collection info
             collection_info = None
             if collection_exists:
                 collection_stats = self.qdrant_repo.get_collection_stats()
@@ -118,9 +153,6 @@ class EmbeddingService:
                 message=f"Health check failed: {str(e)}"
             )
     
-    # ============================================================================
-    # Chunking
-    # ============================================================================
     
     def chunk_document(self, request: ChunkingRequest) -> ChunkingResponse:
         """Chunk a document into semantic chunks.
@@ -134,11 +166,10 @@ class EmbeddingService:
         start_time = time.time()
         
         try:
-            # Get processed document
-            from app.modules.document_processing.repository import ProcessedDocumentRepository
+            from app.modules.document_processing.repository import DocumentProcessingRepository
             from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepository
             
-            doc_repo = ProcessedDocumentRepository(self.db)
+            doc_repo = DocumentProcessingRepository(self.db)
             knowledge_repo = KnowledgeExtractionRepository(self.db)
             
             processed_doc = doc_repo.get_processed_document_by_document_id(request.document_id)
@@ -148,7 +179,6 @@ class EmbeddingService:
             entities = knowledge_repo.get_entities_by_document(request.document_id)
             relationships = knowledge_repo.get_relationships_by_document(request.document_id)
             
-            # Initialize chunker
             strategy = request.chunking_strategy or ChunkingStrategy(settings.default_chunking_strategy)
             self.chunker = DocumentChunker(
                 chunk_size=request.chunk_size,
@@ -156,7 +186,6 @@ class EmbeddingService:
                 strategy=strategy
             )
             
-            # Chunk document
             chunks = self.chunker.chunk_document(
                 processed_document=processed_doc.to_dict(),
                 entities=[e.to_dict() for e in entities],
@@ -177,9 +206,6 @@ class EmbeddingService:
             logger.error(f"Error chunking document: {e}")
             raise ChunkingError(f"Failed to chunk document: {str(e)}", request.document_id)
     
-    # ============================================================================
-    # Embedding Generation
-    # ============================================================================
     
     def generate_embedding(self, request: EmbeddingRequest) -> EmbeddingResponse:
         """Generate embedding for text.
@@ -193,6 +219,9 @@ class EmbeddingService:
         start_time = time.time()
         
         try:
+            if not request.text or not request.text.strip():
+                raise EmbeddingGenerationError("Cannot generate embedding for empty text")
+
             embedding = self.embedding_generator.generate_embeddings_with_cache(
                 request.text,
                 use_cache=request.use_cache
@@ -252,9 +281,6 @@ class EmbeddingService:
         model_info_dict = self.embedding_generator.get_model_info()
         return EmbeddingModelInfo(**model_info_dict)
     
-    # ============================================================================
-    # Collection Management
-    # ============================================================================
     
     def create_collection(self, request: CollectionCreateRequest) -> CollectionResponse:
         """Create or recreate Qdrant collection.
@@ -268,16 +294,13 @@ class EmbeddingService:
         try:
             collection_name = request.collection_name or settings.qdrant_collection_name
             
-            # Temporarily update repo collection name
             original_collection = self.qdrant_repo.collection_name
             self.qdrant_repo.collection_name = collection_name
             
             self.qdrant_repo.create_collection(recreate=request.recreate)
             
-            # Restore original collection name
             self.qdrant_repo.collection_name = original_collection
             
-            # Get collection info
             self.qdrant_repo.collection_name = collection_name
             stats = self.qdrant_repo.get_collection_stats()
             self.qdrant_repo.collection_name = original_collection
@@ -340,9 +363,6 @@ class EmbeddingService:
             logger.error(f"Error deleting collection: {e}")
             raise VectorStorageError(f"Failed to delete collection: {str(e)}", collection_name)
     
-    # ============================================================================
-    # Synchronization
-    # ============================================================================
     
     def index_document(self, request: IndexRequest) -> IndexResponse:
         """Index a document into Qdrant.
@@ -426,9 +446,6 @@ class EmbeddingService:
         """
         return self.sync_service.get_all_sync_status()
     
-    # ============================================================================
-    # Search
-    # ============================================================================
     
     def search(self, request: SearchRequest) -> SearchResponse:
         """Perform semantic search.
@@ -452,9 +469,6 @@ class EmbeddingService:
         """
         return self.search_engine.recommend(request)
     
-    # ============================================================================
-    # Statistics
-    # ============================================================================
     
     def get_statistics(self) -> EmbeddingStatistics:
         """Get embedding pipeline statistics.
@@ -467,7 +481,6 @@ class EmbeddingService:
             collection_stats = self.qdrant_repo.get_collection_stats()
             model_info = self.embedding_generator.get_model_info()
             
-            # Calculate average chunks per document
             avg_chunks = 0.0
             if sync_stats.get("indexed_documents", 0) > 0:
                 avg_chunks = sync_stats["total_vectors"] / sync_stats["indexed_documents"]
@@ -479,18 +492,15 @@ class EmbeddingService:
                 average_chunks_per_document=avg_chunks,
                 embedding_model=model_info["model_name"],
                 embedding_dimension=model_info["dimension"],
-                collection_size_mb=None,  # Would need to calculate from Qdrant
-                average_search_latency_ms=None,  # Would need to track
-                total_indexing_time_seconds=0.0  # Would need to track
+                collection_size_mb=None,
+                average_search_latency_ms=None,
+                total_indexing_time_seconds=0.0
             )
             
         except Exception as e:
             logger.error(f"Error getting statistics: {e}")
             raise VectorStorageError(f"Failed to get statistics: {str(e)}")
     
-    # ============================================================================
-    # Utility
-    # ============================================================================
     
     def clear_all_vectors(self) -> bool:
         """Clear all vectors from the collection.

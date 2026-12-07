@@ -32,31 +32,26 @@ class TXTParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
-            # Read file content
             with open(self.file_path, 'r', encoding='utf-8', errors='ignore') as f:
                 content = f.read()
             
-            # Extract paragraphs
             paragraphs = self._extract_paragraphs(content)
             
-            # Extract metadata
             metadata = DocumentMetadataSchema(
                 title=self.extract_title_from_filename(),
                 language=DocumentLanguage.UNKNOWN,
                 page_count=1
             )
             
-            # Calculate statistics
             statistics = self._calculate_statistics(paragraphs)
             
-            # Build canonical document
             document = CanonicalDocument(
                 id=str(uuid.uuid4()),
                 document_id=self.document_id,
                 title=metadata.title,
                 language=metadata.language,
                 page_count=metadata.page_count,
-                sections=[],  # TXT doesn't have explicit sections
+                sections=[],
                 paragraphs=paragraphs,
                 tables=[],
                 images=[],
@@ -86,7 +81,6 @@ class TXTParser(BaseParser):
         """
         paragraphs = []
         
-        # Split by double newlines for paragraphs
         raw_paragraphs = content.split('\n\n')
         
         for idx, para_text in enumerate(raw_paragraphs):
@@ -99,7 +93,6 @@ class TXTParser(BaseParser):
                     order_index=idx
                 ))
         
-        # If no paragraphs found, split by single newlines
         if not paragraphs:
             lines = content.split('\n')
             for idx, line in enumerate(lines):

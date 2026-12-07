@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from '../services/api';
 
 interface Entity {
   entity_id: string;
@@ -51,32 +52,32 @@ function DocumentDetails() {
   const [error, setError] = useState('');
   const [extracting, setExtracting] = useState(false);
 
-  useEffect(() => {
-    if (documentId) {
-      loadExtractionData();
-    }
-  }, [documentId]);
-
-  const loadExtractionData = async () => {
+  const loadExtractionData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      // Load entities
-      const entitiesResponse = await fetch(`http://localhost:8000/api/v1/knowledge-extraction/entities/${documentId}`);
+      const token = localStorage.getItem('token');
+      const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+      const entitiesResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/entities/${documentId}`, {
+        headers: authHeaders,
+      });
       if (entitiesResponse.ok) {
         const entitiesData = await entitiesResponse.json();
         setEntities(entitiesData.entities || []);
       }
 
-      // Load relationships
-      const relationshipsResponse = await fetch(`http://localhost:8000/api/v1/knowledge-extraction/relationships/${documentId}`);
+      const relationshipsResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/relationships/${documentId}`, {
+        headers: authHeaders,
+      });
       if (relationshipsResponse.ok) {
         const relationshipsData = await relationshipsResponse.json();
         setRelationships(relationshipsData.relationships || []);
       }
 
-      // Load statistics
-      const statsResponse = await fetch(`http://localhost:8000/api/v1/knowledge-extraction/statistics/${documentId}`);
+      const statsResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/statistics/${documentId}`, {
+        headers: authHeaders,
+      });
       if (statsResponse.ok) {
         const statsData = await statsResponse.json();
         setStatistics(statsData);
@@ -86,16 +87,24 @@ function DocumentDetails() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [documentId]);
+
+  useEffect(() => {
+    if (documentId) {
+      loadExtractionData();
+    }
+  }, [documentId, loadExtractionData]);
 
   const handleExtractKnowledge = async () => {
     setExtracting(true);
     setError('');
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/knowledge-extraction/process/${documentId}`, {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE_URL}/knowledge-extraction/process/${documentId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ force_reextract: false }),
       });
@@ -156,7 +165,6 @@ function DocumentDetails() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex justify-between items-center">
@@ -181,7 +189,6 @@ function DocumentDetails() {
         </div>
       </div>
 
-      {/* Error Message */}
       {error && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
@@ -190,7 +197,6 @@ function DocumentDetails() {
         </div>
       )}
 
-      {/* Tabs */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="border-b border-gray-200">
           <nav className="-mb-px flex space-x-8">
@@ -228,13 +234,11 @@ function DocumentDetails() {
         </div>
       </div>
 
-      {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {loading ? (
           <div className="text-center text-gray-600 py-12">Loading...</div>
         ) : (
           <>
-            {/* Entities Tab */}
             {activeTab === 'entities' && (
               <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                 {entities.length === 0 ? (
@@ -287,7 +291,6 @@ function DocumentDetails() {
               </div>
             )}
 
-            {/* Relationships Tab */}
             {activeTab === 'relationships' && (
               <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                 {relationships.length === 0 ? (
@@ -339,7 +342,6 @@ function DocumentDetails() {
               </div>
             )}
 
-            {/* Statistics Tab */}
             {activeTab === 'statistics' && (
               <div className="bg-white rounded-lg border border-gray-200 p-6">
                 {!statistics ? (
@@ -348,7 +350,6 @@ function DocumentDetails() {
                   </div>
                 ) : (
                   <div className="space-y-6">
-                    {/* Overview */}
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                       <div className="bg-gray-50 rounded-lg p-4">
                         <div className="text-sm text-gray-600">Total Entities</div>
@@ -368,7 +369,6 @@ function DocumentDetails() {
                       </div>
                     </div>
 
-                    {/* Entity Types */}
                     <div>
                       <h3 className="text-lg font-medium text-gray-900 mb-3">Entity Types</h3>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -381,7 +381,6 @@ function DocumentDetails() {
                       </div>
                     </div>
 
-                    {/* Relationship Types */}
                     <div>
                       <h3 className="text-lg font-medium text-gray-900 mb-3">Relationship Types</h3>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -394,7 +393,6 @@ function DocumentDetails() {
                       </div>
                     </div>
 
-                    {/* Confidence Distribution */}
                     <div>
                       <h3 className="text-lg font-medium text-gray-900 mb-3">Confidence Distribution</h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -435,7 +433,6 @@ function DocumentDetails() {
                       </div>
                     </div>
 
-                    {/* Extraction Time */}
                     <div className="bg-gray-50 rounded-lg p-4">
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-600">Extraction Time</span>

@@ -14,10 +14,6 @@ from app.modules.hybrid_retrieval.enums import (
 )
 
 
-# ============================================================================
-# Query Analysis Schemas
-# ============================================================================
-
 class DetectedEntity(BaseModel):
     """Detected entity in query."""
     
@@ -61,10 +57,6 @@ class QueryAnalysisResponse(BaseModel):
     success: bool = Field(..., description="Success status")
 
 
-# ============================================================================
-# Query Expansion Schemas
-# ============================================================================
-
 class ExpandedTerm(BaseModel):
     """Expanded term."""
     
@@ -99,10 +91,6 @@ class QueryExpansionResponse(BaseModel):
     success: bool = Field(..., description="Success status")
 
 
-# ============================================================================
-# Evidence Schemas
-# ============================================================================
-
 class EvidenceItem(BaseModel):
     """Single evidence item."""
     
@@ -112,21 +100,17 @@ class EvidenceItem(BaseModel):
     score: float = Field(..., ge=0, le=1, description="Relevance score")
     confidence: Optional[float] = Field(None, ge=0, le=1, description="Confidence score")
     
-    # Content
     content: Optional[str] = Field(None, description="Evidence content")
     chunk_text: Optional[str] = Field(None, description="Chunk text if applicable")
     
-    # References
     document_id: Optional[str] = Field(None, description="Document ID")
     chunk_id: Optional[str] = Field(None, description="Chunk ID")
     entity_id: Optional[str] = Field(None, description="Entity ID")
     relationship_id: Optional[str] = Field(None, description="Relationship ID")
     graph_node_id: Optional[str] = Field(None, description="Graph node ID")
     
-    # Metadata
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
     
-    # Provenance
     retrieval_time_ms: Optional[float] = Field(None, description="Retrieval time")
     ranking_position: Optional[int] = Field(None, description="Position after ranking")
 
@@ -142,38 +126,27 @@ class EvidenceSet(BaseModel):
     error_message: Optional[str] = Field(None, description="Error message if failed")
 
 
-# ============================================================================
-# Retrieval Schemas
-# ============================================================================
-
 class RetrievalConfig(BaseModel):
     """Configuration for retrieval."""
     
-    # Vector retrieval
     vector_top_k: int = Field(default=10, ge=1, le=50, description="Vector retrieval top-K")
     vector_score_threshold: float = Field(default=0.7, ge=0, le=1, description="Vector score threshold")
     
-    # Graph retrieval
     graph_traversal_depth: int = Field(default=2, ge=1, le=4, description="Graph traversal depth")
     graph_node_limit: int = Field(default=20, ge=1, le=100, description="Graph node limit")
     
-    # Keyword retrieval
     keyword_top_k: int = Field(default=10, ge=1, le=30, description="Keyword retrieval top-K")
     keyword_score_threshold: float = Field(default=0.5, ge=0, le=1, description="Keyword score threshold")
     
-    # Metadata retrieval
     metadata_limit: int = Field(default=20, ge=1, le=100, description="Metadata retrieval limit")
     
-    # Ranking
     ranking_method: RankingMethod = Field(default=RankingMethod.WEIGHTED_SCORE, description="Ranking method")
     ranking_weights: Optional[Dict[str, float]] = Field(None, description="Custom ranking weights")
     
-    # Context building
     max_chunks: int = Field(default=20, ge=1, le=50, description="Maximum chunks in context")
     max_entities: int = Field(default=30, ge=1, le=100, description="Maximum entities in context")
     max_relationships: int = Field(default=30, ge=1, le=100, description="Maximum relationships in context")
     
-    # Performance
     timeout_seconds: int = Field(default=60, ge=1, le=120, description="Total retrieval timeout")
 
 
@@ -205,10 +178,6 @@ class RetrievalResponse(BaseModel):
     success: bool = Field(..., description="Success status")
     error_message: Optional[str] = Field(None, description="Error message if failed")
 
-
-# ============================================================================
-# Context Package Schemas
-# ============================================================================
 
 class DocumentReference(BaseModel):
     """Document reference in context."""
@@ -293,32 +262,24 @@ class ContextPackage(BaseModel):
     question: str = Field(..., description="Original user question")
     expanded_query: Optional[str] = Field(None, description="Expanded query")
     
-    # Analysis
     query_analysis: Optional[QueryAnalysis] = Field(None, description="Query analysis result")
     query_expansion: Optional[QueryExpansion] = Field(None, description="Query expansion result")
     
-    # Content
     relevant_chunks: List[EvidenceItem] = Field(default_factory=list, description="Relevant document chunks")
     relevant_entities: List[EntityContext] = Field(default_factory=list, description="Relevant entities")
     relevant_relationships: List[RelationshipContext] = Field(default_factory=list, description="Relevant relationships")
     
-    # Graph Context
     graph_context: Optional[GraphContext] = Field(None, description="Knowledge graph context")
     
-    # Supporting Evidence
     supporting_evidence: List[EvidenceItem] = Field(default_factory=list, description="All supporting evidence")
     
-    # References
     document_references: List[DocumentReference] = Field(default_factory=list, description="Document references")
     
-    # Metrics
     confidence_metrics: ConfidenceMetrics = Field(..., description="Confidence metrics")
     retrieval_statistics: RetrievalStatistics = Field(..., description="Retrieval statistics")
     
-    # Metadata
     metadata_summary: Dict[str, Any] = Field(default_factory=dict, description="Metadata summary")
     
-    # Status
     status: ContextPackageStatus = Field(..., description="Package generation status")
     created_at: str = Field(..., description="Creation timestamp")
     total_build_time_ms: float = Field(..., description="Total build time")
@@ -340,10 +301,6 @@ class ContextResponse(BaseModel):
     success: bool = Field(..., description="Success status")
     error_message: Optional[str] = Field(None, description="Error message if failed")
 
-
-# ============================================================================
-# API Schemas
-# ============================================================================
 
 class HealthCheckResponse(BaseModel):
     """Health check response."""

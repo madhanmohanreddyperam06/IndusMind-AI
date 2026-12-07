@@ -37,7 +37,6 @@ class QueryExpander:
         """
         self.db = db
         
-        # Industrial terminology dictionaries
         self.equipment_synonyms = {
             'pump': ['centrifugal pump', 'positive displacement pump', 'booster pump'],
             'valve': ['control valve', 'gate valve', 'globe valve', 'check valve', 'ball valve'],
@@ -133,14 +132,11 @@ class QueryExpander:
             if not query:
                 raise QueryExpansionException("Query cannot be empty", query)
             
-            # Determine expansion strategy
             strategy = request.strategy or EXPANSION_RELATED
             max_terms = request.max_terms or MAX_EXPANSION_TERMS
             
-            # Perform expansion
             expanded_terms = self._expand_query(query, strategy, max_terms)
             
-            # Build expanded query
             expanded_query = self._build_expanded_query(query, expanded_terms)
             
             expansion_time_ms = (time.time() - start_time) * 1000
@@ -185,11 +181,9 @@ class QueryExpander:
         words = re.findall(r'\b[a-zA-Z0-9-]+\b', query_lower)
         
         for word in words:
-            # Skip common stop words
             if self._is_stop_word(word):
                 continue
             
-            # Apply expansion based on strategy
             if strategy == EXPANSION_SYNONYMS:
                 expanded_terms.extend(self._expand_synonyms(word, words))
             elif strategy == EXPANSION_ACRONYMS:
@@ -201,16 +195,13 @@ class QueryExpander:
             elif strategy == EXPANSION_HIERARCHICAL:
                 expanded_terms.extend(self._expand_hierarchical(word, words))
             else:
-                # Default to related expansion
                 expanded_terms.extend(self._expand_related(word, words))
         
-        # Filter by confidence and limit
         filtered_terms = [
             term for term in expanded_terms
             if term.confidence >= MIN_EXPANSION_CONFIDENCE
         ]
         
-        # Remove duplicates and sort by confidence
         unique_terms = {}
         for term in filtered_terms:
             key = term.expanded_term.lower()
@@ -233,7 +224,6 @@ class QueryExpander:
         """
         expanded = []
         
-        # Check equipment synonyms
         if word in self.equipment_synonyms:
             for synonym in self.equipment_synonyms[word]:
                 if synonym.lower() not in context_words:
@@ -244,7 +234,6 @@ class QueryExpander:
                         confidence=0.8
                     ))
         
-        # Check component synonyms
         if word in self.component_synonyms:
             for synonym in self.component_synonyms[word]:
                 if synonym.lower() not in context_words:
@@ -255,7 +244,6 @@ class QueryExpander:
                         confidence=0.75
                     ))
         
-        # Check activity synonyms
         if word in self.activity_synonyms:
             for synonym in self.activity_synonyms[word]:
                 if synonym.lower() not in context_words:
@@ -280,7 +268,6 @@ class QueryExpander:
         """
         expanded = []
         
-        # Check if word is an acronym
         if word.lower() in self.acronym_expansions:
             for expansion in self.acronym_expansions[word.lower()]:
                 if expansion.lower() not in context_words:
@@ -305,7 +292,6 @@ class QueryExpander:
         """
         expanded = []
         
-        # Check regulation aliases
         if word.lower() in self.regulation_aliases:
             for alias in self.regulation_aliases[word.lower()]:
                 if alias.lower() not in context_words:
@@ -330,12 +316,10 @@ class QueryExpander:
         """
         expanded = []
         
-        # Combine all expansion types
         expanded.extend(self._expand_synonyms(word, context_words))
         expanded.extend(self._expand_acronyms(word, context_words))
         expanded.extend(self._expand_aliases(word, context_words))
         
-        # Lower confidence for related expansion
         for term in expanded:
             term.confidence *= 0.9
             term.expansion_type = EXPANSION_RELATED
@@ -354,7 +338,6 @@ class QueryExpander:
         """
         expanded = []
         
-        # Equipment hierarchy (general to specific)
         equipment_hierarchy = {
             'pump': ['centrifugal pump', 'positive displacement pump', 'gear pump', 'screw pump'],
             'valve': ['control valve', 'on-off valve', 'safety valve', 'relief valve'],
@@ -386,7 +369,6 @@ class QueryExpander:
         if not expanded_terms:
             return original_query
         
-        # Add expanded terms to query
         expansion_phrases = [term.expanded_term for term in expanded_terms]
         expanded_query = f"{original_query} {' '.join(expansion_phrases)}"
         
@@ -428,8 +410,6 @@ class QueryExpander:
         Returns:
             Query expansion result
         """
-        # This would query the database for entity aliases and related terms
-        # For now, return basic expansion
         request = QueryExpansionRequest(query=query)
         response = self.expand(request)
         return response.expansion

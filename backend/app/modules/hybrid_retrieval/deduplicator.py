@@ -85,7 +85,6 @@ class Deduplicator:
         deduplicated = []
         
         for item in evidence_items:
-            # Create unique key based on type and identifiers
             if item.evidence_type == EvidenceType.CHUNK:
                 key = f"{item.evidence_type.value}:{item.chunk_id}:{item.document_id}"
             elif item.evidence_type == EvidenceType.ENTITY:
@@ -103,7 +102,6 @@ class Deduplicator:
                 seen.add(key)
                 deduplicated.append(item)
             else:
-                # Keep the item with higher score/confidence
                 existing_item = next((i for i in deduplicated if self._get_key(i) == key), None)
                 if existing_item and self._is_better_item(item, existing_item):
                     deduplicated.remove(existing_item)
@@ -188,8 +186,6 @@ class Deduplicator:
         Returns:
             Deduplicated evidence items
         """
-        # For semantic deduplication, we would use embeddings
-        # For now, use similarity threshold as a proxy
         return self._deduplicate_similarity_threshold(
             evidence_items,
             CHUNK_SIMILARITY_THRESHOLD,
@@ -215,10 +211,8 @@ class Deduplicator:
         Returns:
             Deduplicated evidence items
         """
-        # First pass: exact match
         deduplicated = self._deduplicate_exact_match(evidence_items)
         
-        # Second pass: similarity threshold
         deduplicated = self._deduplicate_similarity_threshold(
             deduplicated,
             chunk_threshold,
@@ -272,14 +266,12 @@ class Deduplicator:
         Returns:
             True if new item is better
         """
-        # Compare scores
         new_score = new_item.score or new_item.confidence or 0
         existing_score = existing_item.score or existing_item.confidence or 0
         
         if new_score > existing_score:
             return True
         
-        # If scores are equal, prefer items from more reliable sources
         source_priority = {
             'vector': 4,
             'graph': 3,
@@ -311,7 +303,6 @@ class Deduplicator:
         
         deduplicated = []
         for doc_id, items in document_groups.items():
-            # Keep the item with highest score
             best_item = max(items, key=lambda x: x.score or x.confidence or 0)
             deduplicated.append(best_item)
         

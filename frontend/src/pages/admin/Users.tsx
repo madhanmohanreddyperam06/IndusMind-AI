@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiService, User, Role } from '../../services/api';
 
 const AdminUsers: React.FC = () => {
@@ -12,7 +12,7 @@ const AdminUsers: React.FC = () => {
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -22,23 +22,23 @@ const AdminUsers: React.FC = () => {
       ]);
       setUsers(userList);
       setRoles(roleList);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load user management data');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to load user management data');
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, roleFilter]);
 
   useEffect(() => {
     loadData();
-  }, [search, roleFilter]);
+  }, [loadData]);
 
   const handleToggleStatus = async (user: User) => {
     try {
       await apiService.toggleUserStatus(user.id, !user.is_active);
       await loadData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to update user status');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to update user status');
     }
   };
 
@@ -55,8 +55,8 @@ const AdminUsers: React.FC = () => {
       setIsModalOpen(false);
       setSelectedUser(null);
       await loadData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to assign roles');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to assign roles');
     }
   };
 
@@ -75,7 +75,6 @@ const AdminUsers: React.FC = () => {
         </div>
       )}
 
-      {/* Filters */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row gap-4">
         <input
           type="text"
@@ -98,7 +97,6 @@ const AdminUsers: React.FC = () => {
         </select>
       </div>
 
-      {/* Users Table */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-gray-500">Loading users...</div>
@@ -190,7 +188,6 @@ const AdminUsers: React.FC = () => {
         )}
       </div>
 
-      {/* Role Assignment Modal */}
       {isModalOpen && selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">

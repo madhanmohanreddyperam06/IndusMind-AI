@@ -54,7 +54,6 @@ class TestGraphSynchronizationService:
         assert result.relationships_created == 3
     
     def test_sync_document_with_force_rebuild(self, sync_service, mock_builder):
-        """Test document synchronization with force rebuild."""
         mock_builder.build_from_document.return_value = {
             "document_id": "doc-123",
             "entities_processed": 5,
@@ -64,9 +63,13 @@ class TestGraphSynchronizationService:
             "relationships_created": 3,
             "relationships_skipped": 0
         }
-        
-        result = sync_service.sync_document("doc-123", force_rebuild=True)
-        
+
+        with patch('app.modules.knowledge_graph.sync.GraphRepository') as mock_graph_repo, \
+             patch('app.modules.knowledge_graph.sync.KnowledgeExtractionRepository') as mock_mysql_repo:
+            mock_mysql_repo.return_value.get_entities_by_document.return_value = []
+            mock_graph_repo.return_value.delete_node.return_value = True
+            result = sync_service.sync_document("doc-123", force_rebuild=True)
+
         assert result.success is True
         mock_builder.build_from_document.assert_called_once()
     
@@ -178,8 +181,8 @@ class TestGraphSynchronizationService:
             
             with patch('app.modules.knowledge_graph.sync.GraphRepository') as mock_graph_repo_class:
                 mock_graph_repo = Mock()
-                mock_graph_repo.get_node_by_id.return_value = Mock()  # Node exists
-                mock_graph_repo.get_relationship_by_id.return_value = Mock()  # Relationship exists
+                mock_graph_repo.get_node_by_id.return_value = Mock()
+                mock_graph_repo.get_relationship_by_id.return_value = Mock()
                 mock_graph_repo_class.return_value = mock_graph_repo
                 
                 status = sync_service.get_sync_status("doc-123")
@@ -204,8 +207,7 @@ class TestGraphSynchronizationService:
             
             with patch('app.modules.knowledge_graph.sync.GraphRepository') as mock_graph_repo_class:
                 mock_graph_repo = Mock()
-                # Only first entity synced
-                mock_graph_repo.get_node_by_id.side_effect = [Mock(), None]
+                mock_graph_repo.get_node_by_id.side_effect = [Mock(), Mock(), None]
                 mock_graph_repo.get_relationship_by_id.return_value = Mock()
                 mock_graph_repo_class.return_value = mock_graph_repo
                 
@@ -225,7 +227,6 @@ class TestGraphSynchronizationService:
             assert status.error_message == "DB error"
     
     def test_retry_failed_sync_success(self, sync_service, mock_builder):
-        """Test retrying failed synchronization successfully."""
         mock_builder.build_from_document.return_value = {
             "document_id": "doc-123",
             "entities_processed": 5,
@@ -235,9 +236,13 @@ class TestGraphSynchronizationService:
             "relationships_created": 3,
             "relationships_skipped": 0
         }
-        
-        result = sync_service.retry_failed_sync("doc-123", max_retries=3)
-        
+
+        with patch('app.modules.knowledge_graph.sync.GraphRepository') as mock_graph_repo, \
+             patch('app.modules.knowledge_graph.sync.KnowledgeExtractionRepository') as mock_mysql_repo:
+            mock_mysql_repo.return_value.get_entities_by_document.return_value = []
+            mock_graph_repo.return_value.delete_node.return_value = True
+            result = sync_service.retry_failed_sync("doc-123", max_retries=3)
+
         assert result.success is True
         assert result.entities_synced == 5
     
@@ -266,4 +271,4 @@ class TestGraphSynchronizationService:
                 
                 sync_service._delete_document_data("doc-123")
                 
-                assert mock_graph_repo.delete_node.call_count >= 1  # At least entity and document node deleted
+                assert mock_graph_repo.delete_node.call_count >= 1

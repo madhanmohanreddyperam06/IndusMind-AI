@@ -2,25 +2,22 @@
 
 from typing import Dict, Any
 
-# Embedding Model Configuration
 EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
-EMBEDDING_MODEL_DEVICE = "cpu"  # Will auto-detect GPU if available
-EMBEDDING_DIMENSION = 384  # bge-small-en-v1.5 dimension
+EMBEDDING_MODEL_DEVICE = "cpu"
+EMBEDDING_DIMENSION = 384
 EMBEDDING_BATCH_SIZE = 32
 EMBEDDING_CACHE_ENABLED = True
 EMBEDDING_CACHE_SIZE = 1000
 
-# Chunking Configuration
-DEFAULT_CHUNK_SIZE = 500  # tokens
-DEFAULT_CHUNK_OVERLAP = 50  # tokens
-MIN_CHUNK_SIZE = 100  # tokens
-MAX_CHUNK_SIZE = 1000  # tokens
+DEFAULT_CHUNK_SIZE = 500
+DEFAULT_CHUNK_OVERLAP = 50
+MIN_CHUNK_SIZE = 100
+MAX_CHUNK_SIZE = 1000
 PRESERVE_SENTENCE_BOUNDARIES = True
 PRESERVE_SECTION_HIERARCHY = True
 SPLIT_ON_TABLES = False
 SPLIT_ON_LISTS = False
 
-# Chunking Strategies
 CHUNKING_STRATEGY_PARAGRAPH = "paragraph"
 CHUNKING_STRATEGY_SECTION = "section"
 CHUNKING_STRATEGY_SLIDING_WINDOW = "sliding_window"
@@ -28,15 +25,13 @@ CHUNKING_STRATEGY_HIERARCHICAL = "hierarchical"
 
 DEFAULT_CHUNKING_STRATEGY = CHUNKING_STRATEGY_HIERARCHICAL
 
-# Qdrant Configuration
 DEFAULT_COLLECTION_NAME = "industrial_documents"
 QDRANT_VECTOR_SIZE = EMBEDDING_DIMENSION
 QDRANT_DISTANCE_METRIC = "Cosine"
-QDRANT_HNSF_M = 16  # HNSW parameter
-Qdrant_EF_CONSTRUCT = 100  # HNSW parameter
+QDRANT_HNSF_M = 16
+Qdrant_EF_CONSTRUCT = 100
 QDRANT_FULL_SCAN_THRESHOLD = 10000
 
-# Collection Configuration
 COLLECTION_CONFIG = {
     "vectors": {
         "size": QDRANT_VECTOR_SIZE,
@@ -54,13 +49,11 @@ COLLECTION_CONFIG = {
     }
 }
 
-# Search Configuration
 DEFAULT_SEARCH_LIMIT = 10
 MAX_SEARCH_LIMIT = 100
 DEFAULT_SCORE_THRESHOLD = 0.7
 DEFAULT_SEARCH_LIMIT_K = 10
 
-# Ranking Configuration
 RANKING_WEIGHTS = {
     "cosine_similarity": 0.5,
     "metadata_relevance": 0.2,
@@ -69,7 +62,6 @@ RANKING_WEIGHTS = {
     "document_freshness": 0.05
 }
 
-# Metadata Fields
 METADATA_DOCUMENT_ID = "document_id"
 METADATA_CHUNK_ID = "chunk_id"
 METADATA_PROCESSED_DOCUMENT_ID = "processed_document_id"
@@ -87,21 +79,17 @@ METADATA_UPDATED_AT = "updated_at"
 METADATA_TOKEN_COUNT = "token_count"
 METADATA_CHARACTER_COUNT = "character_count"
 
-# Synchronization Configuration
 SYNC_BATCH_SIZE = 100
 SYNC_MAX_RETRIES = 3
-SYNC_RETRY_DELAY = 5  # seconds
-SYNC_TIMEOUT = 300  # seconds
+SYNC_RETRY_DELAY = 5
+SYNC_TIMEOUT = 300
 
-# Background Processing
 BACKGROUND_QUEUE_SIZE = 1000
 BACKGROUND_WORKERS = 2
-BACKGROUND_TASK_TIMEOUT = 600  # seconds
+BACKGROUND_TASK_TIMEOUT = 600
 
-# Statistics
-STATISTICS_CACHE_TTL = 300  # seconds
+STATISTICS_CACHE_TTL = 300
 
-# Error Messages
 ERROR_CHUNKING_FAILED = "Failed to chunk document: {error}"
 ERROR_EMBEDDING_GENERATION_FAILED = "Failed to generate embeddings: {error}"
 ERROR_VECTOR_STORAGE_FAILED = "Failed to store vectors: {error}"
@@ -110,7 +98,6 @@ ERROR_SEARCH_FAILED = "Search failed: {error}"
 ERROR_SYNC_FAILED = "Synchronization failed: {error}"
 ERROR_MODEL_LOAD_FAILED = "Failed to load embedding model: {error}"
 
-# Logging
 LOG_CHUNKING = "embedding_pipeline.chunking"
 LOG_EMBEDDING = "embedding_pipeline.embedding"
 LOG_QDRANT = "embedding_pipeline.qdrant"

@@ -5,6 +5,8 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 from sqlalchemy.orm import Session
 from app.modules.knowledge_graph.builder import GraphBuilder
+from app.modules.knowledge_graph.repository import GraphRepository
+from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepository
 from app.modules.knowledge_graph.schemas import SyncResult, SyncStatus
 from app.modules.knowledge_graph.exceptions import GraphSynchronizationError
 from app.core.logging import setup_logging
@@ -40,11 +42,9 @@ class GraphSynchronizationService:
             logger.info(f"Starting synchronization for document {document_id}")
             
             if force_rebuild:
-                # Delete existing graph data for this document
                 self._delete_document_data(document_id)
                 logger.info(f"Deleted existing graph data for document {document_id}")
             
-            # Build graph from document
             stats = self.builder.build_from_document(document_id)
             
             duration = time.time() - start_time
@@ -94,10 +94,8 @@ class GraphSynchronizationService:
             logger.info("Starting full graph synchronization")
             
             if force_rebuild:
-                # Rebuild entire graph
                 stats = self.builder.rebuild_graph()
             else:
-                # Build from all documents (incremental)
                 stats = self.builder.build_from_all_documents()
             
             duration = time.time() - start_time
@@ -159,19 +157,13 @@ class GraphSynchronizationService:
             SyncStatus with current status
         """
         try:
-            from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepository
-            
             mysql_repo = KnowledgeExtractionRepository(self.mysql_db)
-            
-            # Check if entities exist in MySQL
+
             entities = mysql_repo.get_entities_by_document(document_id)
             relationships = mysql_repo.get_relationships_by_document(document_id)
-            
-            # Check if synced to graph
-            from app.modules.knowledge_graph.repository import GraphRepository
+
             graph_repo = GraphRepository()
             
-            # Check if document node exists
             doc_node = graph_repo.get_node_by_id(document_id)
             
             if not doc_node:
@@ -182,19 +174,16 @@ class GraphSynchronizationService:
                     relationships_synced=0
                 )
             
-            # Count synced entities
             synced_count = 0
             for entity in entities:
                 if graph_repo.get_node_by_id(entity.entity_id):
                     synced_count += 1
             
-            # Count synced relationships
             synced_rels = 0
             for rel in relationships:
                 if graph_repo.get_relationship_by_id(rel.relationship_id):
                     synced_rels += 1
             
-            # Determine status
             if synced_count == len(entities) and synced_rels == len(relationships):
                 status = "completed"
             elif synced_count > 0 or synced_rels > 0:
@@ -226,19 +215,14 @@ class GraphSynchronizationService:
             document_id: Document ID
         """
         try:
-            from app.modules.knowledge_graph.repository import GraphRepository
             graph_repo = GraphRepository()
-            
-            # Get all entities for this document
-            from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepository
+
             mysql_repo = KnowledgeExtractionRepository(self.mysql_db)
             entities = mysql_repo.get_entities_by_document(document_id)
             
-            # Delete each entity (which will cascade delete relationships)
             for entity in entities:
                 graph_repo.delete_node(entity.entity_id)
             
-            # Delete document node if exists
             graph_repo.delete_node(document_id)
             
             logger.info(f"Deleted graph data for document {document_id}")
@@ -279,7 +263,6 @@ class GraphSynchronizationService:
                 if attempt < max_retries - 1:
                     time.sleep(retry_delay)
         
-        # All retries failed
         return SyncResult(
             document_id=document_id,
             entities_synced=0,

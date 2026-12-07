@@ -1,8 +1,10 @@
 """Embedding generator using SentenceTransformers."""
 
 from typing import List, Dict, Any, Optional
-import torch
-from sentence_transformers import SentenceTransformer
+import sys
+
+torch = None
+SentenceTransformer = None
 from app.modules.embedding_pipeline.exceptions import (
     EmbeddingGenerationError,
     ModelLoadError,
@@ -19,9 +21,9 @@ class EmbeddingGenerator:
     """Singleton embedding generator using SentenceTransformers."""
     
     _instance: Optional['EmbeddingGenerator'] = None
-    _model: Optional[SentenceTransformer] = None
-    _model_name: str = None
-    _device: str = None
+    _model: Optional[Any] = None
+    _model_name: Optional[str] = None
+    _device: Optional[str] = None
     
     def __new__(cls):
         """Ensure singleton pattern."""
@@ -43,19 +45,30 @@ class EmbeddingGenerator:
         try:
             model_name = settings.embedding_model_name
             device = settings.embedding_device
-            
-            # Auto-detect GPU if available
-            if device == "cpu" and torch.cuda.is_available():
+
+            torch_mod = torch if torch is not None else sys.modules.get("torch")
+            if torch_mod is None:
+                try:
+                    import torch as _torch
+                    torch_mod = _torch
+                except Exception:
+                    torch_mod = None
+
+            st_cls = SentenceTransformer
+            if st_cls is None:
+                from sentence_transformers import SentenceTransformer as _SentenceTransformer
+                st_cls = _SentenceTransformer
+
+            if device == "cpu" and torch_mod is not None and torch_mod.cuda.is_available():
                 device = "cuda"
                 logger.info("CUDA detected, using GPU for embeddings")
-            
+
             logger.info(f"Loading embedding model: {model_name} on device: {device}")
-            
-            self._model = SentenceTransformer(model_name, device=device)
+
+            self._model = st_cls(model_name, device=device)
             self._model_name = model_name
             self._device = device
             
-            # Warm up the model
             self._model.encode("test", show_progress_bar=False)
             
             logger.info(f"Embedding model loaded successfully. Dimension: {self._model.get_sentence_embedding_dimension()}")
@@ -88,7 +101,6 @@ class EmbeddingGenerator:
                 normalize_embeddings=True
             )
             
-            # Validate embedding dimension
             expected_dim = self._model.get_sentence_embedding_dimension()
             actual_dim = len(embedding)
             
@@ -130,7 +142,6 @@ class EmbeddingGenerator:
             if not texts:
                 return []
             
-            # Filter empty texts
             valid_texts = [t for t in texts if t and t.strip()]
             if not valid_texts:
                 return []
@@ -145,7 +156,6 @@ class EmbeddingGenerator:
                 normalize_embeddings=True
             )
             
-            # Validate embeddings
             expected_dim = self._model.get_sentence_embedding_dimension()
             for i, embedding in enumerate(embeddings):
                 actual_dim = len(embedding)
@@ -235,13 +245,12 @@ class EmbeddingGenerator:
             if len(embedding) != expected_dim:
                 return False
             
-            # Check for NaN or Inf values
             for val in embedding:
                 if not isinstance(val, (int, float)):
                     return False
-                if val != val:  # NaN check
+                if val != val:
                     return False
-                if abs(val) == float('inf'):  # Inf check
+                if abs(val) == float('inf'):
                     return False
             
             return True
@@ -255,7 +264,6 @@ class EmbeddingGenerator:
         logger.info("Embedding cache cleared")
 
 
-# Singleton instance
 _embedding_generator: Optional[EmbeddingGenerator] = None
 
 

@@ -1,6 +1,6 @@
 """Database models for document processing module."""
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, Float, JSON, DateTime, ForeignKey, Text, Boolean
 from sqlalchemy.orm import relationship
 from app.config.database import Base
@@ -14,13 +14,11 @@ class ProcessedDocument(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     document_id = Column(String(36), ForeignKey("documents.id"), nullable=False, unique=True)
     
-    # Document metadata
     title = Column(String(500), nullable=True)
     language = Column(String(50), default=DocumentLanguage.UNKNOWN)
     page_count = Column(Integer, nullable=True)
     file_type = Column(String(20), nullable=True)
     
-    # Content statistics
     word_count = Column(Integer, nullable=True)
     character_count = Column(Integer, nullable=True)
     paragraph_count = Column(Integer, nullable=True)
@@ -28,11 +26,9 @@ class ProcessedDocument(Base):
     image_count = Column(Integer, nullable=True)
     section_count = Column(Integer, nullable=True)
     
-    # Text content
     raw_text = Column(Text, nullable=True)
     normalized_text = Column(Text, nullable=True)
     
-    # Processing information
     processing_stage = Column(String(50), default=ProcessingStage.UPLOADED)
     processing_started_at = Column(DateTime, nullable=True)
     processing_completed_at = Column(DateTime, nullable=True)
@@ -41,21 +37,53 @@ class ProcessedDocument(Base):
     ocr_used = Column(Boolean, default=False)
     ocr_provider = Column(String(50), nullable=True)
     
-    # Error handling
     error_message = Column(Text, nullable=True)
     error_stage = Column(String(50), nullable=True)
     
-    # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     sections = relationship("DocumentSection", back_populates="document", cascade="all, delete-orphan")
     paragraphs = relationship("DocumentParagraph", back_populates="document", cascade="all, delete-orphan")
     tables = relationship("DocumentTable", back_populates="document", cascade="all, delete-orphan")
     images = relationship("DocumentImage", back_populates="document", cascade="all, delete-orphan")
     doc_metadata = relationship("DocumentMetadata", back_populates="document", uselist=False, cascade="all, delete-orphan")
     
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "document_id": self.document_id,
+            "title": self.title,
+            "language": self.language,
+            "page_count": self.page_count,
+            "file_type": self.file_type,
+            "document_type": getattr(self.file_type, "value", self.file_type),
+            "text_content": self.normalized_text or self.raw_text or "",
+            "raw_text": self.raw_text,
+            "normalized_text": self.normalized_text,
+            "pages": [
+                {"page_number": p}
+                for p in sorted({para.page_number for para in (self.paragraphs or []) if para.page_number is not None})
+            ],
+            "word_count": self.word_count,
+            "character_count": self.character_count,
+            "paragraph_count": self.paragraph_count,
+            "table_count": self.table_count,
+            "image_count": self.image_count,
+            "section_count": self.section_count,
+            "processing_stage": self.processing_stage,
+            "processing_started_at": self.processing_started_at.isoformat() if self.processing_started_at else None,
+            "processing_completed_at": self.processing_completed_at.isoformat() if self.processing_completed_at else None,
+            "processing_duration_seconds": self.processing_duration_seconds,
+            "parser_used": self.parser_used,
+            "ocr_used": self.ocr_used,
+            "ocr_provider": self.ocr_provider,
+            "error_message": self.error_message,
+            "error_stage": self.error_stage,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
     def __repr__(self):
         return f"<ProcessedDocument(id={self.id}, document_id={self.document_id}, title={self.title})>"
 
@@ -68,15 +96,13 @@ class DocumentSection(Base):
     processed_document_id = Column(String(36), ForeignKey("processed_documents.id"), nullable=False)
     
     title = Column(String(500), nullable=True)
-    level = Column(Integer, nullable=True)  # Heading level (1, 2, 3, etc.)
+    level = Column(Integer, nullable=True)
     page_number = Column(Integer, nullable=True)
     content = Column(Text, nullable=True)
-    order_index = Column(Integer, nullable=True)  # Order within document
+    order_index = Column(Integer, nullable=True)
     
-    # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     document = relationship("ProcessedDocument", back_populates="sections")
     
     def __repr__(self):
@@ -94,13 +120,11 @@ class DocumentParagraph(Base):
     text = Column(Text, nullable=False)
     page_number = Column(Integer, nullable=True)
     
-    # Position information
     bbox_x0 = Column(Float, nullable=True)
     bbox_y0 = Column(Float, nullable=True)
     bbox_x1 = Column(Float, nullable=True)
     bbox_y1 = Column(Float, nullable=True)
     
-    # Paragraph metadata
     font_size = Column(Float, nullable=True)
     font_name = Column(String(100), nullable=True)
     is_heading = Column(Boolean, default=False)
@@ -108,10 +132,8 @@ class DocumentParagraph(Base):
     
     order_index = Column(Integer, nullable=True)
     
-    # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     document = relationship("ProcessedDocument", back_populates="paragraphs")
     
     def __repr__(self):
@@ -129,13 +151,11 @@ class DocumentTable(Base):
     row_count = Column(Integer, nullable=True)
     column_count = Column(Integer, nullable=True)
     
-    # Table content
-    headers = Column(JSON, nullable=True)  # List of header strings
-    rows = Column(JSON, nullable=True)  # List of row lists
+    headers = Column(JSON, nullable=True)
+    rows = Column(JSON, nullable=True)
     raw_html = Column(Text, nullable=True)
     csv_representation = Column(Text, nullable=True)
     
-    # Position information
     bbox_x0 = Column(Float, nullable=True)
     bbox_y0 = Column(Float, nullable=True)
     bbox_x1 = Column(Float, nullable=True)
@@ -143,10 +163,8 @@ class DocumentTable(Base):
     
     order_index = Column(Integer, nullable=True)
     
-    # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     document = relationship("ProcessedDocument", back_populates="tables")
     
     def __repr__(self):
@@ -162,14 +180,12 @@ class DocumentImage(Base):
     
     page_number = Column(Integer, nullable=True)
     caption = Column(Text, nullable=True)
-    image_path = Column(String(500), nullable=True)  # Path to extracted image
+    image_path = Column(String(500), nullable=True)
     
-    # Image metadata
     width = Column(Integer, nullable=True)
     height = Column(Integer, nullable=True)
-    format = Column(String(10), nullable=True)  # PNG, JPEG, etc.
+    format = Column(String(10), nullable=True)
     
-    # Position information
     bbox_x0 = Column(Float, nullable=True)
     bbox_y0 = Column(Float, nullable=True)
     bbox_x1 = Column(Float, nullable=True)
@@ -177,10 +193,8 @@ class DocumentImage(Base):
     
     order_index = Column(Integer, nullable=True)
     
-    # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     document = relationship("ProcessedDocument", back_populates="images")
     
     def __repr__(self):
@@ -194,26 +208,20 @@ class DocumentMetadata(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     processed_document_id = Column(String(36), ForeignKey("processed_documents.id"), nullable=False, unique=True)
     
-    # Author information
     author = Column(String(500), nullable=True)
     
-    # Date information
     creation_date = Column(DateTime, nullable=True)
     modification_date = Column(DateTime, nullable=True)
     
-    # Document properties
     document_version = Column(String(100), nullable=True)
     subject = Column(String(500), nullable=True)
-    keywords = Column(Text, nullable=True)  # Comma-separated
+    keywords = Column(Text, nullable=True)
     
-    # Additional metadata (flexible JSON for extra fields)
     additional_metadata = Column(JSON, nullable=True)
     
-    # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     
-    # Relationships
     document = relationship("ProcessedDocument", back_populates="doc_metadata")
     
     def __repr__(self):

@@ -52,7 +52,7 @@ class TestConfidenceEstimator:
         confidence = estimator._estimate_retrieval_confidence(sample_context_package)
         
         assert 0.0 <= confidence <= 1.0
-        assert confidence > 0.0  # Should have some confidence with chunks
+        assert confidence > 0.0
     
     def test_estimate_evidence_confidence(self, estimator, sample_context_package):
         """Test evidence confidence estimation."""

@@ -13,6 +13,7 @@ from app.modules.hybrid_retrieval.schemas import (
 )
 from app.modules.hybrid_retrieval.enums import EvidenceSource, EvidenceType
 from app.modules.hybrid_retrieval.exceptions import KeywordRetrievalException, SearchTimeoutException
+from app.modules.hybrid_retrieval.utils import run_with_timeout
 from app.modules.hybrid_retrieval.constants import (
     DEFAULT_KEYWORD_TOP_K,
     DEFAULT_KEYWORD_SCORE_THRESHOLD,
@@ -40,9 +41,8 @@ class BM25Retriever:
         self.avg_doc_length = 0
         self.doc_count = 0
         
-        # BM25 parameters
-        self.k1 = 1.5  # Term frequency saturation parameter
-        self.b = 0.75  # Length normalization parameter
+        self.k1 = 1.5
+        self.b = 0.75
     
     def build_index(self, documents: List[Dict[str, Any]]):
         """Build BM25 index from documents.
@@ -95,21 +95,17 @@ class BM25Retriever:
         start_time = time.time()
         
         try:
-            # Validate parameters
             top_k = min(max(top_k, 1), MAX_KEYWORD_TOP_K)
             score_threshold = max(min(score_threshold, 1.0), 0.0)
             
-            # Ensure index is built
             if not self.document_index:
                 self._build_index_from_db()
             
             if not self.document_index:
                 raise KeywordRetrievalException("No documents indexed for keyword search")
             
-            # Perform BM25 search with timeout
             results = self._search_with_timeout(query, top_k, score_threshold, filters, timeout)
             
-            # Convert to evidence items
             evidence_items = self._convert_to_evidence(results, start_time)
             
             retrieval_time_ms = (time.time() - start_time) * 1000
@@ -154,7 +150,6 @@ class BM25Retriever:
             from app.modules.document_processing.repository import ProcessedDocumentRepository
             doc_repo = ProcessedDocumentRepository(self.db)
             
-            # Get processed documents
             processed_docs = doc_repo.get_all_processed_documents()
             
             documents = []
@@ -180,7 +175,6 @@ class BM25Retriever:
         Returns:
             List of tokens
         """
-        # Simple tokenization - can be enhanced with NLP
         import re
         tokens = re.findall(r'\b[a-zA-Z0-9-]+\b', text.lower())
         return tokens
@@ -194,7 +188,6 @@ class BM25Retriever:
         Returns:
             IDF score
         """
-        # Count documents containing term
         doc_freq = 0
         for doc in self.document_index:
             if term in doc['tokens']:
@@ -203,7 +196,6 @@ class BM25Retriever:
         if doc_freq == 0:
             return 0
         
-        # Calculate IDF using standard formula
         idf = math.log((self.doc_count - doc_freq + 0.5) / (doc_freq + 0.5) + 1.0)
         return idf
     
@@ -220,7 +212,6 @@ class BM25Retriever:
         """
         score = 0
         
-        # Count term frequencies in document
         term_freqs = defaultdict(int)
         for token in doc_tokens:
             term_freqs[token] += 1
@@ -229,13 +220,10 @@ class BM25Retriever:
             if term not in term_freqs:
                 continue
             
-            # Term frequency in document
             tf = term_freqs[term]
             
-            # IDF for term
             idf = self._calculate_idf(term)
             
-            # BM25 formula
             numerator = tf * (self.k1 + 1)
             denominator = tf + self.k1 * (1 - self.b + self.b * (doc_length / self.avg_doc_length))
             score += idf * (numerator / denominator)
@@ -265,27 +253,32 @@ class BM25Retriever:
         Raises:
             SearchTimeoutException: If search times out
         """
-        import signal
-        
-        def timeout_handler(signum, frame):
-            raise SearchTimeoutException(
-                f"Keyword retrieval timeout after {timeout}s",
-                source=SOURCE_KEYWORD,
-                timeout=timeout
-            )
-        
-        # Set timeout signal
-        signal.signal(signal.SIGALRM, timeout_handler)
-        signal.alarm(int(timeout))
-        
+    def _search_with_timeout(
+        self,
+        query: str,
+        top_k: int,
+        score_threshold: float,
+        filters: Optional[Dict[str, Any]],
+        timeout: float,
+    ) -> List[Dict[str, Any]]:
+        """Perform BM25 search with timeout."""
         try:
-            results = self._bm25_search(query, top_k, score_threshold, filters)
-            signal.alarm(0)  # Cancel alarm
-            return results
+            return run_with_timeout(
+                self._bm25_search,
+                timeout,
+                lambda: SearchTimeoutException(
+                    f"Keyword retrieval timeout after {timeout}s",
+                    source=SOURCE_KEYWORD,
+                    timeout=timeout,
+                ),
+                query,
+                top_k,
+                score_threshold,
+                filters,
+            )
+        except SearchTimeoutException:
+            raise
         except Exception as e:
-            signal.alarm(0)  # Cancel alarm
-            if isinstance(e, SearchTimeoutException):
-                raise
             raise KeywordRetrievalException(f"BM25 search failed: {str(e)}")
     
     def _bm25_search(
@@ -310,11 +303,9 @@ class BM25Retriever:
         results = []
         
         for doc in self.document_index:
-            # Apply filters
             if filters and not self._apply_filters(doc['metadata'], filters):
                 continue
             
-            # Calculate BM25 score
             score = self._calculate_bm25_score(query_tokens, doc['tokens'], doc['length'])
             
             if score >= score_threshold:
@@ -324,7 +315,6 @@ class BM25Retriever:
                     'metadata': doc['metadata']
                 })
         
-        # Sort by score and return top-k
         results.sort(key=lambda x: x['score'], reverse=True)
         return results[:top_k]
     
@@ -416,7 +406,6 @@ class BM25Retriever:
             for doc in self.document_index:
                 text = doc['metadata'].get('text_content', '').lower()
                 if phrase_lower in text:
-                    # Calculate score based on phrase frequency
                     count = text.count(phrase_lower)
                     score = min(count * 0.5, 1.0)
                     

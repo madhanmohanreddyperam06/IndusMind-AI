@@ -1,9 +1,8 @@
-/** Knowledge Graph Type Definitions */
 
 export interface GraphNode {
   id: string;
   labels: string[];
-  properties: Record<string, any>;
+  properties: Record<string, unknown>;
 }
 
 export interface GraphRelationship {
@@ -11,7 +10,7 @@ export interface GraphRelationship {
   type: string;
   source: string;
   target: string;
-  properties: Record<string, any>;
+  properties: Record<string, unknown>;
 }
 
 export interface GraphPath {

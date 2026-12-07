@@ -62,6 +62,7 @@ async def upload_document(
             description=description,
             tags=tag_list,
             category=category,
+            uploaded_by=str(current_user.id),
         )
 
         logger.info(f"Document uploaded successfully: {document.id} by user {current_user.email}")
@@ -95,7 +96,10 @@ async def upload_multiple_documents(
             content = await file.read()
             file_data.append((file.filename or "unknown", content, file.content_type or "application/octet-stream"))
 
-        documents = await service.upload_multiple_documents(file_data)
+        documents = await service.upload_multiple_documents(
+            file_data,
+            uploaded_by=str(current_user.id),
+        )
         logger.info(f"Multiple documents uploaded by {current_user.email}: {len(documents)} files")
         return [UploadResponse(document=doc, message="Document uploaded successfully") for doc in documents]
 
@@ -157,14 +161,7 @@ async def download_document(
 ):
     """Download document file."""
     try:
-        content, filename, mime_type = await service.download_document(document_id)
-        from app.modules.document.storage import LocalStorageProvider
-        from app.modules.document.constants import DOCUMENTS_STORAGE_DIR
-
-        storage = LocalStorageProvider(DOCUMENTS_STORAGE_DIR)
-        document = service.repository.get_by_id(document_id)
-        file_path = storage.get_path(document.storage_path)
-
+        file_path, filename, mime_type = await service.get_download_file(document_id)
         return FileResponse(path=file_path, filename=filename, media_type=mime_type)
     except DocumentNotFoundException as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

@@ -33,7 +33,6 @@ function SignUp() {
     setError('')
     setLoading(true)
 
-    // Validate password
     const passwordError = validatePassword(formData.password)
     if (passwordError) {
       setError(passwordError)
@@ -41,7 +40,6 @@ function SignUp() {
       return
     }
 
-    // Check passwords match
     if (formData.password !== confirmPassword) {
       setError('Passwords do not match')
       setLoading(false)
@@ -68,7 +66,6 @@ function SignUp() {
   return (
     <div className="min-h-screen bg-white flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        {/* Header */}
         <div className="text-center mb-10">
           <Link to="/" className="inline-block mb-8">
             <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">IndusMind AI</h1>
@@ -82,14 +79,12 @@ function SignUp() {
           </p>
         </div>
 
-        {/* Form */}
         {error && (
           <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             {error}
           </div>
         )}
         <form className="space-y-5" onSubmit={handleSubmit}>
-          {/* Full Name Field */}
           <div>
             <label htmlFor="full_name" className="block text-sm font-medium text-gray-700 mb-2">
               Full name
@@ -107,7 +102,6 @@ function SignUp() {
             />
           </div>
 
-          {/* Email Field */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
               Email address
@@ -125,7 +119,6 @@ function SignUp() {
             />
           </div>
 
-          {/* Password Field */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
               Password
@@ -161,7 +154,6 @@ function SignUp() {
             </div>
           </div>
 
-          {/* Confirm Password Field */}
           <div>
             <label htmlFor="confirm_password" className="block text-sm font-medium text-gray-700 mb-2">
               Confirm password
@@ -197,7 +189,6 @@ function SignUp() {
             </div>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={loading}
@@ -207,7 +198,6 @@ function SignUp() {
           </button>
         </form>
 
-        {/* Back to Landing */}
         <div className="text-center mt-8">
           <Link
             to="/"

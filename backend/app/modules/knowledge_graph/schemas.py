@@ -1,15 +1,11 @@
 """Pydantic schemas for knowledge graph operations."""
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 from uuid import UUID, uuid4
 from .enums import GraphEntityType, GraphRelationshipType
 
-
-# ============================================================================
-# Node Schemas
-# ============================================================================
 
 class GraphNodeBase(BaseModel):
     """Base schema for graph nodes."""
@@ -44,13 +40,8 @@ class GraphNode(GraphNodeBase):
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: Optional[datetime] = Field(default=None, description="Update timestamp")
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-
-# ============================================================================
-# Relationship Schemas
-# ============================================================================
 
 class GraphRelationshipBase(BaseModel):
     """Base schema for graph relationships."""
@@ -83,13 +74,8 @@ class GraphRelationship(GraphRelationshipBase):
     relationship_id: Optional[str] = Field(default=None, description="MySQL relationship ID reference")
     created_at: datetime = Field(..., description="Creation timestamp")
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-
-# ============================================================================
-# Graph Query Schemas
-# ============================================================================
 
 class NeighborNode(BaseModel):
     """Schema for neighbor node in graph queries."""
@@ -119,10 +105,6 @@ class Subgraph(BaseModel):
     relationships: List[GraphRelationship] = Field(..., description="Relationships in the subgraph")
     center_node: GraphNode = Field(..., description="Center node of the subgraph")
 
-
-# ============================================================================
-# Synchronization Schemas
-# ============================================================================
 
 class SyncStatus(BaseModel):
     """Schema for synchronization status."""
@@ -157,10 +139,6 @@ class SyncResult(BaseModel):
     error_message: Optional[str] = None
 
 
-# ============================================================================
-# Statistics Schemas
-# ============================================================================
-
 class GraphStatistics(BaseModel):
     """Schema for graph statistics."""
     
@@ -185,10 +163,6 @@ class NodeStatistics(BaseModel):
     connected_components: int = Field(default=1, description="Number of connected components")
 
 
-# ============================================================================
-# Health Check Schemas
-# ============================================================================
-
 class GraphHealth(BaseModel):
     """Schema for graph health check."""
     
@@ -199,10 +173,6 @@ class GraphHealth(BaseModel):
     uptime_seconds: Optional[float] = Field(default=None, description="Server uptime")
     message: str = Field(..., description="Status message")
 
-
-# ============================================================================
-# Query Request Schemas
-# ============================================================================
 
 class NeighborsQuery(BaseModel):
     """Schema for neighbors query."""

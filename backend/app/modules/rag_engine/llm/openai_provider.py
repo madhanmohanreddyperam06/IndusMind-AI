@@ -24,7 +24,6 @@ class OpenAIProvider(LLMProvider):
     
     async def initialize(self) -> None:
         """Initialize OpenAI client (placeholder)."""
-        # Placeholder - actual implementation would use openai library
         self._is_initialized = True
     
     async def generate_answer(
@@ -44,7 +43,6 @@ class OpenAIProvider(LLMProvider):
         self._ensure_initialized()
         config = self._validate_config(config)
         
-        # Placeholder implementation
         raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
     
     async def generate_answer_stream(
@@ -64,7 +62,6 @@ class OpenAIProvider(LLMProvider):
         self._ensure_initialized()
         config = self._validate_config(config)
         
-        # Placeholder implementation
         raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
     
     async def summarize(
@@ -85,7 +82,6 @@ class OpenAIProvider(LLMProvider):
         """
         self._ensure_initialized()
         
-        # Placeholder implementation
         raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
     
     async def generate_structured_output(
@@ -106,7 +102,6 @@ class OpenAIProvider(LLMProvider):
         """
         self._ensure_initialized()
         
-        # Placeholder implementation
         raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
     
     async def health_check(self) -> bool:
@@ -115,7 +110,6 @@ class OpenAIProvider(LLMProvider):
         Returns:
             True if healthy
         """
-        # Placeholder - always returns False since not implemented
         return False
     
     def get_model_info(self) -> Dict[str, Any]:

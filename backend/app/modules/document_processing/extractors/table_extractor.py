@@ -23,7 +23,6 @@ class TableExtractor:
             if table.csv_representation:
                 csv_list.append(table.csv_representation)
             else:
-                # Generate CSV from headers and rows
                 csv_string = self._generate_csv(table.headers, table.rows)
                 csv_list.append(csv_string)
         
@@ -65,14 +64,12 @@ class TableExtractor:
         if len(tables) == 1:
             return tables[0]
         
-        # Merge all tables
         merged_headers = tables[0].headers
         merged_rows = []
         
         for table in tables:
             merged_rows.extend(table.rows)
         
-        # Generate CSV
         csv_lines = [','.join(merged_headers)]
         csv_lines.extend([','.join(row) for row in merged_rows])
         csv_representation = '\n'.join(csv_lines)

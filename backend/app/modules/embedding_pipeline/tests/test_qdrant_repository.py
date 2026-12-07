@@ -85,7 +85,9 @@ class TestQdrantRepository:
     def test_collection_exists(self, repository, mock_qdrant_client):
         """Test checking if collection exists."""
         mock_collections = Mock()
-        mock_collections.collections = [Mock(name="test_collection")]
+        col = Mock()
+        col.name = "test_collection"
+        mock_collections.collections = [col]
         mock_qdrant_client.get_collections.return_value = mock_collections
         
         repository.collection_name = "test_collection"
@@ -96,7 +98,9 @@ class TestQdrantRepository:
     def test_collection_not_exists(self, repository, mock_qdrant_client):
         """Test checking if collection doesn't exist."""
         mock_collections = Mock()
-        mock_collections.collections = [Mock(name="other_collection")]
+        col = Mock()
+        col.name = "other_collection"
+        mock_collections.collections = [col]
         mock_qdrant_client.get_collections.return_value = mock_collections
         
         repository.collection_name = "test_collection"
@@ -273,7 +277,7 @@ class TestQdrantRepository:
         mock_info.indexed_vector_count = 100
         mock_info.status = "green"
         mock_info.optimizer_status = "ok"
-        mock_info.config.params.dict.return_value = {}
+        mock_info.config.params.model_dump.return_value = {}
         mock_qdrant_client.get_collection.return_value = mock_info
         
         info = repository.get_collection_info()
@@ -297,7 +301,7 @@ class TestQdrantRepository:
         mock_info.indexed_vector_count = 100
         mock_info.status = "green"
         mock_info.optimizer_status = "ok"
-        mock_info.config.params.dict.return_value = {}
+        mock_info.config.params.model_dump.return_value = {}
         mock_qdrant_client.get_collection.return_value = mock_info
         
         stats = repository.get_collection_stats()

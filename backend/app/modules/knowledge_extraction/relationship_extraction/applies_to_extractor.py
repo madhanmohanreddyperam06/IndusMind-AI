@@ -8,6 +8,14 @@ from app.modules.knowledge_extraction.enums import RelationshipType, EntityType,
 class AppliesToExtractor(BaseRelationshipExtractor):
     """Extractor for APPLIES_TO relationships (Regulation -> Equipment)."""
     
+    @property
+    def source_entity_type(self) -> EntityType:
+        return EntityType.REGULATION
+
+    @property
+    def target_entity_type(self) -> EntityType:
+        return EntityType.EQUIPMENT
+
     def get_relationship_type(self) -> RelationshipType:
         return RelationshipType.APPLIES_TO
     
@@ -19,8 +27,7 @@ class AppliesToExtractor(BaseRelationshipExtractor):
         relationships = []
         text = context.text.lower()
         
-        # Get regulation and equipment entities
-        regulation_entities = [e for e in entities if e.entity_type == EntityType.REGULATION]
+        regulation_entities = [e for e in entities if e.entity_type in (EntityType.REGULATION, EntityType.STANDARD)]
         equipment_entities = [e for e in entities if e.entity_type == EntityType.EQUIPMENT]
         
         for regulation in regulation_entities:
@@ -46,10 +53,8 @@ class AppliesToExtractor(BaseRelationshipExtractor):
     
     def _are_related(self, regulation, equipment, text: str, context: ExtractionContext) -> bool:
         """Check if regulation and equipment are related."""
-        if hasattr(regulation, 'start_offset') and hasattr(equipment, 'start_offset'):
-            distance = abs(regulation.start_offset - equipment.start_offset)
-            if distance > 500:
-                return False
+        if not self._within_distance(regulation, equipment, 500):
+            return False
         
         window = self._get_window_text(text, regulation, equipment)
         relationship_keywords = ['applies to', 'applicable to', 'covers', 'governs', 'regulates']
@@ -57,21 +62,3 @@ class AppliesToExtractor(BaseRelationshipExtractor):
             return True
         
         return True
-    
-    def _get_window_text(self, text: str, regulation, equipment, window_size: int = 200) -> str:
-        """Get text window around entities."""
-        if not hasattr(regulation, 'start_offset') or not hasattr(equipment, 'start_offset'):
-            return ""
-        start = min(regulation.start_offset, equipment.start_offset)
-        end = max(regulation.start_offset, equipment.start_offset)
-        start = max(0, start - window_size)
-        end = min(len(text), end + window_size)
-        return text[start:end]
-    
-    def _get_evidence_text(self, context: ExtractionContext, regulation, equipment) -> str:
-        """Get evidence text for the relationship."""
-        if hasattr(regulation, 'context') and regulation.context:
-            return regulation.context
-        if hasattr(equipment, 'context') and equipment.context:
-            return equipment.context
-        return ""

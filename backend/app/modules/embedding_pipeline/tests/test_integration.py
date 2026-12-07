@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import Mock, patch
-from app.main import create_app
+from main import create_app
 from app.modules.embedding_pipeline.schemas import (
     HealthCheckResponse,
     EmbeddingResponse,
@@ -142,7 +142,11 @@ class TestEmbeddingAPIIntegration:
         """Test listing collections endpoint."""
         with patch('app.config.qdrant.get_qdrant') as mock_qdrant:
             mock_collections = Mock()
-            mock_collections.collections = [Mock(name="collection1"), Mock(name="collection2")]
+            col1 = Mock()
+            col1.name = "collection1"
+            col2 = Mock()
+            col2.name = "collection2"
+            mock_collections.collections = [col1, col2]
             mock_qdrant.return_value.get_collections.return_value = mock_collections
             
             response = client.get("/api/v1/embeddings/collections")
@@ -331,7 +335,7 @@ class TestEmbeddingAPIIntegration:
     
     def test_get_statistics(self, client):
         """Test getting statistics endpoint."""
-        with patch('app.modules.embedding_pipeline.service.EmbeddingService') as mock_service:
+        with patch('app.modules.embedding_pipeline.routes.EmbeddingService') as mock_service:
             mock_instance = Mock()
             mock_instance.get_statistics.return_value = {
                 "documents_indexed": 10,

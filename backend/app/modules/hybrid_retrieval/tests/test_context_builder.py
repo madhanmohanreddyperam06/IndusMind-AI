@@ -314,7 +314,7 @@ class TestContextBuilder:
         token_count = builder._estimate_token_count(evidence_items)
         
         assert token_count > 0
-        assert token_count < 100  # Should be roughly characters / 4
+        assert token_count < 100
     
     def test_build_metadata_summary(self):
         """Test metadata summary building."""

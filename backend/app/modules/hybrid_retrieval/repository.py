@@ -35,7 +35,6 @@ class HybridRetrievalRepository:
             from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepository
             knowledge_repo = KnowledgeExtractionRepository(self.db)
             
-            # Search for entity by normalized name
             entities = knowledge_repo.search_entities(entity_name, limit=1)
             
             if entities:
@@ -104,7 +103,6 @@ class HybridRetrievalRepository:
             from app.modules.document_processing.repository import ProcessedDocumentRepository
             doc_repo = ProcessedDocumentRepository(self.db)
             
-            # Get all processed documents and filter by type
             all_docs = doc_repo.get_all_processed_documents()
             filtered_docs = [doc for doc in all_docs if doc.document_type == document_type]
             
@@ -147,7 +145,6 @@ class HybridRetrievalRepository:
             from app.modules.document_processing.repository import ProcessedDocumentRepository
             doc_repo = ProcessedDocumentRepository(self.db)
             
-            # Get all processed documents and filter by content
             all_docs = doc_repo.get_all_processed_documents()
             query_lower = query.lower()
             
@@ -174,7 +171,6 @@ class HybridRetrievalRepository:
             doc_repo = ProcessedDocumentRepository(self.db)
             knowledge_repo = KnowledgeExtractionRepository(self.db)
             
-            # Get counts
             processed_docs = doc_repo.get_all_processed_documents()
             entities = knowledge_repo.get_all_entities()
             relationships = knowledge_repo.get_all_relationships()

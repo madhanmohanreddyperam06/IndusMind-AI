@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { documentApiService, Document, DocumentFilters, DocumentUpdate } from '../services/documentApi';
+import { API_BASE_URL } from '../services/api';
 
 interface ProcessingStatus {
   document_id: string;
@@ -29,12 +30,14 @@ interface DocumentStatistics {
 
 function Documents() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [filters, setFilters] = useState<DocumentFilters>({});
+  const [appliedFilters, setAppliedFilters] = useState<DocumentFilters>({});
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -45,15 +48,11 @@ function Documents() {
   const [documentStatistics, setDocumentStatistics] = useState<DocumentStatistics | null>(null);
   const [processingLoading, setProcessingLoading] = useState(false);
 
-  useEffect(() => {
-    loadDocuments();
-  }, [page]);
-
-  const loadDocuments = async () => {
+  const loadDocuments = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const response = await documentApiService.listDocuments(page, 20, filters);
+      const response = await documentApiService.listDocuments(page, 20, appliedFilters);
       setDocuments(response.documents);
       setTotalPages(response.total_pages);
     } catch (err) {
@@ -61,7 +60,20 @@ function Documents() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, appliedFilters]);
+
+  useEffect(() => {
+    loadDocuments();
+  }, [loadDocuments]);
+
+  useEffect(() => {
+    if (searchParams.get('upload') === 'true') {
+      setShowUploadModal(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('upload');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleUpload = async (files: File[]) => {
     try {
@@ -117,10 +129,12 @@ function Documents() {
     setProcessingLoading(true);
     setError('');
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/document-processing/process/${documentId}`, {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE_URL}/document-processing/process/${documentId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ force_reprocess: false }),
       });
@@ -142,7 +156,10 @@ function Documents() {
     setProcessingLoading(true);
     setError('');
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/document-processing/statistics/${documentId}`);
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE_URL}/document-processing/statistics/${documentId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!response.ok) {
         throw new Error('Failed to get document statistics');
       }
@@ -174,7 +191,6 @@ function Documents() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex justify-between items-center">
@@ -192,7 +208,6 @@ function Documents() {
         </div>
       </div>
 
-      {/* Filters */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="bg-white rounded-lg p-4 border border-gray-200">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -237,7 +252,10 @@ function Documents() {
               <option value="ARCHIVED">Archived</option>
             </select>
             <button
-              onClick={loadDocuments}
+              onClick={() => {
+                setPage(1);
+                setAppliedFilters({ ...filters });
+              }}
               className="bg-gray-100 text-gray-900 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors"
             >
               Apply Filters
@@ -246,7 +264,6 @@ function Documents() {
         </div>
       </div>
 
-      {/* Error Message */}
       {error && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
@@ -255,7 +272,6 @@ function Documents() {
         </div>
       )}
 
-      {/* Documents Table */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           {loading ? (
@@ -293,7 +309,7 @@ function Documents() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-900">
-                        {doc.document_category.replace('_', ' ')}
+                        {doc.document_category.replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
@@ -368,7 +384,6 @@ function Documents() {
           )}
         </div>
 
-        {/* Pagination */}
         {totalPages > 1 && (
           <div className="mt-4 flex justify-center space-x-2">
             <button
@@ -392,7 +407,6 @@ function Documents() {
         )}
       </div>
 
-      {/* Upload Modal */}
       {showUploadModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
@@ -419,7 +433,6 @@ function Documents() {
         </div>
       )}
 
-      {/* Edit Modal */}
       {showEditModal && selectedDocument && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
@@ -494,7 +507,6 @@ function Documents() {
         </div>
       )}
 
-      {/* Delete Confirmation Dialog */}
       {showDeleteDialog && selectedDocument && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
@@ -520,7 +532,6 @@ function Documents() {
         </div>
       )}
 
-      {/* Processing Status Modal */}
       {showProcessingModal && processingStatus && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
@@ -566,7 +577,6 @@ function Documents() {
         </div>
       )}
 
-      {/* Statistics Modal */}
       {showStatisticsModal && documentStatistics && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">

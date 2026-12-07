@@ -1,14 +1,23 @@
 """Neo4j configuration and driver initialization."""
 
-from neo4j import GraphDatabase
-from typing import Optional
+from __future__ import annotations
+
+from typing import Optional, Any, TYPE_CHECKING
+if TYPE_CHECKING:
+    from neo4j import Driver
+
+try:
+    from neo4j import GraphDatabase, Driver
+except Exception:
+    GraphDatabase = None
+    Driver = Any
 from app.config.settings import settings
 from app.core.logging import setup_logging
+from app.modules.knowledge_graph.exceptions import GraphConnectionError
 
 logger = setup_logging()
 
-# Neo4j driver
-driver: Optional[GraphDatabase.driver] = None
+driver: Optional[Driver] = None
 
 
 def init_neo4j():
@@ -26,10 +35,9 @@ def init_neo4j():
             max_connection_lifetime=settings.neo4j_max_connection_lifetime,
             max_connection_pool_size=settings.neo4j_max_connection_pool_size,
             connection_acquisition_timeout=settings.neo4j_connection_acquisition_timeout,
-            encrypted=False  # Set to True for production with SSL
+            encrypted=False
         )
         
-        # Verify connection
         driver.verify_connectivity()
         
         logger.info(f"Neo4j connection established: {settings.neo4j_uri}")
@@ -39,7 +47,7 @@ def init_neo4j():
         raise GraphConnectionError(f"Failed to connect to Neo4j: {str(e)}")
 
 
-def get_neo4j() -> GraphDatabase.driver:
+def get_neo4j() -> Driver:
     """Get Neo4j driver instance.
     
     Returns:
@@ -80,7 +88,6 @@ def check_neo4j_health() -> bool:
         neo4j_driver = get_neo4j()
         neo4j_driver.verify_connectivity()
         
-        # Run a simple query
         with neo4j_driver.session(database=settings.neo4j_database) as session:
             result = session.run("RETURN 1 as test")
             result.single()
@@ -89,7 +96,3 @@ def check_neo4j_health() -> bool:
     except Exception as e:
         logger.error(f"Neo4j health check failed: {e}")
         return False
-
-
-# Import exception for use in this module
-from app.modules.knowledge_graph.exceptions import GraphConnectionError

@@ -73,40 +73,29 @@ class ProcessedDocumentRepository:
             ProcessedDocument.document_id == document_id
         ).first()
     
+    def get_processed_document_by_document_id(self, document_id: str) -> Optional[ProcessedDocument]:
+        return self.get_by_document_id(document_id)
+
+    def get_all_processed_documents(self) -> List[ProcessedDocument]:
+        return self.db.query(ProcessedDocument).all()
+
     def get_by_id(self, id: str) -> Optional[ProcessedDocument]:
-        """Get processed document by ID.
-        
-        Args:
-            id: Processed document ID
-            
-        Returns:
-            Processed document or None
-        """
         return self.db.query(ProcessedDocument).filter(
             ProcessedDocument.id == id
         ).first()
-    
-    def update(self, id: str, data: ProcessedDocumentUpdate) -> ProcessedDocument:
-        """Update processed document.
-        
-        Args:
-            id: Processed document ID
-            data: Update data
-            
-        Returns:
-            Updated processed document
-        """
+
+    def update(self, id: str, data: ProcessedDocumentUpdate) -> Optional[ProcessedDocument]:
         db_document = self.get_by_id(id)
         if not db_document:
             return None
-        
-        update_data = data.dict(exclude_unset=True)
+
+        update_data = data.model_dump(exclude_unset=True)
         for field, value in update_data.items():
             setattr(db_document, field, value)
-        
+
         self.db.commit()
         self.db.refresh(db_document)
-        
+
         return db_document
     
     def update_processing_stage(
@@ -184,7 +173,6 @@ class ProcessedDocumentRepository:
         
         return documents, total
     
-    # Section operations
     def create_section(self, data: DocumentSectionCreate) -> DocumentSection:
         """Create document section.
         
@@ -194,7 +182,7 @@ class ProcessedDocumentRepository:
         Returns:
             Created section
         """
-        db_section = DocumentSection(**data.dict())
+        db_section = DocumentSection(**data.model_dump())
         self.db.add(db_section)
         self.db.commit()
         self.db.refresh(db_section)
@@ -213,7 +201,6 @@ class ProcessedDocumentRepository:
             DocumentSection.processed_document_id == processed_document_id
         ).order_by(DocumentSection.order_index).all()
     
-    # Paragraph operations
     def create_paragraph(self, data: DocumentParagraphCreate) -> DocumentParagraph:
         """Create document paragraph.
         
@@ -223,7 +210,7 @@ class ProcessedDocumentRepository:
         Returns:
             Created paragraph
         """
-        db_paragraph = DocumentParagraph(**data.dict())
+        db_paragraph = DocumentParagraph(**data.model_dump())
         self.db.add(db_paragraph)
         self.db.commit()
         self.db.refresh(db_paragraph)
@@ -242,7 +229,6 @@ class ProcessedDocumentRepository:
             DocumentParagraph.processed_document_id == processed_document_id
         ).order_by(DocumentParagraph.order_index).all()
     
-    # Table operations
     def create_table(self, data: DocumentTableCreate) -> DocumentTable:
         """Create document table.
         
@@ -252,7 +238,7 @@ class ProcessedDocumentRepository:
         Returns:
             Created table
         """
-        db_table = DocumentTable(**data.dict())
+        db_table = DocumentTable(**data.model_dump())
         self.db.add(db_table)
         self.db.commit()
         self.db.refresh(db_table)
@@ -271,7 +257,6 @@ class ProcessedDocumentRepository:
             DocumentTable.processed_document_id == processed_document_id
         ).order_by(DocumentTable.order_index).all()
     
-    # Image operations
     def create_image(self, data: DocumentImageCreate) -> DocumentImage:
         """Create document image.
         
@@ -281,7 +266,7 @@ class ProcessedDocumentRepository:
         Returns:
             Created image
         """
-        db_image = DocumentImage(**data.dict())
+        db_image = DocumentImage(**data.model_dump())
         self.db.add(db_image)
         self.db.commit()
         self.db.refresh(db_image)
@@ -300,7 +285,6 @@ class ProcessedDocumentRepository:
             DocumentImage.processed_document_id == processed_document_id
         ).order_by(DocumentImage.order_index).all()
     
-    # Metadata operations
     def create_metadata(self, data: DocumentMetadataCreate) -> DocumentMetadata:
         """Create document metadata.
         
@@ -310,7 +294,7 @@ class ProcessedDocumentRepository:
         Returns:
             Created metadata
         """
-        db_metadata = DocumentMetadata(**data.dict())
+        db_metadata = DocumentMetadata(**data.model_dump())
         self.db.add(db_metadata)
         self.db.commit()
         self.db.refresh(db_metadata)
@@ -347,70 +331,21 @@ class ProcessedDocumentRepository:
         if not db_metadata:
             return None
         
-        update_data = data.dict(exclude_unset=True)
+        update_data = data.model_dump(exclude_unset=True)
         for field, value in update_data.items():
             setattr(db_metadata, field, value)
-        
+
         self.db.commit()
         self.db.refresh(db_metadata)
-        
+
         return db_metadata
-    
-    # Bulk operations
+
     def save_canonical_document(self, canonical_document, document_id: str) -> ProcessedDocument:
-        """Save canonical document to database.
-        
-        Args:
-            canonical_document: Canonical document object
-            document_id: Original document ID
-            
-        Returns:
-            Created/updated processed document
-        """
-        # Check if already exists
         existing = self.get_by_document_id(document_id)
-        
+
         if existing:
-            # Update existing
-            existing.title = canonical_document.title
-            existing.language = canonical_document.language
-            existing.page_count = canonical_document.page_count
-            existing.raw_text = canonical_document.raw_text
-            existing.normalized_text = canonical_document.normalized_text
-            
-            if canonical_document.statistics:
-                existing.word_count = canonical_document.statistics.words
-                existing.character_count = canonical_document.statistics.characters
-                existing.paragraph_count = canonical_document.statistics.paragraphs
-                existing.table_count = canonical_document.statistics.tables
-                existing.image_count = canonical_document.statistics.images
-                existing.section_count = canonical_document.statistics.sections
-            
-            if canonical_document.processing_information:
-                existing.parser_used = canonical_document.processing_information.parser_used
-                existing.ocr_used = canonical_document.processing_information.ocr_used
-                existing.ocr_provider = canonical_document.processing_information.ocr_provider
-            
-            self.db.commit()
-            self.db.refresh(existing)
-            
-            # Delete existing related data
-            self.db.query(DocumentSection).filter(
-                DocumentSection.processed_document_id == existing.id
-            ).delete()
-            self.db.query(DocumentParagraph).filter(
-                DocumentParagraph.processed_document_id == existing.id
-            ).delete()
-            self.db.query(DocumentTable).filter(
-                DocumentTable.processed_document_id == existing.id
-            ).delete()
-            self.db.query(DocumentImage).filter(
-                DocumentImage.processed_document_id == existing.id
-            ).delete()
-            
             processed_doc = existing
         else:
-            # Create new
             create_data = ProcessedDocumentCreate(
                 document_id=document_id,
                 title=canonical_document.title,
@@ -421,95 +356,130 @@ class ProcessedDocumentRepository:
                 processing_stage=ProcessingStage.COMPLETED
             )
             processed_doc = self.create(create_data)
-        
-        # Save sections
+
+        processed_doc.title = canonical_document.title
+        processed_doc.language = canonical_document.language
+        processed_doc.page_count = canonical_document.page_count
+        processed_doc.raw_text = canonical_document.raw_text
+        processed_doc.normalized_text = canonical_document.normalized_text
+
+        if canonical_document.statistics:
+            processed_doc.word_count = canonical_document.statistics.words
+            processed_doc.character_count = canonical_document.statistics.characters
+            processed_doc.paragraph_count = canonical_document.statistics.paragraphs
+            processed_doc.table_count = canonical_document.statistics.tables
+            processed_doc.image_count = canonical_document.statistics.images
+            processed_doc.section_count = canonical_document.statistics.sections
+
+        if canonical_document.processing_information:
+            info = canonical_document.processing_information
+            processed_doc.parser_used = info.parser_used
+            processed_doc.ocr_used = info.ocr_used
+            processed_doc.ocr_provider = info.ocr_provider
+            if info.processing_started_at:
+                processed_doc.processing_started_at = info.processing_started_at
+            if info.processing_completed_at:
+                processed_doc.processing_completed_at = info.processing_completed_at
+            if info.processing_duration_seconds is not None:
+                processed_doc.processing_duration_seconds = info.processing_duration_seconds
+
+        self.db.commit()
+        self.db.refresh(processed_doc)
+
+        if existing:
+            self.db.query(DocumentSection).filter(
+                DocumentSection.processed_document_id == processed_doc.id
+            ).delete()
+            self.db.query(DocumentParagraph).filter(
+                DocumentParagraph.processed_document_id == processed_doc.id
+            ).delete()
+            self.db.query(DocumentTable).filter(
+                DocumentTable.processed_document_id == processed_doc.id
+            ).delete()
+            self.db.query(DocumentImage).filter(
+                DocumentImage.processed_document_id == processed_doc.id
+            ).delete()
+
         for section in canonical_document.sections:
             self.create_section(DocumentSectionCreate(
                 processed_document_id=processed_doc.id,
-                title=section.get('title'),
-                level=section.get('level'),
-                page_number=section.get('page_number'),
-                content=section.get('content'),
-                order_index=section.get('order_index')
+                title=section.title,
+                level=section.level,
+                page_number=section.page_number,
+                content=section.content,
+                order_index=section.order_index
             ))
-        
-        # Save paragraphs
+
         for para in canonical_document.paragraphs:
-            position = para.get('position')
+            position = para.position
             self.create_paragraph(DocumentParagraphCreate(
                 processed_document_id=processed_doc.id,
-                text=para.get('text'),
-                page_number=para.get('page'),
-                bbox_x0=position.get('x0') if position else None,
-                bbox_y0=position.get('y0') if position else None,
-                bbox_x1=position.get('x1') if position else None,
-                bbox_y1=position.get('y1') if position else None,
-                font_size=para.get('font_size'),
-                font_name=para.get('font_name'),
-                is_heading=para.get('is_heading'),
-                heading_level=para.get('heading_level'),
-                order_index=para.get('order_index')
+                text=para.text,
+                page_number=para.page,
+                bbox_x0=position.x0 if position else None,
+                bbox_y0=position.y0 if position else None,
+                bbox_x1=position.x1 if position else None,
+                bbox_y1=position.y1 if position else None,
+                font_size=para.font_size,
+                font_name=para.font_name,
+                is_heading=para.is_heading,
+                heading_level=para.heading_level,
+                order_index=para.order_index
             ))
-        
-        # Save tables
+
         for table in canonical_document.tables:
-            position = table.get('position')
+            position = table.position
             self.create_table(DocumentTableCreate(
                 processed_document_id=processed_doc.id,
-                page_number=table.get('page'),
-                row_count=table.get('row_count'),
-                column_count=table.get('column_count'),
-                headers=table.get('headers'),
-                rows=table.get('rows'),
-                raw_html=table.get('raw_html'),
-                csv_representation=table.get('csv_representation'),
-                bbox_x0=position.get('x0') if position else None,
-                bbox_y0=position.get('y0') if position else None,
-                bbox_x1=position.get('x1') if position else None,
-                bbox_y1=position.get('y1') if position else None,
-                order_index=table.get('order_index')
+                page_number=table.page,
+                row_count=len(table.rows) if table.rows else 0,
+                column_count=len(table.headers) if table.headers else (len(table.rows[0]) if table.rows else 0),
+                headers=table.headers,
+                rows=table.rows,
+                raw_html=table.raw_html,
+                csv_representation=table.csv_representation,
+                bbox_x0=position.x0 if position else None,
+                bbox_y0=position.y0 if position else None,
+                bbox_x1=position.x1 if position else None,
+                bbox_y1=position.y1 if position else None,
+                order_index=table.order_index
             ))
-        
-        # Save images
+
         for image in canonical_document.images:
-            position = image.get('position')
+            position = image.position
             self.create_image(DocumentImageCreate(
                 processed_document_id=processed_doc.id,
-                page_number=image.get('page'),
-                caption=image.get('caption'),
-                image_path=image.get('path'),
-                width=image.get('width'),
-                height=image.get('height'),
-                format=image.get('format'),
-                bbox_x0=position.get('x0') if position else None,
-                bbox_y0=position.get('y0') if position else None,
-                bbox_x1=position.get('x1') if position else None,
-                bbox_y1=position.get('y1') if position else None,
-                order_index=image.get('order_index')
+                page_number=image.page,
+                caption=image.caption,
+                image_path=image.path,
+                width=image.width,
+                height=image.height,
+                format=image.format,
+                bbox_x0=position.x0 if position else None,
+                bbox_y0=position.y0 if position else None,
+                bbox_x1=position.x1 if position else None,
+                bbox_y1=position.y1 if position else None,
+                order_index=image.order_index
             ))
-        
-        # Save metadata
+
+        meta = canonical_document.metadata
+        keywords_str = ','.join(meta.keywords) if meta and meta.keywords else None
+        meta_fields = dict(
+            author=meta.author if meta else None,
+            creation_date=meta.creation_date if meta else None,
+            modification_date=meta.modification_date if meta else None,
+            document_version=meta.document_version if meta else None,
+            subject=meta.subject if meta else None,
+            keywords=keywords_str,
+            additional_metadata=meta.additional_metadata if meta else None,
+        )
         existing_metadata = self.get_metadata_by_document(processed_doc.id)
         if existing_metadata:
-            self.update_metadata(processed_doc.id, DocumentMetadataUpdate(
-                author=canonical_document.metadata.get('author'),
-                creation_date=canonical_document.metadata.get('creation_date'),
-                modification_date=canonical_document.metadata.get('modification_date'),
-                document_version=canonical_document.metadata.get('document_version'),
-                subject=canonical_document.metadata.get('subject'),
-                keywords=','.join(canonical_document.metadata.get('keywords', [])),
-                additional_metadata=canonical_document.metadata.get('additional_metadata')
-            ))
+            self.update_metadata(processed_doc.id, DocumentMetadataUpdate(**meta_fields))
         else:
-            self.create_metadata(DocumentMetadataCreate(
-                processed_document_id=processed_doc.id,
-                author=canonical_document.metadata.get('author'),
-                creation_date=canonical_document.metadata.get('creation_date'),
-                modification_date=canonical_document.metadata.get('modification_date'),
-                document_version=canonical_document.metadata.get('document_version'),
-                subject=canonical_document.metadata.get('subject'),
-                keywords=','.join(canonical_document.metadata.get('keywords', [])),
-                additional_metadata=canonical_document.metadata.get('additional_metadata')
-            ))
-        
+            self.create_metadata(DocumentMetadataCreate(processed_document_id=processed_doc.id, **meta_fields))
+
         return processed_doc
+
+
+DocumentProcessingRepository = ProcessedDocumentRepository

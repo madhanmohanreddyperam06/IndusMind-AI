@@ -1,7 +1,7 @@
 """Pydantic schemas for embedding pipeline."""
 
 from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from uuid import UUID
 from app.modules.embedding_pipeline.enums import (
@@ -13,10 +13,6 @@ from app.modules.embedding_pipeline.enums import (
     RelationshipType
 )
 
-
-# ============================================================================
-# Chunk Schemas
-# ============================================================================
 
 class DocumentChunkSchema(BaseModel):
     """Schema for document chunk."""
@@ -37,8 +33,7 @@ class DocumentChunkSchema(BaseModel):
     entity_ids: List[str] = Field(default_factory=list, description="All entity IDs")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ChunkingRequest(BaseModel):
@@ -59,10 +54,6 @@ class ChunkingResponse(BaseModel):
     chunking_strategy: ChunkingStrategy = Field(..., description="Strategy used")
     duration_seconds: float = Field(..., description="Processing duration")
 
-
-# ============================================================================
-# Embedding Schemas
-# ============================================================================
 
 class EmbeddingRequest(BaseModel):
     """Schema for embedding generation request."""
@@ -107,10 +98,6 @@ class EmbeddingModelInfo(BaseModel):
     cache_enabled: bool = Field(..., description="Cache enabled")
     batch_size: int = Field(..., description="Default batch size")
 
-
-# ============================================================================
-# Vector Schemas
-# ============================================================================
 
 class VectorPayload(BaseModel):
     """Schema for vector payload metadata."""
@@ -165,10 +152,6 @@ class VectorDeleteResponse(BaseModel):
     duration_seconds: float = Field(..., description="Duration")
 
 
-# ============================================================================
-# Search Schemas
-# ============================================================================
-
 class SearchRequest(BaseModel):
     """Schema for semantic search request."""
     
@@ -176,7 +159,6 @@ class SearchRequest(BaseModel):
     limit: int = Field(default=10, ge=1, le=100, description="Maximum results")
     score_threshold: Optional[float] = Field(None, ge=0, le=1, description="Minimum similarity score")
     
-    # Metadata filters
     document_id: Optional[str] = Field(None, description="Filter by document ID")
     document_type: Optional[DocumentType] = Field(None, description="Filter by document type")
     equipment: Optional[str] = Field(None, description="Filter by equipment entity")
@@ -185,7 +167,6 @@ class SearchRequest(BaseModel):
     section: Optional[str] = Field(None, description="Filter by section title")
     confidence_min: Optional[float] = Field(None, ge=0, le=1, description="Minimum confidence")
     
-    # Ranking weights (optional)
     weight_cosine_similarity: Optional[float] = Field(None, ge=0, le=1, description="Cosine similarity weight")
     weight_metadata_relevance: Optional[float] = Field(None, ge=0, le=1, description="Metadata relevance weight")
     weight_entity_overlap: Optional[float] = Field(None, ge=0, le=1, description="Entity overlap weight")
@@ -236,10 +217,6 @@ class RecommendResponse(BaseModel):
     total_results: int = Field(..., description="Total results")
     duration_seconds: float = Field(..., description="Duration")
 
-
-# ============================================================================
-# Synchronization Schemas
-# ============================================================================
 
 class IndexRequest(BaseModel):
     """Schema for document indexing request."""
@@ -294,10 +271,6 @@ class SyncStatusSchema(BaseModel):
     last_updated: str = Field(..., description="Last update timestamp")
 
 
-# ============================================================================
-# Collection Schemas
-# ============================================================================
-
 class CollectionCreateRequest(BaseModel):
     """Schema for collection creation request."""
     
@@ -322,10 +295,6 @@ class CollectionListResponse(BaseModel):
     collections: List[str] = Field(..., description="List of collection names")
     total_collections: int = Field(..., description="Total number of collections")
 
-
-# ============================================================================
-# Statistics Schemas
-# ============================================================================
 
 class EmbeddingStatistics(BaseModel):
     """Schema for embedding statistics."""
@@ -352,10 +321,6 @@ class HealthCheckResponse(BaseModel):
     collection_info: Optional[CollectionResponse] = Field(None, description="Collection information")
     message: str = Field(..., description="Status message")
 
-
-# ============================================================================
-# Reindex Schemas
-# ============================================================================
 
 class ReindexRequest(BaseModel):
     """Schema for reindex request."""

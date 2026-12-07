@@ -10,6 +10,7 @@ from app.modules.hybrid_retrieval.schemas import (
 )
 from app.modules.hybrid_retrieval.enums import EvidenceSource, EvidenceType
 from app.modules.hybrid_retrieval.exceptions import VectorRetrievalException, SearchTimeoutException
+from app.modules.hybrid_retrieval.utils import run_with_timeout
 from app.modules.hybrid_retrieval.constants import (
     DEFAULT_VECTOR_TOP_K,
     DEFAULT_VECTOR_SCORE_THRESHOLD,
@@ -59,25 +60,20 @@ class VectorRetriever:
         start_time = time.time()
         
         try:
-            # Validate parameters
             top_k = min(max(top_k, 1), MAX_VECTOR_TOP_K)
             score_threshold = max(min(score_threshold, 1.0), 0.0)
             
-            # Build search request
             search_request = SearchRequest(
                 query=query,
                 limit=top_k,
                 score_threshold=score_threshold
             )
             
-            # Apply filters if provided
             if filters:
                 self._apply_filters(search_request, filters)
             
-            # Perform search with timeout
             search_results = self._search_with_timeout(search_request, timeout)
             
-            # Convert to evidence items
             evidence_items = self._convert_to_evidence(search_results, start_time)
             
             retrieval_time_ms = (time.time() - start_time) * 1000
@@ -145,39 +141,21 @@ class VectorRetriever:
             search_request.confidence_min = filters['confidence_min']
     
     def _search_with_timeout(self, search_request: SearchRequest, timeout: float) -> Any:
-        """Perform search with timeout.
-        
-        Args:
-            search_request: Search request
-            timeout: Timeout in seconds
-            
-        Returns:
-            Search results
-            
-        Raises:
-            SearchTimeoutException: If search times out
-        """
-        import signal
-        
-        def timeout_handler(signum, frame):
-            raise SearchTimeoutException(
-                f"Vector retrieval timeout after {timeout}s",
-                source=SOURCE_VECTOR,
-                timeout=timeout
-            )
-        
-        # Set timeout signal
-        signal.signal(signal.SIGALRM, timeout_handler)
-        signal.alarm(int(timeout))
-        
+        """Perform search with timeout."""
         try:
-            results = self.search_engine.search(search_request)
-            signal.alarm(0)  # Cancel alarm
-            return results
+            return run_with_timeout(
+                self.search_engine.search,
+                timeout,
+                lambda: SearchTimeoutException(
+                    f"Vector retrieval timeout after {timeout}s",
+                    source=SOURCE_VECTOR,
+                    timeout=timeout,
+                ),
+                search_request,
+            )
+        except SearchTimeoutException:
+            raise
         except Exception as e:
-            signal.alarm(0)  # Cancel alarm
-            if isinstance(e, SearchTimeoutException):
-                raise
             raise VectorRetrievalException(f"Search failed: {str(e)}")
     
     def _convert_to_evidence(self, search_results: Any, start_time: float) -> List[EvidenceItem]:
@@ -300,8 +278,6 @@ class VectorRetriever:
         Returns:
             Statistics dictionary
         """
-        # This would return statistics about the vector retriever
-        # For now, return basic info
         return {
             'source': SOURCE_VECTOR,
             'engine': 'SemanticSearchEngine',

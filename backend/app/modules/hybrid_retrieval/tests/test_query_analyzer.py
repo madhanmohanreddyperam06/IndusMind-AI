@@ -198,7 +198,7 @@ class TestQueryAnalyzer:
         response = analyzer.analyze(request)
         
         assert response.analysis.analysis_time_ms > 0
-        assert response.analysis.analysis_time_ms < 1000  # Should be fast
+        assert response.analysis.analysis_time_ms < 1000
     
     def test_complex_query_analysis(self):
         """Test analysis of complex query."""

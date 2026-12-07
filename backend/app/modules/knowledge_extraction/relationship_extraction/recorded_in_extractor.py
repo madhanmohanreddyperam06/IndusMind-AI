@@ -8,6 +8,14 @@ from app.modules.knowledge_extraction.enums import RelationshipType, EntityType,
 class RecordedInExtractor(BaseRelationshipExtractor):
     """Extractor for RECORDED_IN relationships (Failure -> Document)."""
     
+    @property
+    def source_entity_type(self) -> EntityType:
+        return EntityType.FAILURE
+
+    @property
+    def target_entity_type(self) -> EntityType:
+        return EntityType.DOCUMENT_REFERENCE
+
     def get_relationship_type(self) -> RelationshipType:
         return RelationshipType.RECORDED_IN
     
@@ -19,7 +27,6 @@ class RecordedInExtractor(BaseRelationshipExtractor):
         relationships = []
         text = context.text.lower()
         
-        # Get failure and document reference entities
         failure_entities = [e for e in entities if e.entity_type == EntityType.FAILURE]
         doc_entities = [e for e in entities if e.entity_type == EntityType.DOCUMENT_REFERENCE]
         
@@ -46,10 +53,8 @@ class RecordedInExtractor(BaseRelationshipExtractor):
     
     def _are_related(self, failure, doc, text: str, context: ExtractionContext) -> bool:
         """Check if failure and document are related."""
-        if hasattr(failure, 'start_offset') and hasattr(doc, 'start_offset'):
-            distance = abs(failure.start_offset - doc.start_offset)
-            if distance > 500:
-                return False
+        if not self._within_distance(failure, doc, 500):
+            return False
         
         window = self._get_window_text(text, failure, doc)
         relationship_keywords = ['recorded in', 'documented in', 'reported in', 'mentioned in']
@@ -57,21 +62,3 @@ class RecordedInExtractor(BaseRelationshipExtractor):
             return True
         
         return True
-    
-    def _get_window_text(self, text: str, failure, doc, window_size: int = 200) -> str:
-        """Get text window around entities."""
-        if not hasattr(failure, 'start_offset') or not hasattr(doc, 'start_offset'):
-            return ""
-        start = min(failure.start_offset, doc.start_offset)
-        end = max(failure.start_offset, doc.start_offset)
-        start = max(0, start - window_size)
-        end = min(len(text), end + window_size)
-        return text[start:end]
-    
-    def _get_evidence_text(self, context: ExtractionContext, failure, doc) -> str:
-        """Get evidence text for the relationship."""
-        if hasattr(failure, 'context') and failure.context:
-            return failure.context
-        if hasattr(doc, 'context') and doc.context:
-            return doc.context
-        return ""

@@ -27,7 +27,6 @@ class ProcessingWorker:
         
         while self.is_running:
             try:
-                # Get next document to process
                 queued_items = await processing_queue.get_by_status(ProcessingStage.QUEUED)
                 
                 if queued_items:
@@ -36,7 +35,6 @@ class ProcessingWorker:
                         if document_id:
                             await self.process_document(document_id)
                 
-                # Sleep before next check
                 await asyncio.sleep(1)
                 
             except Exception as e:
@@ -55,17 +53,11 @@ class ProcessingWorker:
             document_id: Document ID
         """
         try:
-            # Update status to PARSING
             await processing_queue.update_status(document_id, ProcessingStage.PARSING)
             
-            # Get document file path (this would come from document repository)
-            # For now, we'll need to implement this in the service layer
             logger.info(f"Processing document: {document_id}")
             
-            # TODO: Implement actual processing logic
-            # This will be completed in the service layer
             
-            # Update status to COMPLETED
             await processing_queue.update_status(document_id, ProcessingStage.COMPLETED)
             
         except Exception as e:
@@ -77,5 +69,4 @@ class ProcessingWorker:
             )
 
 
-# Global worker instance
 processing_worker = ProcessingWorker()

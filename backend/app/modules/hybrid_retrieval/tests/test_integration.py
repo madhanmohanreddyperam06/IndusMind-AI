@@ -3,15 +3,79 @@
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import Mock, patch
-from app.main import create_app
+from main import create_app
 from app.modules.hybrid_retrieval.schemas import (
     RetrievalRequest,
+    RetrievalResponse,
     ContextRequest,
+    QueryAnalysis,
     QueryAnalysisRequest,
+    QueryAnalysisResponse,
+    QueryExpansion,
     QueryExpansionRequest,
+    QueryExpansionResponse,
+    EvidenceSet,
     RetrievalConfig,
-    RankingMethod
+    RankingMethod,
+    RetrievalStatus,
 )
+from app.modules.hybrid_retrieval.enums import QuestionType, IntentType, EvidenceSource
+
+
+def _sample_analysis(query: str = "test query") -> QueryAnalysis:
+    return QueryAnalysis(
+        original_query=query,
+        question_type=QuestionType.GENERAL,
+        intent=IntentType.INFORMATION,
+        detected_entities=[],
+        detected_equipment=[],
+        detected_components=[],
+        detected_activities=[],
+        detected_dates=[],
+        detected_regulations=[],
+        detected_standards=[],
+        detected_departments=[],
+        keywords=["test"],
+        confidence=0.8,
+        analysis_time_ms=10.0,
+    )
+
+
+def _sample_expansion(query: str = "test query", expanded: str = "test query expanded") -> QueryExpansion:
+    return QueryExpansion(
+        original_query=query,
+        expanded_query=expanded,
+        expanded_terms=[],
+        expansion_strategy="related",
+        expansion_time_ms=5.0,
+    )
+
+
+def _sample_evidence_set(source: EvidenceSource, retrieval_time_ms: float = 50.0) -> EvidenceSet:
+    return EvidenceSet(
+        source=source,
+        evidence_items=[],
+        total_count=0,
+        retrieval_time_ms=retrieval_time_ms,
+        status=RetrievalStatus.COMPLETED,
+        error_message=None,
+    )
+
+
+def _sample_retrieval_response(query: str = "test query") -> RetrievalResponse:
+    return RetrievalResponse(
+        query=query,
+        query_analysis=None,
+        query_expansion=None,
+        evidence_sets=[],
+        merged_evidence=[],
+        total_retrieval_time_ms=200.0,
+        ranking_time_ms=15.0,
+        deduplication_time_ms=5.0,
+        status=RetrievalStatus.COMPLETED,
+        success=True,
+        error_message=None,
+    )
 
 
 @pytest.fixture
@@ -32,94 +96,41 @@ class TestHybridRetrievalAPIIntegration:
     
     def test_query_endpoint(self, client):
         """Test hybrid retrieval query endpoint."""
-        with patch('app.modules.hybrid_retrieval.service.QueryAnalyzer') as mock_analyzer, \
-             patch('app.modules.hybrid_retrieval.service.QueryExpander') as mock_expander, \
-             patch('app.modules.hybrid_retrieval.service.VectorRetriever') as mock_vector, \
-             patch('app.modules.hybrid_retrieval.service.GraphRetriever') as mock_graph, \
-             patch('app.modules.hybrid_retrieval.service.BM25Retriever') as mock_keyword, \
-             patch('app.modules.hybrid_retrieval.service.MetadataRetriever') as mock_metadata:
+        with patch('app.modules.hybrid_retrieval.retrieval_orchestrator.QueryAnalyzer') as mock_analyzer, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.QueryExpander') as mock_expander, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.VectorRetriever') as mock_vector, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.GraphRetriever') as mock_graph, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.BM25Retriever') as mock_keyword, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.MetadataRetriever') as mock_metadata:
             
-            # Mock query analysis
             mock_analyzer_instance = Mock()
-            mock_analyzer_instance.analyze.return_value = Mock(
-                analysis=Mock(
-                    original_query="test query",
-                    question_type="general",
-                    intent="information",
-                    detected_entities=[],
-                    detected_equipment=[],
-                    detected_components=[],
-                    detected_activities=[],
-                    detected_dates=[],
-                    detected_regulations=[],
-                    detected_standards=[],
-                    detected_departments=[],
-                    keywords=["test"],
-                    confidence=0.8,
-                    analysis_time_ms=10.0
-                )
+            mock_analyzer_instance.analyze.return_value = QueryAnalysisResponse(
+                analysis=_sample_analysis("test query"),
+                success=True,
             )
             mock_analyzer.return_value = mock_analyzer_instance
             
-            # Mock query expansion
             mock_expander_instance = Mock()
-            mock_expander_instance.expand.return_value = Mock(
-                expansion=Mock(
-                    original_query="test query",
-                    expanded_query="test query expanded",
-                    expanded_terms=[],
-                    expansion_strategy="related",
-                    expansion_time_ms=5.0
-                )
+            mock_expander_instance.expand.return_value = QueryExpansionResponse(
+                expansion=_sample_expansion("test query", "test query expanded"),
+                success=True,
             )
             mock_expander.return_value = mock_expander_instance
             
-            # Mock vector retriever
             mock_vector_instance = Mock()
-            mock_vector_instance.retrieve.return_value = Mock(
-                source="vector",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=100.0,
-                status="completed",
-                error_message=None
-            )
+            mock_vector_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.VECTOR, 100.0)
             mock_vector.return_value = mock_vector_instance
             
-            # Mock graph retriever
             mock_graph_instance = Mock()
-            mock_graph_instance.retrieve.return_value = Mock(
-                source="graph",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=50.0,
-                status="completed",
-                error_message=None
-            )
+            mock_graph_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.GRAPH, 50.0)
             mock_graph.return_value = mock_graph_instance
             
-            # Mock keyword retriever
             mock_keyword_instance = Mock()
-            mock_keyword_instance.retrieve.return_value = Mock(
-                source="keyword",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=30.0,
-                status="completed",
-                error_message=None
-            )
+            mock_keyword_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.KEYWORD, 30.0)
             mock_keyword.return_value = mock_keyword_instance
             
-            # Mock metadata retriever
             mock_metadata_instance = Mock()
-            mock_metadata_instance.retrieve.return_value = Mock(
-                source="metadata",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=20.0,
-                status="completed",
-                error_message=None
-            )
+            mock_metadata_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.METADATA, 20.0)
             mock_metadata.return_value = mock_metadata_instance
             
             response = client.post(
@@ -235,7 +246,7 @@ class TestHybridRetrievalAPIIntegration:
     
     def test_statistics_endpoint(self, client):
         """Test statistics endpoint."""
-        with patch('app.modules.hybrid_retrieval.service.HybridRetrievalService') as mock_service:
+        with patch('app.modules.hybrid_retrieval.routes.HybridRetrievalService') as mock_service:
             mock_instance = Mock()
             mock_instance.get_statistics.return_value = {
                 "total_queries": 100,
@@ -267,19 +278,7 @@ class TestHybridRetrievalAPIIntegration:
     def test_test_endpoint(self, client):
         """Test retrieval test endpoint."""
         with patch('app.modules.hybrid_retrieval.service.HybridRetrievalService.query') as mock_query:
-            mock_query.return_value = Mock(
-                query="test query",
-                query_analysis=None,
-                query_expansion=None,
-                evidence_sets=[],
-                merged_evidence=[],
-                total_retrieval_time_ms=200.0,
-                ranking_time_ms=15.0,
-                deduplication_time_ms=5.0,
-                status="completed",
-                success=True,
-                error_message=None
-            )
+            mock_query.return_value = _sample_retrieval_response("test query")
             
             response = client.post(
                 "/api/v1/retrieval/test",
@@ -298,53 +297,20 @@ class TestHybridRetrievalAPIIntegration:
              patch('app.modules.hybrid_retrieval.service.HybridRetrievalService.query') as mock_query:
             
             mock_analyzer_instance = Mock()
-            mock_analyzer_instance.analyze.return_value = Mock(
-                analysis=Mock(
-                    original_query="test query",
-                    question_type="general",
-                    intent="information",
-                    detected_entities=[],
-                    detected_equipment=[],
-                    detected_components=[],
-                    detected_activities=[],
-                    detected_dates=[],
-                    detected_regulations=[],
-                    detected_standards=[],
-                    detected_departments=[],
-                    keywords=["test"],
-                    confidence=0.8,
-                    analysis_time_ms=10.0
-                ),
-                success=True
+            mock_analyzer_instance.analyze.return_value = QueryAnalysisResponse(
+                analysis=_sample_analysis("test query"),
+                success=True,
             )
             mock_analyzer.return_value = mock_analyzer_instance
             
             mock_expander_instance = Mock()
-            mock_expander_instance.expand.return_value = Mock(
-                expansion=Mock(
-                    original_query="test query",
-                    expanded_query="test query expanded",
-                    expanded_terms=[],
-                    expansion_strategy="related",
-                    expansion_time_ms=5.0
-                ),
-                success=True
+            mock_expander_instance.expand.return_value = QueryExpansionResponse(
+                expansion=_sample_expansion("test query", "test query expanded"),
+                success=True,
             )
             mock_expander.return_value = mock_expander_instance
             
-            mock_query.return_value = Mock(
-                query="test query",
-                query_analysis=None,
-                query_expansion=None,
-                evidence_sets=[],
-                merged_evidence=[],
-                total_retrieval_time_ms=200.0,
-                ranking_time_ms=15.0,
-                deduplication_time_ms=5.0,
-                status="completed",
-                success=True,
-                error_message=None
-            )
+            mock_query.return_value = _sample_retrieval_response("test query")
             
             response = client.post(
                 "/api/v1/retrieval/debug",
@@ -358,53 +324,37 @@ class TestHybridRetrievalAPIIntegration:
     
     def test_query_with_config(self, client):
         """Test query with custom configuration."""
-        with patch('app.modules.hybrid_retrieval.service.QueryAnalyzer') as mock_analyzer, \
-             patch('app.modules.hybrid_retrieval.service.QueryExpander') as mock_expander, \
-             patch('app.modules.hybrid_retrieval.service.VectorRetriever') as mock_vector:
+        with patch('app.modules.hybrid_retrieval.retrieval_orchestrator.QueryAnalyzer') as mock_analyzer, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.QueryExpander') as mock_expander, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.VectorRetriever') as mock_vector, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.GraphRetriever') as mock_graph, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.BM25Retriever') as mock_keyword:
             
             mock_analyzer_instance = Mock()
-            mock_analyzer_instance.analyze.return_value = Mock(
-                analysis=Mock(
-                    original_query="test query",
-                    question_type="general",
-                    intent="information",
-                    detected_entities=[],
-                    detected_equipment=[],
-                    detected_components=[],
-                    detected_activities=[],
-                    detected_dates=[],
-                    detected_regulations=[],
-                    detected_standards=[],
-                    detected_departments=[],
-                    keywords=["test"],
-                    confidence=0.8,
-                    analysis_time_ms=10.0
-                )
+            mock_analyzer_instance.analyze.return_value = QueryAnalysisResponse(
+                analysis=_sample_analysis("test query"),
+                success=True,
             )
             mock_analyzer.return_value = mock_analyzer_instance
             
             mock_expander_instance = Mock()
-            mock_expander_instance.expand.return_value = Mock(
-                expansion=Mock(
-                    original_query="test query",
-                    expanded_query="test query expanded",
-                    expanded_terms=[],
-                    expansion_strategy="related",
-                    expansion_time_ms=5.0
-                )
+            mock_expander_instance.expand.return_value = QueryExpansionResponse(
+                expansion=_sample_expansion("test query", "test query expanded"),
+                success=True,
             )
             mock_expander.return_value = mock_expander_instance
             
             mock_vector_instance = Mock()
-            mock_vector_instance.retrieve.return_value = Mock(
-                source="vector",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=100.0,
-                status="completed",
-                error_message=None
-            )
+            mock_vector_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.VECTOR, 100.0)
             mock_vector.return_value = mock_vector_instance
+
+            mock_graph_instance = Mock()
+            mock_graph_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.GRAPH, 50.0)
+            mock_graph.return_value = mock_graph_instance
+
+            mock_keyword_instance = Mock()
+            mock_keyword_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.KEYWORD, 30.0)
+            mock_keyword.return_value = mock_keyword_instance
             
             response = client.post(
                 "/api/v1/retrieval/query",
@@ -422,31 +372,29 @@ class TestHybridRetrievalAPIIntegration:
     
     def test_query_skip_analysis(self, client):
         """Test query with skip analysis."""
-        with patch('app.modules.hybrid_retrieval.service.QueryExpander') as mock_expander, \
-             patch('app.modules.hybrid_retrieval.service.VectorRetriever') as mock_vector:
+        with patch('app.modules.hybrid_retrieval.retrieval_orchestrator.QueryExpander') as mock_expander, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.VectorRetriever') as mock_vector, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.GraphRetriever') as mock_graph, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.BM25Retriever') as mock_keyword:
             
             mock_expander_instance = Mock()
-            mock_expander_instance.expand.return_value = Mock(
-                expansion=Mock(
-                    original_query="test query",
-                    expanded_query="test query",
-                    expanded_terms=[],
-                    expansion_strategy="related",
-                    expansion_time_ms=5.0
-                )
+            mock_expander_instance.expand.return_value = QueryExpansionResponse(
+                expansion=_sample_expansion("test query", "test query"),
+                success=True,
             )
             mock_expander.return_value = mock_expander_instance
             
             mock_vector_instance = Mock()
-            mock_vector_instance.retrieve.return_value = Mock(
-                source="vector",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=100.0,
-                status="completed",
-                error_message=None
-            )
+            mock_vector_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.VECTOR, 100.0)
             mock_vector.return_value = mock_vector_instance
+
+            mock_graph_instance = Mock()
+            mock_graph_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.GRAPH, 50.0)
+            mock_graph.return_value = mock_graph_instance
+
+            mock_keyword_instance = Mock()
+            mock_keyword_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.KEYWORD, 30.0)
+            mock_keyword.return_value = mock_keyword_instance
             
             response = client.post(
                 "/api/v1/retrieval/query",
@@ -457,40 +405,29 @@ class TestHybridRetrievalAPIIntegration:
     
     def test_query_skip_expansion(self, client):
         """Test query with skip expansion."""
-        with patch('app.modules.hybrid_retrieval.service.QueryAnalyzer') as mock_analyzer, \
-             patch('app.modules.hybrid_retrieval.service.VectorRetriever') as mock_vector:
+        with patch('app.modules.hybrid_retrieval.retrieval_orchestrator.QueryAnalyzer') as mock_analyzer, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.VectorRetriever') as mock_vector, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.GraphRetriever') as mock_graph, \
+             patch('app.modules.hybrid_retrieval.retrieval_orchestrator.BM25Retriever') as mock_keyword:
             
             mock_analyzer_instance = Mock()
-            mock_analyzer_instance.analyze.return_value = Mock(
-                analysis=Mock(
-                    original_query="test query",
-                    question_type="general",
-                    intent="information",
-                    detected_entities=[],
-                    detected_equipment=[],
-                    detected_components=[],
-                    detected_activities=[],
-                    detected_dates=[],
-                    detected_regulations=[],
-                    detected_standards=[],
-                    detected_departments=[],
-                    keywords=["test"],
-                    confidence=0.8,
-                    analysis_time_ms=10.0
-                )
+            mock_analyzer_instance.analyze.return_value = QueryAnalysisResponse(
+                analysis=_sample_analysis("test query"),
+                success=True,
             )
             mock_analyzer.return_value = mock_analyzer_instance
             
             mock_vector_instance = Mock()
-            mock_vector_instance.retrieve.return_value = Mock(
-                source="vector",
-                evidence_items=[],
-                total_count=0,
-                retrieval_time_ms=100.0,
-                status="completed",
-                error_message=None
-            )
+            mock_vector_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.VECTOR, 100.0)
             mock_vector.return_value = mock_vector_instance
+
+            mock_graph_instance = Mock()
+            mock_graph_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.GRAPH, 50.0)
+            mock_graph.return_value = mock_graph_instance
+
+            mock_keyword_instance = Mock()
+            mock_keyword_instance.retrieve.return_value = _sample_evidence_set(EvidenceSource.KEYWORD, 30.0)
+            mock_keyword.return_value = mock_keyword_instance
             
             response = client.post(
                 "/api/v1/retrieval/query",

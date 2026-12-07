@@ -7,7 +7,9 @@ from app.modules.knowledge_extraction.entity_extraction.base_extractor import Ba
 from app.modules.knowledge_extraction.schemas import (
     ExtractedEntity,
     ExtractionContext,
-    ExtractionResult
+    ExtractionResult,
+    OrchestratorResult,
+    OrchestratorStatistics
 )
 from app.modules.knowledge_extraction.enums import EntityType
 from app.modules.knowledge_extraction.exceptions import OrchestratorException
@@ -65,7 +67,6 @@ class EntityExtractionOrchestrator:
             from app.modules.knowledge_extraction.entity_extraction.safety_extractor import SafetyExtractor
             from app.modules.knowledge_extraction.entity_extraction.quality_extractor import QualityExtractor
             
-            # Register extractors
             self.register_extractor(EquipmentExtractor())
             self.register_extractor(ComponentExtractor())
             self.register_extractor(FailureExtractor())
@@ -138,7 +139,6 @@ class EntityExtractionOrchestrator:
         """
         results = []
         
-        # Filter extractors if specific names provided
         extractors_to_run = self.get_all_extractors()
         if extractor_names:
             extractors_to_run = [
@@ -150,7 +150,6 @@ class EntityExtractionOrchestrator:
             logger.warning("No extractors to run")
             return results
         
-        # Run extractors
         if self.parallel and len(extractors_to_run) > 1:
             results = self._run_parallel(extractors_to_run, context)
         else:
@@ -260,16 +259,13 @@ class EntityExtractionOrchestrator:
         deduplicated = []
         
         for entity in entities:
-            # Create a key based on normalized name and entity type
             key = (entity.normalized_name.lower(), entity.entity_type)
             
             if key not in seen:
                 seen[key] = entity
                 deduplicated.append(entity)
             else:
-                # Keep the entity with higher confidence
                 if entity.confidence_score > seen[key].confidence_score:
-                    # Replace with higher confidence entity
                     idx = deduplicated.index(seen[key])
                     deduplicated[idx] = entity
                     seen[key] = entity
@@ -278,54 +274,66 @@ class EntityExtractionOrchestrator:
         return deduplicated
     
     def normalize_entities(self, entities: List[ExtractedEntity]) -> List[ExtractedEntity]:
-        """Normalize entity names.
-        
-        Args:
-            entities: List of entities to normalize
-            
-        Returns:
-            Normalized list of entities
-        """
         normalized = []
-        
+
         for entity in entities:
-            # Apply normalization from the extractor
-            normalized_name = entity.name  # Extractors should handle normalization
-            entity.normalized_name = normalized_name
+            entity.normalized_name = entity.normalized_name or entity.name.strip()
             normalized.append(entity)
-        
+
         return normalized
-    
-    def extract(self, context: ExtractionContext) -> List[ExtractedEntity]:
-        """Run full extraction pipeline.
-        
-        Args:
-            context: Extraction context
-            
-        Returns:
-            Final list of extracted entities
-        """
+
+    def extract(self, context: ExtractionContext, extractor_names: Optional[List[str]] = None) -> List[ExtractedEntity]:
         start_time = time.time()
-        
+
         logger.info(f"Starting entity extraction for document {context.document_id}")
-        
-        # Run extractors
-        results = self.run_extractors(context)
-        
-        # Merge results
+
+        results = self.run_extractors(context, extractor_names=extractor_names)
+
         entities = self.merge_results(results)
         logger.info(f"Merged {len(entities)} entities from {len(results)} extractors")
-        
-        # Normalize entities
+
         entities = self.normalize_entities(entities)
-        
-        # Deduplicate entities
         entities = self.deduplicate_entities(entities)
-        
+
         extraction_time = time.time() - start_time
         logger.info(f"Entity extraction completed in {extraction_time:.2f}s: {len(entities)} final entities")
-        
+
         return entities
+
+    def run(
+        self,
+        context: ExtractionContext,
+        parallel: Optional[bool] = None,
+        extractor_names: Optional[List[str]] = None
+    ) -> OrchestratorResult:
+        start_time = time.time()
+        original_parallel = self.parallel
+        if parallel is not None:
+            self.parallel = parallel
+
+        try:
+            results = self.run_extractors(context, extractor_names=extractor_names)
+            entities = self.merge_results(results)
+            entities = self.normalize_entities(entities)
+            entities = self.deduplicate_entities(entities)
+            elapsed = max(time.time() - start_time, 1e-6)
+            raw_stats = self.get_extractor_statistics(results)
+
+            return OrchestratorResult(
+                entities=entities,
+                extraction_time_seconds=elapsed,
+                success=raw_stats["failed_extractors"] == 0,
+                statistics=OrchestratorStatistics(
+                    total_extractors=raw_stats["total_extractors"],
+                    successful_extractors=raw_stats["successful_extractors"],
+                    failed_extractors=raw_stats["failed_extractors"],
+                    total_entities=len(entities),
+                    extraction_time_seconds=elapsed,
+                    extractor_details=raw_stats["extractor_details"],
+                ),
+            )
+        finally:
+            self.parallel = original_parallel
     
     def get_extractor_statistics(self, results: List[ExtractionResult]) -> Dict[str, any]:
         """Get statistics about extractor performance.

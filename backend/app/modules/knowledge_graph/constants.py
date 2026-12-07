@@ -2,7 +2,6 @@
 
 from .enums import GraphEntityType, GraphRelationshipType
 
-# Entity labels mapping from MySQL entity types to Neo4j labels
 ENTITY_LABELS = {
     "EQUIPMENT": GraphEntityType.EQUIPMENT,
     "COMPONENT": GraphEntityType.COMPONENT,
@@ -27,7 +26,6 @@ ENTITY_LABELS = {
     "QUALITY": GraphEntityType.QUALITY,
 }
 
-# Relationship types mapping from MySQL to Neo4j
 RELATIONSHIP_TYPES = {
     "HAS_COMPONENT": GraphRelationshipType.HAS_COMPONENT,
     "FAILED_DUE_TO": GraphRelationshipType.FAILED_DUE_TO,
@@ -42,7 +40,6 @@ RELATIONSHIP_TYPES = {
     "RECORDED_IN": GraphRelationshipType.RECORDED_IN,
 }
 
-# Graph configuration
 GRAPH_CONFIG = {
     "default_traversal_depth": 3,
     "max_traversal_depth": 10,
@@ -52,7 +49,6 @@ GRAPH_CONFIG = {
     "retry_delay": 1.0,
 }
 
-# Node properties
 NODE_PROPERTIES = [
     "uuid",
     "entity_id",
@@ -66,7 +62,6 @@ NODE_PROPERTIES = [
     "updated_at",
 ]
 
-# Relationship properties
 RELATIONSHIP_PROPERTIES = [
     "uuid",
     "relationship_id",
@@ -75,7 +70,6 @@ RELATIONSHIP_PROPERTIES = [
     "created_at",
 ]
 
-# Indexes to create
 INDEXES = [
     {"label": "Equipment", "property": "entity_id"},
     {"label": "Equipment", "property": "normalized_name"},
@@ -104,7 +98,6 @@ INDEXES = [
     {"label": "Document", "property": "entity_id"},
 ]
 
-# Constraints to create
 CONSTRAINTS = [
     {"label": "Equipment", "property": "entity_id", "type": "unique"},
     {"label": "Component", "property": "entity_id", "type": "unique"},

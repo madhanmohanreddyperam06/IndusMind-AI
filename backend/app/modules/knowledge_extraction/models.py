@@ -1,5 +1,5 @@
 """SQLAlchemy models for knowledge extraction module."""
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, Float, Text, DateTime, ForeignKey, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.mysql import JSON
@@ -25,10 +25,9 @@ class Entity(Base):
     start_offset = Column(Integer, nullable=True)
     end_offset = Column(Integer, nullable=True)
     entity_metadata = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
-    # Relationships
     aliases = relationship("EntityAlias", back_populates="entity", cascade="all, delete-orphan")
     occurrences = relationship("EntityOccurrence", back_populates="entity", cascade="all, delete-orphan")
     source_relationships = relationship(
@@ -44,6 +43,24 @@ class Entity(Base):
         cascade="all, delete-orphan"
     )
 
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "entity_id": self.entity_id,
+            "entity_type": self.entity_type,
+            "name": self.name,
+            "normalized_name": self.normalized_name,
+            "confidence_score": self.confidence_score,
+            "source_document_id": self.source_document_id,
+            "page_number": self.page_number,
+            "section": self.section,
+            "paragraph": self.paragraph,
+            "start_offset": self.start_offset,
+            "end_offset": self.end_offset,
+            "entity_metadata": self.entity_metadata or {},
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
     def __repr__(self):
         return f"<Entity(entity_id={self.entity_id}, entity_type={self.entity_type}, name={self.name})>"
 
@@ -55,9 +72,8 @@ class EntityAlias(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     entity_id = Column(String(36), ForeignKey("entities.entity_id"), nullable=False, index=True)
     alias = Column(String(500), nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
-    # Relationships
     entity = relationship("Entity", back_populates="aliases")
 
     def __repr__(self):
@@ -77,9 +93,8 @@ class EntityOccurrence(Base):
     start_offset = Column(Integer, nullable=True)
     end_offset = Column(Integer, nullable=True)
     context_text = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
-    # Relationships
     entity = relationship("Entity", back_populates="occurrences")
 
     def __repr__(self):
@@ -100,9 +115,8 @@ class Relationship(Base):
     page_number = Column(Integer, nullable=True)
     paragraph = Column(Integer, nullable=True)
     evidence_text = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
-    # Relationships
     source_entity = relationship(
         "Entity",
         foreign_keys=[source_entity_id],
@@ -114,6 +128,21 @@ class Relationship(Base):
         back_populates="target_relationships"
     )
     evidence = relationship("RelationshipEvidence", back_populates="relationship", cascade="all, delete-orphan")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "relationship_id": self.relationship_id,
+            "source_entity_id": self.source_entity_id,
+            "target_entity_id": self.target_entity_id,
+            "relationship_type": self.relationship_type,
+            "confidence_score": self.confidence_score,
+            "source_document_id": self.source_document_id,
+            "page_number": self.page_number,
+            "paragraph": self.paragraph,
+            "evidence_text": self.evidence_text,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
 
     def __repr__(self):
         return f"<Relationship(relationship_id={self.relationship_id}, type={self.relationship_type})>"
@@ -131,16 +160,14 @@ class RelationshipEvidence(Base):
     sentence = Column(Integer, nullable=True)
     evidence_text = Column(Text, nullable=True)
     confidence_score = Column(Float, default=0.7)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
-    # Relationships
     relationship = relationship("Relationship", back_populates="evidence")
 
     def __repr__(self):
         return f"<RelationshipEvidence(relationship_id={self.relationship_id})>"
 
 
-# Create indexes for better query performance
 Index('idx_entity_type_name', Entity.entity_type, Entity.name)
 Index('idx_entity_document', Entity.source_document_id, Entity.entity_type)
 Index('idx_relationship_type_source_target', Relationship.relationship_type, Relationship.source_entity_id, Relationship.target_entity_id)

@@ -40,17 +40,76 @@ class RetrievalOrchestrator:
             db: Database session
         """
         self.db = db
-        
-        # Initialize components
-        self.query_analyzer = QueryAnalyzer()
-        self.query_expander = QueryExpander(db)
-        self.vector_retriever = VectorRetriever()
-        self.graph_retriever = GraphRetriever()
-        self.keyword_retriever = BM25Retriever(db)
-        self.metadata_retriever = MetadataRetriever(db)
+
+        self._query_analyzer = None
+        self._query_expander = None
+        self._vector_retriever = None
+        self._graph_retriever = None
+        self._keyword_retriever = None
+        self._metadata_retriever = None
         self.evidence_merger = EvidenceMerger()
         self.deduplicator = Deduplicator()
         self.ranking_engine = RankingEngine()
+
+    @property
+    def query_analyzer(self):
+        if self._query_analyzer is None:
+            self._query_analyzer = QueryAnalyzer()
+        return self._query_analyzer
+
+    @query_analyzer.setter
+    def query_analyzer(self, value):
+        self._query_analyzer = value
+
+    @property
+    def query_expander(self):
+        if self._query_expander is None:
+            self._query_expander = QueryExpander(self.db)
+        return self._query_expander
+
+    @query_expander.setter
+    def query_expander(self, value):
+        self._query_expander = value
+
+    @property
+    def vector_retriever(self):
+        if self._vector_retriever is None:
+            self._vector_retriever = VectorRetriever()
+        return self._vector_retriever
+
+    @vector_retriever.setter
+    def vector_retriever(self, value):
+        self._vector_retriever = value
+
+    @property
+    def graph_retriever(self):
+        if self._graph_retriever is None:
+            self._graph_retriever = GraphRetriever()
+        return self._graph_retriever
+
+    @graph_retriever.setter
+    def graph_retriever(self, value):
+        self._graph_retriever = value
+
+    @property
+    def keyword_retriever(self):
+        if self._keyword_retriever is None:
+            self._keyword_retriever = BM25Retriever(self.db)
+        return self._keyword_retriever
+
+    @keyword_retriever.setter
+    def keyword_retriever(self, value):
+        self._keyword_retriever = value
+
+    @property
+    def metadata_retriever(self):
+        if self._metadata_retriever is None:
+            self._metadata_retriever = MetadataRetriever(self.db)
+        return self._metadata_retriever
+
+    @metadata_retriever.setter
+    def metadata_retriever(self, value):
+        self._metadata_retriever = value
     
     def orchestrate(self, request: RetrievalRequest) -> RetrievalResponse:
         """Orchestrate hybrid retrieval from multiple sources.
@@ -70,7 +129,6 @@ class RetrievalOrchestrator:
         try:
             query = request.query
             
-            # Step 1: Query Analysis (if not skipped)
             query_analysis = None
             if not request.skip_analysis:
                 analysis_start = time.time()
@@ -81,7 +139,6 @@ class RetrievalOrchestrator:
                 query_analysis = analysis_response.analysis
                 retrieval_times['query_analysis'] = (time.time() - analysis_start) * 1000
             
-            # Step 2: Query Expansion (if not skipped)
             query_expansion = None
             expanded_query = query
             if not request.skip_expansion:
@@ -94,13 +151,11 @@ class RetrievalOrchestrator:
                 expanded_query = query_expansion.expanded_query
                 retrieval_times['query_expansion'] = (time.time() - expansion_start) * 1000
             
-            # Step 3: Parallel Retrieval from multiple sources
             evidence_sets = []
             enabled_sources = request.enable_sources or [EvidenceSource.VECTOR, EvidenceSource.GRAPH, EvidenceSource.KEYWORD]
             
             config = request.config or self._get_default_config()
             
-            # Run retrievals in parallel
             retrieval_results = self._run_parallel_retrieval(
                 expanded_query,
                 enabled_sources,
@@ -111,17 +166,14 @@ class RetrievalOrchestrator:
             evidence_sets = retrieval_results['evidence_sets']
             retrieval_times.update(retrieval_results['times'])
             
-            # Step 4: Evidence Merger
             merge_start = time.time()
             merged_evidence = self.evidence_merger.merge(evidence_sets)
             retrieval_times['merge'] = (time.time() - merge_start) * 1000
             
-            # Step 5: Deduplication
             dedup_start = time.time()
             deduplicated_evidence = self.deduplicator.deduplicate(merged_evidence)
             retrieval_times['deduplication'] = (time.time() - dedup_start) * 1000
             
-            # Step 6: Ranking
             ranking_start = time.time()
             ranked_evidence = self.ranking_engine.rank(
                 deduplicated_evidence,
@@ -131,14 +183,11 @@ class RetrievalOrchestrator:
             )
             retrieval_times['ranking'] = (time.time() - ranking_start) * 1000
             
-            # Calculate total time
             total_time_ms = (time.time() - total_start_time) * 1000
             retrieval_times['total'] = total_time_ms
             
-            # Determine overall status
             status = self._determine_status(evidence_sets)
             
-            # Build response
             response = RetrievalResponse(
                 query=query,
                 query_analysis=query_analysis,
@@ -213,7 +262,6 @@ class RetrievalOrchestrator:
         evidence_sets = []
         times = {}
         
-        # Prepare retrieval tasks
         tasks = []
         
         if EvidenceSource.VECTOR in enabled_sources:
@@ -228,7 +276,6 @@ class RetrievalOrchestrator:
         if EvidenceSource.METADATA in enabled_sources:
             tasks.append(('metadata', self._retrieve_metadata, query, config, query_analysis))
         
-        # Run tasks sequentially (can be converted to async for true parallelism)
         for source_name, retriever_func, *args in tasks:
             try:
                 start_time = time.time()
@@ -238,10 +285,9 @@ class RetrievalOrchestrator:
             except Exception as e:
                 logger.error(f"{source_name} retrieval failed: {e}")
                 times[source_name] = 0
-                # Create failed evidence set
                 from app.modules.hybrid_retrieval.schemas import EvidenceSet, RetrievalStatus
                 failed_set = EvidenceSet(
-                    source=EvidenceSource(source_name.upper()),
+                    source=EvidenceSource(source_name.lower()),
                     evidence_items=[],
                     total_count=0,
                     retrieval_time_ms=0,
@@ -268,7 +314,6 @@ class RetrievalOrchestrator:
         """
         filters = {}
         
-        # Apply filters from query analysis if available
         if query_analysis:
             if query_analysis.detected_equipment:
                 filters['equipment'] = query_analysis.detected_equipment[0]
@@ -295,7 +340,6 @@ class RetrievalOrchestrator:
         Returns:
             Evidence set
         """
-        # Use detected entities from query analysis
         if query_analysis and query_analysis.detected_entities:
             entity_ids = [e.entity_id for e in query_analysis.detected_entities if e.entity_id]
             if entity_ids:
@@ -305,7 +349,6 @@ class RetrievalOrchestrator:
                     node_limit=config.graph_node_limit
                 )
         
-        # If no entities, return empty set
         from app.modules.hybrid_retrieval.schemas import EvidenceSet, RetrievalStatus
         return EvidenceSet(
             source=EvidenceSource.GRAPH,

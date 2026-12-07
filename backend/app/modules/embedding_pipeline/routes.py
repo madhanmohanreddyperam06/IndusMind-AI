@@ -43,10 +43,6 @@ logger = setup_logging()
 router = APIRouter(prefix="/api/v1/embeddings", tags=["embeddings"])
 
 
-# ============================================================================
-# Health Check
-# ============================================================================
-
 @router.get("/health", response_model=HealthCheckResponse)
 async def get_health(db: Session = Depends(get_db)):
     """Get embedding pipeline health status."""
@@ -57,10 +53,6 @@ async def get_health(db: Session = Depends(get_db)):
         logger.error(f"Error checking health: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Chunking
-# ============================================================================
 
 @router.post("/chunk", response_model=ChunkingResponse)
 async def chunk_document(request: ChunkingRequest, db: Session = Depends(get_db)):
@@ -74,10 +66,6 @@ async def chunk_document(request: ChunkingRequest, db: Session = Depends(get_db)
         logger.error(f"Error chunking document: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Embedding Generation
-# ============================================================================
 
 @router.post("/generate", response_model=EmbeddingResponse)
 async def generate_embedding(request: EmbeddingRequest, db: Session = Depends(get_db)):
@@ -115,10 +103,6 @@ async def get_model_info(db: Session = Depends(get_db)):
         logger.error(f"Error getting model info: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Collection Management
-# ============================================================================
 
 @router.post("/collections", response_model=CollectionResponse)
 async def create_collection(request: CollectionCreateRequest, db: Session = Depends(get_db)):
@@ -159,10 +143,6 @@ async def delete_collection(collection_name: str, db: Session = Depends(get_db))
         logger.error(f"Error deleting collection: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Synchronization / Indexing
-# ============================================================================
 
 @router.post("/index/document/{document_id}", response_model=IndexResponse)
 async def index_document(document_id: str, force_reindex: bool = False, background: bool = False, db: Session = Depends(get_db)):
@@ -242,10 +222,6 @@ async def get_all_sync_status(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ============================================================================
-# Search
-# ============================================================================
-
 @router.post("/search", response_model=SearchResponse)
 async def search(request: SearchRequest, db: Session = Depends(get_db)):
     """Perform semantic search."""
@@ -272,10 +248,6 @@ async def recommend(request: RecommendRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ============================================================================
-# Statistics
-# ============================================================================
-
 @router.get("/statistics", response_model=EmbeddingStatistics)
 async def get_statistics(db: Session = Depends(get_db)):
     """Get embedding pipeline statistics."""
@@ -288,10 +260,6 @@ async def get_statistics(db: Session = Depends(get_db)):
         logger.error(f"Error getting statistics: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-
-# ============================================================================
-# Utility
-# ============================================================================
 
 @router.delete("/clear")
 async def clear_all_vectors(db: Session = Depends(get_db)):

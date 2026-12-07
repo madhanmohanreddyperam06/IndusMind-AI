@@ -25,7 +25,6 @@ class DocumentNormalizer:
             NormalizationException: If normalization fails
         """
         try:
-            # Ensure all required fields are present
             normalized = CanonicalDocument(
                 id=parsed_document.id or str(uuid.uuid4()),
                 document_id=parsed_document.document_id,
@@ -207,7 +206,6 @@ class DocumentNormalizer:
         if statistics:
             return statistics
         
-        # Calculate statistics if not provided
         word_count = len(document.raw_text.split()) if document.raw_text else 0
         character_count = len(document.raw_text) if document.raw_text else 0
         
@@ -232,14 +230,12 @@ class DocumentNormalizer:
         """
         text_parts = []
         
-        # Add sections
         for section in document.sections:
             if section.title:
                 text_parts.append(f"# {section.title}\n")
             if section.content:
                 text_parts.append(f"{section.content}\n")
         
-        # Add paragraphs not in sections
         processed_paragraph_ids = set()
         for section in document.sections:
             processed_paragraph_ids.update(section.paragraph_ids)

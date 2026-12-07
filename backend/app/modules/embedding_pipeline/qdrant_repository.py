@@ -1,12 +1,24 @@
 """Qdrant repository for vector storage and retrieval."""
 
-from typing import List, Dict, Any, Optional, Tuple
-from qdrant_client import QdrantClient
-from qdrant_client.models import (
-    Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue,
-    MatchAny, MatchText, SearchRequest, FilterSelector, UpdateStatus
-)
-from qdrant_client.http.exceptions import UnexpectedResponse
+from __future__ import annotations
+
+from typing import List, Dict, Any, Optional, Tuple, TYPE_CHECKING
+if TYPE_CHECKING:
+    from qdrant_client import QdrantClient
+    from qdrant_client.models import Filter
+
+try:
+    from qdrant_client import QdrantClient
+    from qdrant_client.models import (
+        Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue,
+        MatchAny, MatchText, SearchRequest, FilterSelector, UpdateStatus
+    )
+    from qdrant_client.http.exceptions import UnexpectedResponse
+except Exception:
+    QdrantClient = Any
+    Distance = VectorParams = PointStruct = Filter = FieldCondition = None
+    MatchValue = MatchAny = MatchText = SearchRequest = FilterSelector = UpdateStatus = None
+    UnexpectedResponse = Exception
 from app.config.qdrant import get_qdrant
 from app.config.settings import settings
 from app.modules.embedding_pipeline.exceptions import (
@@ -46,9 +58,6 @@ class QdrantRepository:
             logger.error(f"Failed to connect to Qdrant: {e}")
             raise QdrantConnectionError(str(e), settings.qdrant_url)
     
-    # ============================================================================
-    # Collection Management
-    # ============================================================================
     
     def create_collection(self, recreate: bool = False) -> bool:
         """Create a new collection for document embeddings.
@@ -63,7 +72,6 @@ class QdrantRepository:
             VectorStorageError: If collection creation fails
         """
         try:
-            # Check if collection exists
             if self.collection_exists():
                 if recreate:
                     logger.info(f"Recreating collection: {self.collection_name}")
@@ -72,7 +80,6 @@ class QdrantRepository:
                     logger.info(f"Collection already exists: {self.collection_name}")
                     return True
             
-            # Create collection
             self.client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(
@@ -152,7 +159,7 @@ class QdrantRepository:
                 "indexed_vector_count": info.indexed_vector_count,
                 "status": info.status,
                 "optimizer_status": info.optimizer_status,
-                "config": info.config.params.dict()
+                "config": info.config.params.model_dump()
             }
             
         except CollectionNotFoundError:
@@ -161,9 +168,6 @@ class QdrantRepository:
             logger.error(f"Error getting collection info: {e}")
             raise VectorStorageError(f"Failed to get collection info: {str(e)}", self.collection_name)
     
-    # ============================================================================
-    # Vector Operations
-    # ============================================================================
     
     def upsert_vectors(
         self,
@@ -188,12 +192,10 @@ class QdrantRepository:
             if not self.collection_exists():
                 self.create_collection()
             
-            # Generate IDs if not provided
             if ids is None:
                 import uuid
                 ids = [str(uuid.uuid4()) for _ in range(len(vectors))]
             
-            # Create points
             points = [
                 PointStruct(
                     id=ids[i],
@@ -203,7 +205,6 @@ class QdrantRepository:
                 for i in range(len(vectors))
             ]
             
-            # Upsert in batches
             batch_size = 100
             for i in range(0, len(points), batch_size):
                 batch = points[i:i + batch_size]
@@ -343,9 +344,6 @@ class QdrantRepository:
         )
         return self.delete_vectors_by_filter(filter)
     
-    # ============================================================================
-    # Search Operations
-    # ============================================================================
     
     def search(
         self,
@@ -383,11 +381,9 @@ class QdrantRepository:
             
             results = self.client.search(**search_params)
             
-            # Filter by score threshold
             if score_threshold:
                 results = [r for r in results if r.score >= score_threshold]
             
-            # Format results
             formatted_results = []
             for result in results:
                 formatted_results.append({
@@ -442,7 +438,6 @@ class QdrantRepository:
             
             results = self.client.search_batch(**search_params)
             
-            # Format results
             formatted_results = []
             for query_results in results:
                 query_formatted = []
@@ -504,7 +499,6 @@ class QdrantRepository:
             
             results = self.client.recommend(**recommend_params)
             
-            # Format results
             formatted_results = []
             for result in results:
                 formatted_results.append({
@@ -523,9 +517,6 @@ class QdrantRepository:
             logger.error(f"Error in recommendation: {e}")
             raise VectorStorageError(f"Failed to recommend: {str(e)}", self.collection_name)
     
-    # ============================================================================
-    # Point Operations
-    # ============================================================================
     
     def get_point(self, point_id: str) -> Optional[Dict[str, Any]]:
         """Get a point by ID.
@@ -606,9 +597,6 @@ class QdrantRepository:
             logger.error(f"Error scrolling: {e}")
             return [], None
     
-    # ============================================================================
-    # Statistics
-    # ============================================================================
     
     def count_points(self, filter: Filter = None) -> int:
         """Count points in the collection.
@@ -625,6 +613,8 @@ class QdrantRepository:
             
             count_params = {"collection_name": self.collection_name}
             if filter:
+                if isinstance(filter, dict):
+                    filter = Filter(**filter)
                 count_params["query_filter"] = FilterSelector(filter=filter)
             
             count = self.client.count(**count_params)

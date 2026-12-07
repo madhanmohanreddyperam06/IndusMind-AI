@@ -32,11 +32,10 @@ class QueryAnalyzer:
     
     def __init__(self):
         """Initialize query analyzer."""
-        # Industrial terminology patterns
         self.equipment_patterns = [
             r'\b(pump|valve|motor|compressor|turbine|boiler|reactor|exchanger|filter|sensor|actuator)\b',
-            r'\b(p-\d+|v-\d+|m-\d+|c-\d+)\b',  # Equipment IDs like P-101, V-202
-            r'\b(pump-\d+|valve-\d+|motor-\d+)\b'  # Named equipment
+            r'\b(p-\d+|v-\d+|m-\d+|c-\d+)\b',
+            r'\b(pump-\d+|valve-\d+|motor-\d+)\b'
         ]
         
         self.component_patterns = [
@@ -49,8 +48,8 @@ class QueryAnalyzer:
         ]
         
         self.date_patterns = [
-            r'\b(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b',  # MM/DD/YYYY or MM-DD-YYYY
-            r'\b(\d{4}[/-]\d{1,2}[/-]\d{1,2})\b',  # YYYY-MM-DD
+            r'\b(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b',
+            r'\b(\d{4}[/-]\d{1,2}[/-]\d{1,2})\b',
             r'\b(january|february|march|april|may|june|july|august|september|october|november|december)\b',
             r'\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b'
         ]
@@ -65,10 +64,9 @@ class QueryAnalyzer:
             r'\b(department|division|unit|team)\b'
         ]
         
-        # Question type keywords
         self.question_type_keywords = {
-            QUESTION_TYPE_MAINTENANCE: ['maintenance', 'repair', 'service', 'overhaul', 'fix'],
-            QUESTION_TYPE_FAILURE_ANALYSIS: ['failure', 'broke', 'broken', 'malfunction', 'fault', 'error'],
+            QUESTION_TYPE_MAINTENANCE: ['maintain', 'maintaining', 'maintenance', 'repair', 'service', 'overhaul', 'fix'],
+            QUESTION_TYPE_FAILURE_ANALYSIS: ['fail', 'failed', 'failing', 'failure', 'broke', 'broken', 'malfunction', 'fault', 'error'],
             QUESTION_TYPE_INSPECTION: ['inspect', 'check', 'examine', 'audit', 'review'],
             QUESTION_TYPE_COMPLIANCE: ['compliance', 'regulation', 'standard', 'certify', 'certified'],
             QUESTION_TYPE_EQUIPMENT_INFO: ['what is', 'describe', 'specification', 'capacity', 'rating'],
@@ -77,15 +75,14 @@ class QueryAnalyzer:
             QUESTION_TYPE_ROOT_CAUSE_ANALYSIS: ['why', 'cause', 'reason', 'root cause', 'origin']
         }
         
-        # Intent keywords
         self.intent_keywords = {
-            IntentType.INFORMATION: ['what', 'how', 'describe', 'explain', 'tell me'],
             IntentType.TROUBLESHOOTING: ['problem', 'issue', 'troubleshoot', 'diagnose', 'fix'],
             IntentType.PROCEDURE: ['how to', 'procedure', 'steps', 'process', 'method'],
             IntentType.STATUS: ['status', 'current', 'now', 'is it'],
             IntentType.HISTORY: ['history', 'past', 'previous', 'before', 'last'],
             IntentType.COMPARISON: ['compare', 'difference', 'versus', 'vs', 'better'],
-            IntentType.ANALYSIS: ['analyze', 'evaluate', 'assess', 'review']
+            IntentType.ANALYSIS: ['analyze', 'evaluate', 'assess', 'review'],
+            IntentType.INFORMATION: ['what', 'how', 'describe', 'explain', 'tell me'],
         }
     
     def analyze(self, request: QueryAnalysisRequest) -> QueryAnalysisResponse:
@@ -108,7 +105,6 @@ class QueryAnalyzer:
             if not query:
                 raise QueryAnalysisException("Query cannot be empty", query)
             
-            # Detect entities and keywords
             detected_entities = self._detect_entities(query)
             detected_equipment = self._extract_equipment(query)
             detected_components = self._extract_components(query)
@@ -119,13 +115,10 @@ class QueryAnalyzer:
             detected_departments = self._extract_departments(query)
             keywords = self._extract_keywords(query)
             
-            # Classify question type
             question_type = self._classify_question_type(query)
             
-            # Detect intent
             intent = self._detect_intent(query)
             
-            # Calculate confidence
             confidence = self._calculate_confidence(
                 query,
                 detected_entities,
@@ -175,7 +168,6 @@ class QueryAnalyzer:
         entities = []
         query_lower = query.lower()
         
-        # Check for equipment patterns
         for pattern in self.equipment_patterns:
             matches = re.finditer(pattern, query_lower)
             for match in matches:
@@ -189,7 +181,6 @@ class QueryAnalyzer:
                 )
                 entities.append(entity)
         
-        # Check for component patterns
         for pattern in self.component_patterns:
             matches = re.finditer(pattern, query_lower)
             for match in matches:
@@ -290,7 +281,7 @@ class QueryAnalyzer:
         query_lower = query.lower()
         
         for pattern in self.regulation_patterns:
-            matches = re.findall(pattern, query_lower)
+            matches = re.findall(pattern, query_lower, re.IGNORECASE)
             regulations.extend(matches)
         
         return list(set(regulations))
@@ -307,9 +298,8 @@ class QueryAnalyzer:
         standards = []
         query_lower = query.lower()
         
-        # Standards are often mentioned with regulation patterns
         for pattern in self.regulation_patterns:
-            matches = re.findall(pattern, query_lower)
+            matches = re.findall(pattern, query_lower, re.IGNORECASE)
             standards.extend(matches)
         
         return list(set(standards))
@@ -341,7 +331,6 @@ class QueryAnalyzer:
         Returns:
             List of keywords
         """
-        # Remove common stop words
         stop_words = {
             'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
             'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could',
@@ -353,7 +342,6 @@ class QueryAnalyzer:
             'under', 'again', 'further', 'then', 'once'
         }
         
-        # Tokenize and filter
         words = re.findall(r'\b[a-zA-Z]+\b', query.lower())
         keywords = [word for word in words if word not in stop_words and len(word) > 2]
         
@@ -371,12 +359,10 @@ class QueryAnalyzer:
         query_lower = query.lower()
         scores = {}
         
-        # Score each question type based on keyword matches
         for qtype, keywords in self.question_type_keywords.items():
             score = sum(1 for keyword in keywords if keyword in query_lower)
             scores[qtype] = score
         
-        # Return the type with highest score
         if scores:
             max_score = max(scores.values())
             if max_score > 0:
@@ -398,18 +384,16 @@ class QueryAnalyzer:
         query_lower = query.lower()
         scores = {}
         
-        # Score each intent based on keyword matches
         for intent, keywords in self.intent_keywords.items():
             score = sum(1 for keyword in keywords if keyword in query_lower)
             scores[intent] = score
         
-        # Return the intent with highest score
         if scores:
             max_score = max(scores.values())
             if max_score > 0:
                 for intent, score in scores.items():
                     if score == max_score:
-                        return Intent(intent)
+                        return IntentType(intent)
         
         return IntentType.INFORMATION
     
@@ -431,19 +415,15 @@ class QueryAnalyzer:
         Returns:
             Confidence score (0-1)
         """
-        confidence = 0.5  # Base confidence
+        confidence = 0.5
         
-        # Increase confidence based on detected entities
         if detected_entities:
             confidence += 0.2 * min(len(detected_entities) / 3, 1.0)
         
-        # Increase confidence if question type is not general
         if question_type != QuestionType(QUESTION_TYPE_GENERAL):
             confidence += 0.15
         
-        # Increase confidence if query length is reasonable
         if 10 <= len(query.split()) <= 50:
             confidence += 0.1
         
-        # Cap at 1.0
         return min(confidence, 1.0)

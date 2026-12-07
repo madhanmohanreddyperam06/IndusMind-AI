@@ -89,7 +89,7 @@ class TestContextFormatter:
     
     def test_truncate_to_tokens(self, formatter):
         """Test context truncation."""
-        long_text = "This is a test. " * 1000  # Create long text
+        long_text = "This is a test. " * 1000
         
         truncated = formatter._truncate_to_tokens(long_text, max_tokens=100)
         

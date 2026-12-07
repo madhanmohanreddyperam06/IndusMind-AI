@@ -3,7 +3,7 @@ from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from app.modules.knowledge_extraction.models import (
     Entity,
     EntityAlias,
@@ -34,9 +34,6 @@ class KnowledgeExtractionRepository:
         """
         self.db = db
     
-    # ============================================================================
-    # Entity Operations
-    # ============================================================================
     
     def create_entity(self, entity_data: EntityCreate) -> Entity:
         """Create a new entity.
@@ -101,23 +98,32 @@ class KnowledgeExtractionRepository:
     def get_entities_by_type(
         self,
         entity_type: EntityType,
-        document_id: Optional[str] = None
+        document_id: Optional[str] = None,
+        limit: Optional[int] = None
     ) -> List[Entity]:
-        """Get entities by type.
-        
-        Args:
-            entity_type: Entity type
-            document_id: Optional document ID filter
-            
-        Returns:
-            List of entities
-        """
         query = self.db.query(Entity).filter(Entity.entity_type == entity_type)
-        
+
         if document_id:
             query = query.filter(Entity.source_document_id == document_id)
-        
+
+        if limit is not None:
+            query = query.limit(limit)
+
         return query.all()
+
+    def search_entities(self, query_text: str, limit: int = 20) -> List[Entity]:
+        return self.db.query(Entity).filter(
+            or_(
+                Entity.normalized_name.ilike(f"%{query_text}%"),
+                Entity.name.ilike(f"%{query_text}%"),
+            )
+        ).limit(limit).all()
+
+    def get_all_entities(self) -> List[Entity]:
+        return self.db.query(Entity).all()
+
+    def get_all_relationships(self) -> List[Relationship]:
+        return self.db.query(Relationship).all()
     
     def update_entity(self, entity_id: str, update_data: EntityUpdate) -> Optional[Entity]:
         """Update an entity.
@@ -137,7 +143,7 @@ class KnowledgeExtractionRepository:
         for field, value in update_dict.items():
             setattr(entity, field, value)
         
-        entity.updated_at = datetime.utcnow()
+        entity.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(entity)
         return entity
@@ -174,9 +180,6 @@ class KnowledgeExtractionRepository:
         self.db.commit()
         return count
     
-    # ============================================================================
-    # Entity Alias Operations
-    # ============================================================================
     
     def create_entity_alias(self, alias_data: EntityAliasCreate) -> EntityAlias:
         """Create an entity alias.
@@ -221,9 +224,6 @@ class KnowledgeExtractionRepository:
         self.db.commit()
         return count
     
-    # ============================================================================
-    # Entity Occurrence Operations
-    # ============================================================================
     
     def create_entity_occurrence(self, occurrence_data: EntityOccurrenceCreate) -> EntityOccurrence:
         """Create an entity occurrence.
@@ -281,9 +281,6 @@ class KnowledgeExtractionRepository:
         self.db.commit()
         return count
     
-    # ============================================================================
-    # Relationship Operations
-    # ============================================================================
     
     def create_relationship(self, relationship_data: RelationshipCreate) -> Relationship:
         """Create a new relationship.
@@ -423,9 +420,6 @@ class KnowledgeExtractionRepository:
         self.db.commit()
         return count
     
-    # ============================================================================
-    # Relationship Evidence Operations
-    # ============================================================================
     
     def create_relationship_evidence(self, evidence_data: RelationshipEvidenceCreate) -> RelationshipEvidence:
         """Create relationship evidence.
@@ -470,9 +464,6 @@ class KnowledgeExtractionRepository:
         self.db.commit()
         return count
     
-    # ============================================================================
-    # Statistics Operations
-    # ============================================================================
     
     def get_entity_statistics(self, document_id: str) -> Dict[str, Any]:
         """Get entity statistics for a document.
@@ -485,13 +476,11 @@ class KnowledgeExtractionRepository:
         """
         entities = self.get_entities_by_document(document_id)
         
-        # Count by type
         type_counts = {}
         for entity in entities:
             entity_type = entity.entity_type
             type_counts[entity_type] = type_counts.get(entity_type, 0) + 1
         
-        # Confidence distribution
         confidence_distribution = {"high": 0, "medium": 0, "low": 0}
         for entity in entities:
             if entity.confidence_score >= 0.8:
@@ -519,13 +508,11 @@ class KnowledgeExtractionRepository:
         """
         relationships = self.get_relationships_by_document(document_id)
         
-        # Count by type
         type_counts = {}
         for rel in relationships:
             rel_type = rel.relationship_type
             type_counts[rel_type] = type_counts.get(rel_type, 0) + 1
         
-        # Confidence distribution
         confidence_distribution = {"high": 0, "medium": 0, "low": 0}
         for rel in relationships:
             if rel.confidence_score >= 0.8:

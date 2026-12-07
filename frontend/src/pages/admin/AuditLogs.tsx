@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiService, AuditLog } from '../../services/api';
 
 const AdminAuditLogs: React.FC = () => {
@@ -7,7 +7,7 @@ const AdminAuditLogs: React.FC = () => {
   const [actionFilter, setActionFilter] = useState('');
   const [resultFilter, setResultFilter] = useState('');
 
-  const loadLogs = async () => {
+  const loadLogs = useCallback(async () => {
     try {
       setLoading(true);
       const auditEntries = await apiService.getAuditLogs({
@@ -20,11 +20,11 @@ const AdminAuditLogs: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [actionFilter, resultFilter]);
 
   useEffect(() => {
     loadLogs();
-  }, [actionFilter, resultFilter]);
+  }, [loadLogs]);
 
   return (
     <div className="space-y-6">
@@ -35,7 +35,6 @@ const AdminAuditLogs: React.FC = () => {
         </p>
       </div>
 
-      {/* Filters */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col sm:flex-row gap-4">
         <input
           type="text"
@@ -57,7 +56,6 @@ const AdminAuditLogs: React.FC = () => {
         </select>
       </div>
 
-      {/* Logs Table */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-gray-500">Loading audit logs...</div>

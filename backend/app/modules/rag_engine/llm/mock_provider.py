@@ -25,7 +25,7 @@ class MockProvider(LLMProvider):
     
     async def initialize(self) -> None:
         """Initialize mock provider."""
-        await asyncio.sleep(0.1)  # Simulate initialization delay
+        await asyncio.sleep(0.1)
         self._is_initialized = True
     
     async def generate_answer(
@@ -46,13 +46,10 @@ class MockProvider(LLMProvider):
         config = self._validate_config(config)
         self._call_count += 1
         
-        # Simulate processing time
         await asyncio.sleep(0.5)
         
-        # Generate mock response
         mock_response = self._generate_mock_response(prompt)
         
-        # Estimate tokens (rough approximation: 4 chars per token)
         prompt_tokens = len(prompt) // 4
         completion_tokens = len(mock_response) // 4
         
@@ -92,7 +89,7 @@ class MockProvider(LLMProvider):
         
         for i in range(0, len(mock_response), chunk_size):
             chunk = mock_response[i:i + chunk_size]
-            await asyncio.sleep(0.05)  # Simulate streaming delay
+            await asyncio.sleep(0.05)
             yield chunk
     
     async def summarize(
@@ -152,7 +149,6 @@ class MockProvider(LLMProvider):
         
         await asyncio.sleep(0.4)
         
-        # Generate mock structured data based on schema
         result = {}
         
         if "properties" in schema_definition:
@@ -223,6 +219,5 @@ class MockProvider(LLMProvider):
             "Real responses would be more detailed and contextually relevant."
         ]
         
-        # Select response based on prompt length
         index = len(prompt) % len(responses)
         return responses[index]

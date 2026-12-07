@@ -1,4 +1,5 @@
-const API_BASE_URL = 'http://localhost:8000/api/v1';
+export const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
 export interface Role {
   id: number;
@@ -95,7 +96,6 @@ class ApiService {
     return response.json();
   }
 
-  // Auth Endpoints
   async register(data: RegisterData): Promise<User> {
     return this.request<User>('/auth/register', {
       method: 'POST',
@@ -126,7 +126,6 @@ class ApiService {
     return this.request<User>('/auth/me', { headers });
   }
 
-  // Admin User Endpoints
   async getUsers(params?: { search?: string; role?: string; is_active?: boolean }): Promise<User[]> {
     const query = new URLSearchParams();
     if (params?.search) query.append('search', params.search);
@@ -155,7 +154,6 @@ class ApiService {
     });
   }
 
-  // Role & Permission Endpoints
   async getRoles(): Promise<Role[]> {
     return this.request<Role[]>('/roles');
   }
@@ -176,7 +174,6 @@ class ApiService {
     return this.request<Permission[]>(`/permissions${query}`);
   }
 
-  // Audit Logs Endpoint
   async getAuditLogs(params?: { action?: string; result?: string }): Promise<AuditLog[]> {
     const query = new URLSearchParams();
     if (params?.action) query.append('action', params.action);

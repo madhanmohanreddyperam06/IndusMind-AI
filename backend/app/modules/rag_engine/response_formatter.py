@@ -2,6 +2,11 @@
 
 from typing import Dict, Any, List
 from app.core.logging import setup_logging
+from app.modules.rag_engine.constants import (
+    get_context_chunks,
+    get_context_entities,
+    get_context_relationships,
+)
 from app.modules.rag_engine.exceptions import ResponseFormatException
 from app.modules.rag_engine.schemas import (
     GenerationResponse,
@@ -43,19 +48,14 @@ class ResponseFormatter:
             Formatted GenerationResponse
         """
         try:
-            # Generate summary
             summary = self._generate_summary(answer)
             
-            # Extract supporting documents
             supporting_documents = self._extract_supporting_documents(citations)
             
-            # Extract related entities
-            related_entities = context_package.get('entities', [])[:10]
+            related_entities = get_context_entities(context_package)[:10]
             
-            # Extract related relationships
-            related_relationships = context_package.get('relationships', [])[:10]
+            related_relationships = get_context_relationships(context_package)[:10]
             
-            # Generate follow-up questions
             follow_up_questions = self._generate_follow_up_questions(
                 context_package.get('question', ''),
                 context_package
@@ -91,14 +91,11 @@ class ResponseFormatter:
         if not answer:
             return ""
         
-        # Simple extractive summarization
         sentences = answer.split('. ')
         
-        # Take first 2-3 sentences
         summary_sentences = sentences[:3]
         summary = '. '.join(summary_sentences)
         
-        # Truncate if too long
         if len(summary) > max_length:
             summary = summary[:max_length - 3] + "..."
         
@@ -135,7 +132,6 @@ class ResponseFormatter:
         """
         follow_ups = []
         
-        # Generate based on entities
         entities = context_package.get('entities', [])[:5]
         for entity in entities[:3]:
             entity_name = entity.get('name', '')
@@ -143,7 +139,6 @@ class ResponseFormatter:
             if entity_name:
                 follow_ups.append(f"What is the role of {entity_name} in this context?")
         
-        # Generate based on relationships
         relationships = context_package.get('relationships', [])[:3]
         for rel in relationships[:2]:
             source = rel.get('source', '')
@@ -152,12 +147,11 @@ class ResponseFormatter:
             if source and target:
                 follow_ups.append(f"How does {source} relate to {target}?")
         
-        # Generic follow-ups
         if len(follow_ups) < 3:
             follow_ups.append("Can you provide more details about the key factors?")
             follow_ups.append("What are the implications of these findings?")
         
-        return follow_ups[:5]  # Limit to 5 questions
+        return follow_ups[:5]
     
     def format_error_response(
         self,
@@ -245,10 +239,10 @@ class ResponseFormatter:
             "processing_steps": processing_steps,
             "errors": errors,
             "context_summary": {
-                "chunks_count": len(context_package.get('retrieved_chunks', [])),
-                "entities_count": len(context_package.get('entities', [])),
-                "relationships_count": len(context_package.get('relationships', [])),
-                "has_graph": 'graph_context' in context_package
+                "chunks_count": len(get_context_chunks(context_package)),
+                "entities_count": len(get_context_entities(context_package)),
+                "relationships_count": len(get_context_relationships(context_package)),
+                "has_graph": bool(context_package.get('graph_context'))
             }
         }
     

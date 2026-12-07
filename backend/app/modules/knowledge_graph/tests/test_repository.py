@@ -2,7 +2,7 @@
 
 import pytest
 from unittest.mock import Mock, MagicMock, patch
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import uuid4
 from app.modules.knowledge_graph.repository import GraphRepository
 from app.modules.knowledge_graph.schemas import (
@@ -21,9 +21,8 @@ from app.modules.knowledge_graph.exceptions import (
 
 @pytest.fixture
 def mock_driver():
-    """Mock Neo4j driver."""
-    driver = Mock()
-    session = Mock()
+    driver = MagicMock()
+    session = MagicMock()
     driver.session.return_value.__enter__.return_value = session
     driver.session.return_value.__exit__.return_value = None
     return driver
@@ -68,27 +67,26 @@ class TestGraphRepository:
     
     def test_create_node(self, repository, mock_driver, sample_node_data):
         """Test creating a new node."""
-        # Mock the session and result
         session = mock_driver.session.return_value.__enter__.return_value
         result = Mock()
         result.single.return_value = Mock()
         result.single.return_value.__getitem__ = Mock(side_effect=lambda x: {
-            "uuid": sample_node_data.uuid,
-            "entity_id": sample_node_data.entity_id,
-            "entity_type": sample_node_data.entity_type,
-            "normalized_name": sample_node_data.normalized_name,
-            "original_name": sample_node_data.original_name,
-            "confidence_score": sample_node_data.confidence_score,
-            "extraction_method": sample_node_data.extraction_method,
-            "metadata": sample_node_data.metadata,
-            "created_at": datetime.utcnow()
+            "n": {
+                "uuid": sample_node_data.uuid,
+                "entity_id": sample_node_data.entity_id,
+                "entity_type": sample_node_data.entity_type,
+                "normalized_name": sample_node_data.normalized_name,
+                "original_name": sample_node_data.original_name,
+                "confidence_score": sample_node_data.confidence_score,
+                "extraction_method": sample_node_data.extraction_method,
+                "metadata": sample_node_data.metadata,
+                "created_at": datetime.now(timezone.utc)
+            }
         }.get(x))
         session.run.return_value = result
         
-        # Create node
         node = repository.create_node(sample_node_data)
         
-        # Verify
         assert node is not None
         assert node.entity_id == sample_node_data.entity_id
         assert node.entity_type == sample_node_data.entity_type
@@ -100,15 +98,17 @@ class TestGraphRepository:
         result = Mock()
         result.single.return_value = Mock()
         result.single.return_value.__getitem__ = Mock(side_effect=lambda x: {
-            "uuid": sample_node_data.uuid,
-            "entity_id": sample_node_data.entity_id,
-            "entity_type": sample_node_data.entity_type,
-            "normalized_name": sample_node_data.normalized_name,
-            "original_name": sample_node_data.original_name,
-            "confidence_score": sample_node_data.confidence_score,
-            "extraction_method": sample_node_data.extraction_method,
-            "metadata": sample_node_data.metadata,
-            "created_at": datetime.utcnow()
+            "n": {
+                "uuid": sample_node_data.uuid,
+                "entity_id": sample_node_data.entity_id,
+                "entity_type": sample_node_data.entity_type,
+                "normalized_name": sample_node_data.normalized_name,
+                "original_name": sample_node_data.original_name,
+                "confidence_score": sample_node_data.confidence_score,
+                "extraction_method": sample_node_data.extraction_method,
+                "metadata": sample_node_data.metadata,
+                "created_at": datetime.now(timezone.utc)
+            }
         }.get(x))
         session.run.return_value = result
         
@@ -134,16 +134,18 @@ class TestGraphRepository:
         result = Mock()
         result.single.return_value = Mock()
         result.single.return_value.__getitem__ = Mock(side_effect=lambda x: {
-            "uuid": sample_node_data.uuid,
-            "entity_id": sample_node_data.entity_id,
-            "entity_type": sample_node_data.entity_type,
-            "normalized_name": "updated-name",
-            "original_name": sample_node_data.original_name,
-            "confidence_score": 0.95,
-            "extraction_method": sample_node_data.extraction_method,
-            "metadata": sample_node_data.metadata,
-            "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow()
+            "n": {
+                "uuid": sample_node_data.uuid,
+                "entity_id": sample_node_data.entity_id,
+                "entity_type": sample_node_data.entity_type,
+                "normalized_name": "updated-name",
+                "original_name": sample_node_data.original_name,
+                "confidence_score": 0.95,
+                "extraction_method": sample_node_data.extraction_method,
+                "metadata": sample_node_data.metadata,
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc)
+            }
         }.get(x))
         session.run.return_value = result
         
@@ -187,25 +189,40 @@ class TestGraphRepository:
         session = mock_driver.session.return_value.__enter__.return_value
         result = Mock()
         result.single.return_value = Mock()
+        rel_record = {
+            "uuid": str(sample_relationship_data.uuid),
+            "relationship_type": GraphRelationshipType.HAS_COMPONENT,
+            "confidence_score": sample_relationship_data.confidence_score,
+            "evidence": sample_relationship_data.evidence,
+            "relationship_id": sample_relationship_data.relationship_id,
+            "created_at": datetime.now(timezone.utc),
+        }
         result.single.return_value.__getitem__ = Mock(side_effect=lambda x: {
-            "r": Mock(),
+            "r": rel_record,
             "source_id": sample_relationship_data.source_entity_id,
             "target_id": sample_relationship_data.target_entity_id
         }.get(x))
         session.run.return_value = result
-        
+
         rel = repository.create_relationship(sample_relationship_data)
-        
+
         assert rel is not None
         session.run.assert_called_once()
-    
+
     def test_get_relationship_by_id(self, repository, mock_driver, sample_relationship_data):
-        """Test getting a relationship by ID."""
         session = mock_driver.session.return_value.__enter__.return_value
         result = Mock()
         result.single.return_value = Mock()
+        rel_record = {
+            "uuid": str(uuid4()),
+            "relationship_type": GraphRelationshipType.HAS_COMPONENT,
+            "confidence_score": 0.85,
+            "evidence": "test evidence",
+            "relationship_id": "test-rel-123",
+            "created_at": datetime.now(timezone.utc),
+        }
         result.single.return_value.__getitem__ = Mock(side_effect=lambda x: {
-            "r": Mock(),
+            "r": rel_record,
             "source_id": sample_relationship_data.source_entity_id,
             "target_id": sample_relationship_data.target_entity_id
         }.get(x))
@@ -220,7 +237,6 @@ class TestGraphRepository:
         session = mock_driver.session.return_value.__enter__.return_value
         result = Mock()
         
-        # Mock multiple records
         records = []
         for i in range(3):
             record = Mock()
@@ -247,7 +263,7 @@ class TestGraphRepository:
         """Test finding shortest path between nodes."""
         session = mock_driver.session.return_value.__enter__.return_value
         result = Mock()
-        result.single.return_value = None  # No path found
+        result.single.return_value = None
         session.run.return_value = result
         
         path = repository.find_shortest_path("source-123", "target-456")
@@ -258,27 +274,23 @@ class TestGraphRepository:
         """Test getting graph statistics."""
         session = mock_driver.session.return_value.__enter__.return_value
         
-        # Mock node statistics
         node_result = Mock()
         node_records = [
-            Mock(__getitem__=Mock(side_effect=lambda x: {"Equipment": 10}.get(x))),
-            Mock(__getitem__=Mock(side_effect=lambda x: {"Component": 20}.get(x)))
+            Mock(__getitem__=Mock(side_effect=lambda x: {"entity_type": "Equipment", "count": 10}.get(x))),
+            Mock(__getitem__=Mock(side_effect=lambda x: {"entity_type": "Component", "count": 20}.get(x)))
         ]
         node_result.__iter__ = Mock(return_value=iter(node_records))
         
-        # Mock relationship statistics
         rel_result = Mock()
         rel_records = [
-            Mock(__getitem__=Mock(side_effect=lambda x: {"HAS_COMPONENT": 15}.get(x)))
+            Mock(__getitem__=Mock(side_effect=lambda x: {"rel_type": "HAS_COMPONENT", "count": 15}.get(x)))
         ]
         rel_result.__iter__ = Mock(return_value=iter(rel_records))
         
-        # Mock degree statistics
         degree_result = Mock()
         degree_result.single.return_value = Mock()
         degree_result.single.return_value.__getitem__ = Mock(return_value=2.5)
         
-        # Mock connected entities
         connected_result = Mock()
         connected_records = [
             Mock(__getitem__=Mock(side_effect=lambda x: {
@@ -290,7 +302,6 @@ class TestGraphRepository:
         ]
         connected_result.__iter__ = Mock(return_value=iter(connected_records))
         
-        # Set up session.run to return different results based on query
         def run_side_effect(query, **kwargs):
             if "MATCH (n)" in query and "count(n)" in query:
                 return node_result

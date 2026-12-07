@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database.base import Base
+from app.config.database import Base
 from app.models.user import User
 from app.models.rbac import Role, Permission, UserRole, RolePermission, AuthorizationAuditLog
 from app.core.permissions import (
@@ -24,7 +24,6 @@ from app.services.authorization import AuthorizationService
 from app.services.auth import create_access_token, get_password_hash
 from main import create_app
 
-# Setup SQLite in-memory database for testing
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
 
 engine = create_engine(
@@ -90,10 +89,6 @@ def _auth_header(user: User) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-# -------------------------------------------------------------------------
-# Test Cases
-# -------------------------------------------------------------------------
-
 def test_seed_rbac_idempotency(db_session):
     """Verify that seed_rbac can run multiple times cleanly without duplicate records."""
     seed_rbac(db_session)
@@ -125,16 +120,13 @@ def test_contributor_access_and_restrictions(client, db_session):
     contributor = _create_user_with_role(db_session, "contributor@indusmind.ai", ROLE_CONTRIBUTOR)
     headers = _auth_header(contributor)
 
-    # Allowed endpoint
     resp = client.get("/api/v1/documents", headers=headers)
     assert resp.status_code == status.HTTP_200_OK
 
-    # Forbidden endpoint: Users management
     resp = client.get("/api/v1/users", headers=headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
     assert "You don't have permission" in resp.json()["detail"]
 
-    # Forbidden endpoint: Audit logs
     resp = client.get("/api/v1/audit-logs", headers=headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
 
@@ -144,11 +136,9 @@ def test_viewer_read_only_access(client, db_session):
     viewer = _create_user_with_role(db_session, "viewer@indusmind.ai", ROLE_VIEWER)
     headers = _auth_header(viewer)
 
-    # Allowed: list documents
     resp = client.get("/api/v1/documents", headers=headers)
     assert resp.status_code == status.HTTP_200_OK
 
-    # Forbidden: Upload documents
     resp = client.post("/api/v1/documents/upload", headers=headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
 
@@ -158,11 +148,9 @@ def test_administrator_user_management(client, db_session):
     admin = _create_user_with_role(db_session, "admin@indusmind.ai", ROLE_ADMINISTRATOR)
     headers = _auth_header(admin)
 
-    # Allowed: List users
     resp = client.get("/api/v1/users", headers=headers)
     assert resp.status_code == status.HTTP_200_OK
 
-    # Forbidden: Cannot modify permissions of roles
     resp = client.put("/api/v1/roles/1/permissions", json={"permission_ids": [1]}, headers=headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
 
@@ -174,7 +162,6 @@ def test_resource_ownership_policy(db_session):
 
     resource_user1 = {"id": "doc-101", "uploaded_by": user1.id}
 
-    # User 1 should be authorized for own document via document.edit_own
     assert AuthorizationService.authorize_resource(
         db=db_session,
         user=user1,
@@ -183,7 +170,6 @@ def test_resource_ownership_policy(db_session):
         owner_id_field="uploaded_by",
     ) is True
 
-    # User 2 attempting to edit User 1's document should raise 403 Forbidden
     with pytest.raises(Exception) as exc_info:
         AuthorizationService.authorize_resource(
             db=db_session,
@@ -205,11 +191,9 @@ def test_role_assignment_security(client, db_session):
 
     km_role = db_session.query(Role).filter(Role.name == ROLE_KNOWLEDGE_MANAGER).first()
 
-    # Contributor attempting to assign self a role -> 403
     resp = client.post(f"/api/v1/users/{contributor.id}/roles", json={"role_ids": [km_role.id]}, headers=contrib_headers)
     assert resp.status_code == status.HTTP_403_FORBIDDEN
 
-    # Super Admin assigning role to contributor -> 200 OK
     resp = client.post(f"/api/v1/users/{contributor.id}/roles", json={"role_ids": [km_role.id]}, headers=sa_headers)
     assert resp.status_code == status.HTTP_200_OK
     assert any(r["name"] == ROLE_KNOWLEDGE_MANAGER for r in resp.json()["roles"])
@@ -220,10 +204,8 @@ def test_audit_logging_on_authorization_events(client, db_session):
     admin = _create_user_with_role(db_session, "auditadmin@indusmind.ai", ROLE_ADMINISTRATOR)
     headers = _auth_header(admin)
 
-    # Perform action
     client.get("/api/v1/users", headers=headers)
 
-    # Query audit logs
     logs = db_session.query(AuthorizationAuditLog).filter(AuthorizationAuditLog.user_id == admin.id).all()
     assert len(logs) >= 1
     assert any(log.action == "ACCESS_GRANTED" for log in logs)

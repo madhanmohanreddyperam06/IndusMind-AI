@@ -35,13 +35,12 @@ class TextExtractor:
         pages = {}
         
         for para in paragraphs:
-            page_num = para.page_number or 1
+            page_num = para.page or 1
             if page_num not in pages:
                 pages[page_num] = []
             if para.text and para.text.strip():
                 pages[page_num].append(para.text.strip())
         
-        # Join text for each page
         return {page: '\n\n'.join(texts) for page, texts in pages.items()}
     
     def clean_text(self, text: str) -> str:
@@ -53,10 +52,8 @@ class TextExtractor:
         Returns:
             Cleaned text
         """
-        # Remove extra whitespace
         text = ' '.join(text.split())
         
-        # Remove control characters except newlines
         text = ''.join(char for char in text if char == '\n' or char.isprintable())
         
         return text
@@ -71,6 +68,5 @@ class TextExtractor:
             List of sentences
         """
         import re
-        # Simple sentence splitting
         sentences = re.split(r'[.!?]+', text)
         return [s.strip() for s in sentences if s.strip()]

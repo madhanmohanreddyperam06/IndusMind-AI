@@ -77,7 +77,6 @@ def validate_schema_structure(db, result: ValidationResult):
     """Validate that the target schema structure is correct."""
     logger.info("Validating schema structure...")
 
-    # Check roles table structure
     columns = db.execute(text("""
         SELECT COLUMN_NAME, DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -95,7 +94,6 @@ def validate_schema_structure(db, result: ValidationResult):
         else:
             result.add_fail(f"Roles table missing column: {expected}")
 
-    # Check permissions table structure
     columns = db.execute(text("""
         SELECT COLUMN_NAME, DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -113,7 +111,6 @@ def validate_schema_structure(db, result: ValidationResult):
         else:
             result.add_fail(f"Permissions table missing column: {expected}")
 
-    # Check primary key types are Integer
     role_pk_type = db.execute(text("""
         SELECT DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -147,14 +144,12 @@ def validate_roles(db, result: ValidationResult):
     """Validate that all six target roles exist."""
     logger.info("Validating target roles...")
 
-    # Check role count
     role_count = db.execute(text("SELECT COUNT(*) FROM roles")).fetchone()[0]
     if role_count == len(PRIMARY_ROLES):
         result.add_pass(f"Correct number of roles: {role_count}")
     else:
         result.add_fail(f"Incorrect number of roles: {role_count} (expected {len(PRIMARY_ROLES)})")
 
-    # Check each role exists
     for role_name in PRIMARY_ROLES:
         role = db.execute(text("""
             SELECT id, name, is_system_role, is_active
@@ -167,7 +162,6 @@ def validate_roles(db, result: ValidationResult):
         else:
             result.add_fail(f"Role missing: {role_name}")
 
-    # Check for duplicate roles
     duplicate_roles = db.execute(text("""
         SELECT name, COUNT(*) as count
         FROM roles
@@ -186,14 +180,12 @@ def validate_permissions(db, result: ValidationResult):
     """Validate that all target permissions exist."""
     logger.info("Validating target permissions...")
 
-    # Check permission count
     perm_count = db.execute(text("SELECT COUNT(*) FROM permissions")).fetchone()[0]
     if perm_count == len(PERMISSIONS_CATALOG):
         result.add_pass(f"Correct number of permissions: {perm_count}")
     else:
         result.add_fail(f"Incorrect number of permissions: {perm_count} (expected {len(PERMISSIONS_CATALOG)})")
 
-    # Check each permission exists
     for perm_name, meta in PERMISSIONS_CATALOG.items():
         perm = db.execute(text("""
             SELECT id, name, module, description
@@ -209,7 +201,6 @@ def validate_permissions(db, result: ValidationResult):
         else:
             result.add_fail(f"Permission missing: {perm_name}")
 
-    # Check for duplicate permissions
     duplicate_perms = db.execute(text("""
         SELECT name, COUNT(*) as count
         FROM permissions
@@ -223,7 +214,6 @@ def validate_permissions(db, result: ValidationResult):
         for name, count in duplicate_perms:
             result.add_fail(f"Duplicate permission name: {name} ({count} occurrences)")
 
-    # Check critical permissions for Document Processing
     critical_permissions = ["document.process", "document.process.all", "document.view"]
     for perm in critical_permissions:
         exists = db.execute(text("""
@@ -247,7 +237,6 @@ def validate_role_permissions(db, result: ValidationResult):
     else:
         result.add_fail(f"Incorrect number of role-permission mappings: {total_actual_mappings} (expected {total_expected_mappings})")
 
-    # Check for duplicate role-permission mappings
     duplicate_rp = db.execute(text("""
         SELECT role_id, permission_id, COUNT(*) as count
         FROM role_permissions
@@ -261,7 +250,6 @@ def validate_role_permissions(db, result: ValidationResult):
         for role_id, perm_id, count in duplicate_rp:
             result.add_fail(f"Duplicate role-permission mapping: role_id={role_id}, permission_id={perm_id} ({count} occurrences)")
 
-    # Validate each role has its expected permissions
     for role_name, expected_perms in ROLE_PERMISSIONS_MAPPING.items():
         role = db.execute(text("SELECT id FROM roles WHERE name = :name"), {"name": role_name}).fetchone()
         if not role:
@@ -294,7 +282,6 @@ def validate_user_roles(db, result: ValidationResult):
     """Validate user-role assignments."""
     logger.info("Validating user-role assignments...")
 
-    # Check that all users still have roles
     users_without_roles = db.execute(text("""
         SELECT u.id
         FROM users u
@@ -308,7 +295,6 @@ def validate_user_roles(db, result: ValidationResult):
         for user_id in users_without_roles:
             result.add_fail(f"User without role assignment: {user_id[0]}")
 
-    # Validate foreign keys are valid
     invalid_user_fks = db.execute(text("""
         SELECT ur.id
         FROM user_roles ur
@@ -335,8 +321,6 @@ def validate_user_roles(db, result: ValidationResult):
         for ur_id in invalid_role_fks:
             result.add_fail(f"Invalid user_roles.role_id foreign key: {ur_id[0]}")
 
-    # Validate specific user assignments
-    # User #8 should be Administrator
     user_8_role = db.execute(text("""
         SELECT r.name FROM user_roles ur
         JOIN roles r ON ur.role_id = r.id
@@ -351,7 +335,6 @@ def validate_user_roles(db, result: ValidationResult):
     else:
         result.add_fail("User #8 has no role assigned")
 
-    # User #9 should be Super Administrator
     user_9_role = db.execute(text("""
         SELECT r.name FROM user_roles ur
         JOIN roles r ON ur.role_id = r.id
@@ -403,22 +386,19 @@ def validate_authorization_service(db, result: ValidationResult):
     logger.info("Validating AuthorizationService compatibility...")
 
     try:
-        # Test get_user_roles
-        user_id = 9  # Super Administrator
+        user_id = 9
         roles = AuthorizationService.get_user_roles(db, user_id)
         if roles:
             result.add_pass(f"AuthorizationService.get_user_roles works for user {user_id}")
         else:
             result.add_fail(f"AuthorizationService.get_user_roles returned no roles for user {user_id}")
 
-        # Test get_user_permissions
         permissions = AuthorizationService.get_user_permissions(db, user_id)
         if permissions:
             result.add_pass(f"AuthorizationService.get_user_permissions works for user {user_id} ({len(permissions)} permissions)")
         else:
             result.add_fail(f"AuthorizationService.get_user_permissions returned no permissions for user {user_id}")
 
-        # Test has_permission
         user = db.query(User).filter(User.id == user_id).first()
         if user:
             has_perm = AuthorizationService.has_permission(db, user, "document.view")
@@ -437,7 +417,6 @@ def validate_no_legacy_uuid_fks(db, result: ValidationResult):
     """Validate that no legacy UUID foreign keys remain in active tables."""
     logger.info("Validating no legacy UUID foreign keys remain...")
 
-    # Check user_roles.role_id is Integer type
     role_id_type = db.execute(text("""
         SELECT DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -451,7 +430,6 @@ def validate_no_legacy_uuid_fks(db, result: ValidationResult):
     else:
         result.add_fail(f"user_roles.role_id is not Integer: {role_id_type[0] if role_id_type else 'None'}")
 
-    # Check role_permissions.role_id is Integer type
     rp_role_id_type = db.execute(text("""
         SELECT DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -465,7 +443,6 @@ def validate_no_legacy_uuid_fks(db, result: ValidationResult):
     else:
         result.add_fail(f"role_permissions.role_id is not Integer: {rp_role_id_type[0] if rp_role_id_type else 'None'}")
 
-    # Check role_permissions.permission_id is Integer type
     rp_perm_id_type = db.execute(text("""
         SELECT DATA_TYPE
         FROM INFORMATION_SCHEMA.COLUMNS
@@ -484,7 +461,6 @@ def validate_migration_counts(db, result: ValidationResult):
     """Validate that migration counts are internally consistent."""
     logger.info("Validating migration counts...")
 
-    # Check backup tables exist
     backup_tables = db.execute(text("""
         SELECT TABLE_NAME
         FROM INFORMATION_SCHEMA.TABLES
@@ -497,7 +473,6 @@ def validate_migration_counts(db, result: ValidationResult):
     else:
         result.add_warning("No legacy backup tables found (may have been cleaned up)")
 
-    # Check migration mapping tables exist
     mapping_tables = db.execute(text("""
         SELECT TABLE_NAME
         FROM INFORMATION_SCHEMA.TABLES
@@ -510,7 +485,6 @@ def validate_migration_counts(db, result: ValidationResult):
     else:
         result.add_warning("No migration mapping tables found (may have been cleaned up)")
 
-    # Check migration metadata table exists
     metadata_exists = db.execute(text("""
         SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
         WHERE TABLE_SCHEMA = DATABASE()
@@ -519,7 +493,6 @@ def validate_migration_counts(db, result: ValidationResult):
 
     if metadata_exists > 0:
         result.add_pass("Migration metadata table exists")
-        # Check for successful completion
         completed = db.execute(text("""
             SELECT COUNT(*) FROM rbac_migration_metadata
             WHERE migration_revision = '003_migrate_legacy_rbac'
@@ -538,7 +511,6 @@ def validate_assigned_by_preservation(db, result: ValidationResult):
     """Validate that assigned_by values were preserved."""
     logger.info("Validating assigned_by preservation...")
 
-    # Check if backup table exists
     backup_exists = db.execute(text("""
         SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
         WHERE TABLE_SCHEMA = DATABASE()
@@ -549,7 +521,6 @@ def validate_assigned_by_preservation(db, result: ValidationResult):
         result.add_warning("Legacy user_roles backup not found, cannot validate assigned_by preservation")
         return
 
-    # Compare assigned_by values between backup and current
     backup_assigned_by = db.execute(text("""
         SELECT assigned_by FROM legacy_user_roles_backup WHERE assigned_by IS NOT NULL
     """)).fetchall()
@@ -570,7 +541,6 @@ def validate_assigned_at_preservation(db, result: ValidationResult):
     """Validate that assigned_at values were preserved."""
     logger.info("Validating assigned_at preservation...")
 
-    # Check if backup table exists
     backup_exists = db.execute(text("""
         SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
         WHERE TABLE_SCHEMA = DATABASE()
@@ -581,7 +551,6 @@ def validate_assigned_at_preservation(db, result: ValidationResult):
         result.add_warning("Legacy user_roles backup not found, cannot validate assigned_at preservation")
         return
 
-    # Check that not all assigned_at values are NOW() (indicates preservation)
     current_assigned_at = db.execute(text("""
         SELECT COUNT(*) FROM user_roles
         WHERE assigned_at < DATE_SUB(NOW(), INTERVAL 1 MINUTE)
@@ -599,7 +568,6 @@ def validate_no_orphaned_fks(db, result: ValidationResult):
     """Validate that no orphaned foreign keys exist."""
     logger.info("Validating no orphaned foreign keys...")
 
-    # Check for orphaned user_roles.user_id
     orphaned_user_ids = db.execute(text("""
         SELECT COUNT(*) FROM user_roles ur
         LEFT JOIN users u ON ur.user_id = u.id
@@ -611,7 +579,6 @@ def validate_no_orphaned_fks(db, result: ValidationResult):
     else:
         result.add_fail(f"Found {orphaned_user_ids} orphaned user_ids in user_roles")
 
-    # Check for orphaned user_roles.role_id
     orphaned_role_ids = db.execute(text("""
         SELECT COUNT(*) FROM user_roles ur
         LEFT JOIN roles r ON ur.role_id = r.id
@@ -623,7 +590,6 @@ def validate_no_orphaned_fks(db, result: ValidationResult):
     else:
         result.add_fail(f"Found {orphaned_role_ids} orphaned role_ids in user_roles")
 
-    # Check for orphaned role_permissions.role_id
     orphaned_rp_role_ids = db.execute(text("""
         SELECT COUNT(*) FROM role_permissions rp
         LEFT JOIN roles r ON rp.role_id = r.id
@@ -635,7 +601,6 @@ def validate_no_orphaned_fks(db, result: ValidationResult):
     else:
         result.add_fail(f"Found {orphaned_rp_role_ids} orphaned role_ids in role_permissions")
 
-    # Check for orphaned role_permissions.permission_id
     orphaned_perm_ids = db.execute(text("""
         SELECT COUNT(*) FROM role_permissions rp
         LEFT JOIN permissions p ON rp.permission_id = p.id
@@ -652,7 +617,6 @@ def validate_permission_accounting(db, result: ValidationResult):
     """Validate that all 28 legacy permissions are accounted for."""
     logger.info("Validating permission accounting...")
 
-    # Check if mapping table exists
     mapping_exists = db.execute(text("""
         SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
         WHERE TABLE_SCHEMA = DATABASE()
@@ -663,7 +627,6 @@ def validate_permission_accounting(db, result: ValidationResult):
         result.add_warning("Migration permission mapping table not found, cannot validate accounting")
         return
 
-    # Count by status
     mapped = db.execute(text("""
         SELECT COUNT(*) FROM migration_permission_mapping WHERE mapping_status IN ('exact', 'transformable', 'expanded', 'configured')
     """)).fetchone()[0]
@@ -686,7 +649,6 @@ def validate_permission_accounting(db, result: ValidationResult):
     if unmapped > 0:
         result.add_warning(f"{unmapped} legacy permissions are unmapped")
 
-    # Verify total is 28
     if total == 28:
         result.add_pass(f"All 28 legacy permissions accounted for")
     else:
@@ -740,7 +702,6 @@ def validate_auto_increment(db, result: ValidationResult):
     """Validate that AUTO_INCREMENT values are valid."""
     logger.info("Validating AUTO_INCREMENT values...")
 
-    # Check roles AUTO_INCREMENT
     roles_max_id = db.execute(text("SELECT MAX(id) FROM roles")).fetchone()[0] or 0
     roles_auto_inc = db.execute(text("""
         SELECT AUTO_INCREMENT FROM INFORMATION_SCHEMA.TABLES
@@ -752,7 +713,6 @@ def validate_auto_increment(db, result: ValidationResult):
     else:
         result.add_warning(f"Roles AUTO_INCREMENT ({roles_auto_inc}) may not be greater than max ID ({roles_max_id})")
 
-    # Check permissions AUTO_INCREMENT
     perms_max_id = db.execute(text("SELECT MAX(id) FROM permissions")).fetchone()[0] or 0
     perms_auto_inc = db.execute(text("""
         SELECT AUTO_INCREMENT FROM INFORMATION_SCHEMA.TABLES
@@ -797,7 +757,6 @@ def main():
     finally:
         db.close()
 
-    # Print summary
     is_valid = result.summary()
 
     if is_valid:

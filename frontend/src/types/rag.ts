@@ -1,4 +1,3 @@
-/** RAG Engine Type Definitions */
 
 export interface Citation {
   document_id: string;
@@ -78,7 +77,7 @@ export interface Conversation {
   user_id?: number;
   title?: string;
   status: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
   message_count: number;
@@ -89,7 +88,7 @@ export interface Message {
   conversation_id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   tokens?: number;
   created_at: string;
 }

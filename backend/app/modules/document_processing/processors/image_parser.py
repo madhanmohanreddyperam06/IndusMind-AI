@@ -39,10 +39,8 @@ class ImageParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
-            # Open image
             img = Image.open(self.file_path)
             
-            # Extract image metadata
             image = ImageSchema(
                 image_id=str(uuid.uuid4()),
                 page=1,
@@ -53,14 +51,12 @@ class ImageParser(BaseParser):
                 order_index=0
             )
             
-            # Extract document metadata
             metadata = DocumentMetadataSchema(
                 title=self.extract_title_from_filename(),
                 language=DocumentLanguage.UNKNOWN,
                 page_count=1
             )
             
-            # Calculate statistics
             statistics = DocumentStatistics(
                 pages=1,
                 words=0,
@@ -71,7 +67,6 @@ class ImageParser(BaseParser):
                 sections=0
             )
             
-            # Build canonical document
             document = CanonicalDocument(
                 id=str(uuid.uuid4()),
                 document_id=self.document_id,
@@ -88,7 +83,7 @@ class ImageParser(BaseParser):
                 normalized_text="",
                 processing_information=ProcessingInformation(
                     parser_used=self.__class__.__name__,
-                    ocr_used=True  # Images will need OCR
+                    ocr_used=True
                 )
             )
             

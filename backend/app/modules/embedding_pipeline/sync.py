@@ -1,7 +1,7 @@
 """Embedding synchronization service for document indexing."""
 
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from app.modules.embedding_pipeline.chunker import DocumentChunker
 from app.modules.embedding_pipeline.embedding_generator import get_embedding_generator
@@ -15,6 +15,7 @@ from app.modules.embedding_pipeline.schemas import (
 from app.modules.embedding_pipeline.enums import EmbeddingStatus, SyncStatus, ChunkingStrategy
 from app.modules.embedding_pipeline.exceptions import SynchronizationError
 from app.modules.document_processing.repository import ProcessedDocumentRepository
+DocumentProcessingRepository = ProcessedDocumentRepository
 from app.modules.knowledge_extraction.repository import KnowledgeExtractionRepository
 from app.config.settings import settings
 from app.core.logging import setup_logging
@@ -39,7 +40,6 @@ class EmbeddingSynchronizationService:
         self.doc_processing_repo = DocumentProcessingRepository(db)
         self.knowledge_repo = KnowledgeExtractionRepository(db)
         
-        # In-memory sync status tracking
         self._sync_status: Dict[str, Dict[str, Any]] = {}
     
     def index_document(
@@ -63,17 +63,15 @@ class EmbeddingSynchronizationService:
         start_time = time.time()
         
         try:
-            # Initialize sync status
             self._sync_status[document_id] = {
                 "status": SyncStatus.IN_PROGRESS,
                 "chunks_indexed": 0,
                 "embeddings_generated": 0,
                 "vectors_stored": 0,
                 "error_message": None,
-                "last_updated": datetime.utcnow().isoformat()
+                "last_updated": datetime.now(timezone.utc).isoformat()
             }
             
-            # Check if already indexed
             if not force_reindex:
                 existing_count = self.qdrant_repo.count_points(
                     filter={"must": [{"key": "document_id", "match": {"value": document_id}}]}
@@ -90,20 +88,16 @@ class EmbeddingSynchronizationService:
                         status=EmbeddingStatus.COMPLETED
                     )
             
-            # Get processed document
             processed_doc = self.doc_processing_repo.get_processed_document_by_document_id(document_id)
             if not processed_doc:
                 raise SynchronizationError(f"Processed document not found for document_id: {document_id}", document_id)
             
-            # Get extracted entities and relationships
             entities = self.knowledge_repo.get_entities_by_document(document_id)
             relationships = self.knowledge_repo.get_relationships_by_document(document_id)
             
-            # Initialize chunker with specified strategy
             strategy = chunking_strategy or ChunkingStrategy(settings.default_chunking_strategy)
             self.chunker = DocumentChunker(strategy=strategy)
             
-            # Chunk document
             chunks = self.chunker.chunk_document(
                 processed_document=processed_doc.to_dict(),
                 entities=[e.to_dict() for e in entities],
@@ -112,7 +106,6 @@ class EmbeddingSynchronizationService:
             
             self._sync_status[document_id]["chunks_indexed"] = len(chunks)
             
-            # Generate embeddings
             chunk_texts = [chunk.chunk_text for chunk in chunks]
             embeddings = self.embedding_generator.generate_embeddings_batch(
                 texts=chunk_texts,
@@ -122,7 +115,6 @@ class EmbeddingSynchronizationService:
             
             self._sync_status[document_id]["embeddings_generated"] = len(embeddings)
             
-            # Prepare vectors and payloads
             vectors = embeddings
             payloads = []
             vector_ids = []
@@ -143,17 +135,15 @@ class EmbeddingSynchronizationService:
                     confidence=None,
                     token_count=chunk.token_count,
                     character_count=chunk.character_count,
-                    created_at=datetime.utcnow().isoformat(),
+                    created_at=datetime.now(timezone.utc).isoformat(),
                     updated_at=None
                 )
                 payloads.append(payload.model_dump())
                 vector_ids.append(chunk.chunk_id)
             
-            # Delete existing vectors if reindexing
             if force_reindex:
                 self.qdrant_repo.delete_document_vectors(document_id)
             
-            # Store vectors in Qdrant
             self.qdrant_repo.upsert_vectors(
                 vectors=vectors,
                 payloads=payloads,
@@ -162,7 +152,7 @@ class EmbeddingSynchronizationService:
             
             self._sync_status[document_id]["vectors_stored"] = len(vectors)
             self._sync_status[document_id]["status"] = SyncStatus.COMPLETED
-            self._sync_status[document_id]["last_updated"] = datetime.utcnow().isoformat()
+            self._sync_status[document_id]["last_updated"] = datetime.now(timezone.utc).isoformat()
             
             duration = time.time() - start_time
             logger.info(f"Successfully indexed document {document_id} with {len(chunks)} chunks in {duration:.2f}s")
@@ -181,7 +171,7 @@ class EmbeddingSynchronizationService:
             logger.error(f"Error indexing document {document_id}: {e}")
             self._sync_status[document_id]["status"] = SyncStatus.FAILED
             self._sync_status[document_id]["error_message"] = str(e)
-            self._sync_status[document_id]["last_updated"] = datetime.utcnow().isoformat()
+            self._sync_status[document_id]["last_updated"] = datetime.now(timezone.utc).isoformat()
             
             return IndexResponse(
                 document_id=document_id,
@@ -211,7 +201,6 @@ class EmbeddingSynchronizationService:
         start_time = time.time()
         
         try:
-            # Get all processed documents
             processed_docs = self.doc_processing_repo.get_all_processed_documents()
             
             total_chunks = 0
@@ -269,7 +258,6 @@ class EmbeddingSynchronizationService:
         try:
             self.qdrant_repo.delete_document_vectors(document_id)
             
-            # Update sync status
             if document_id in self._sync_status:
                 del self._sync_status[document_id]
             
@@ -321,7 +309,6 @@ class EmbeddingSynchronizationService:
                 last_updated=status_data["last_updated"]
             )
         
-        # Check if document is indexed in Qdrant
         vector_count = self.qdrant_repo.count_points(
             filter={"must": [{"key": "document_id", "match": {"value": document_id}}]}
         )
@@ -334,7 +321,7 @@ class EmbeddingSynchronizationService:
                 embeddings_generated=vector_count,
                 vectors_stored=vector_count,
                 error_message=None,
-                last_updated=datetime.utcnow().isoformat()
+                last_updated=datetime.now(timezone.utc).isoformat()
             )
         
         return SyncStatusSchema(
@@ -344,7 +331,7 @@ class EmbeddingSynchronizationService:
             embeddings_generated=0,
             vectors_stored=0,
             error_message=None,
-            last_updated=datetime.utcnow().isoformat()
+            last_updated=datetime.now(timezone.utc).isoformat()
         )
     
     def get_all_sync_status(self) -> Dict[str, SyncStatusSchema]:
@@ -353,7 +340,6 @@ class EmbeddingSynchronizationService:
         Returns:
             Dictionary of document IDs to sync status
         """
-        # Get all processed documents
         processed_docs = self.doc_processing_repo.get_all_processed_documents()
         
         status_dict = {}
@@ -416,7 +402,6 @@ class EmbeddingSynchronizationService:
             self.qdrant_repo.delete_collection()
             self.qdrant_repo.create_collection()
             
-            # Clear sync status
             self._sync_status.clear()
             
             logger.info("Cleared all vectors from collection")
@@ -435,7 +420,6 @@ class EmbeddingSynchronizationService:
         try:
             collection_stats = self.qdrant_repo.get_collection_stats()
             
-            # Get document-level statistics
             processed_docs = self.doc_processing_repo.get_all_processed_documents()
             total_documents = len(processed_docs)
             

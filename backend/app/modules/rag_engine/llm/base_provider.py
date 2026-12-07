@@ -162,15 +162,12 @@ class LLMProvider(ABC):
         if config is None:
             config = GenerationConfig()
         
-        # Validate temperature
         if not 0.0 <= config.temperature <= 2.0:
             raise ValueError("Temperature must be between 0.0 and 2.0")
         
-        # Validate max_tokens
         if config.max_tokens <= 0:
             raise ValueError("max_tokens must be positive")
         
-        # Validate top_p
         if not 0.0 <= config.top_p <= 1.0:
             raise ValueError("top_p must be between 0.0 and 1.0")
         

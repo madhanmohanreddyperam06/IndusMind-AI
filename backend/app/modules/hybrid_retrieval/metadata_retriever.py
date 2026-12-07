@@ -11,6 +11,7 @@ from app.modules.hybrid_retrieval.schemas import (
 )
 from app.modules.hybrid_retrieval.enums import EvidenceSource, EvidenceType
 from app.modules.hybrid_retrieval.exceptions import MetadataRetrievalException, SearchTimeoutException
+from app.modules.hybrid_retrieval.utils import run_with_timeout
 from app.modules.hybrid_retrieval.constants import (
     DEFAULT_METADATA_LIMIT,
     MAX_METADATA_LIMIT,
@@ -57,13 +58,10 @@ class MetadataRetriever:
         start_time = time.time()
         
         try:
-            # Validate parameters
             limit = min(max(limit, 1), MAX_METADATA_LIMIT)
             
-            # Perform metadata search with timeout
             results = self._search_with_timeout(filters, limit, timeout)
             
-            # Convert to evidence items
             evidence_items = self._convert_to_evidence(results, start_time)
             
             retrieval_time_ms = (time.time() - start_time) * 1000
@@ -215,27 +213,21 @@ class MetadataRetriever:
         Raises:
             SearchTimeoutException: If search times out
         """
-        import signal
-        
-        def timeout_handler(signum, frame):
-            raise SearchTimeoutException(
-                f"Metadata retrieval timeout after {timeout}s",
-                source=SOURCE_METADATA,
-                timeout=timeout
-            )
-        
-        # Set timeout signal
-        signal.signal(signal.SIGALRM, timeout_handler)
-        signal.alarm(int(timeout))
-        
         try:
-            results = self._metadata_search(filters, limit)
-            signal.alarm(0)  # Cancel alarm
-            return results
+            return run_with_timeout(
+                self._metadata_search,
+                timeout,
+                lambda: SearchTimeoutException(
+                    f"Metadata retrieval timeout after {timeout}s",
+                    source=SOURCE_METADATA,
+                    timeout=timeout,
+                ),
+                filters,
+                limit,
+            )
+        except SearchTimeoutException:
+            raise
         except Exception as e:
-            signal.alarm(0)  # Cancel alarm
-            if isinstance(e, SearchTimeoutException):
-                raise
             raise MetadataRetrievalException(f"Metadata search failed: {str(e)}")
     
     def _metadata_search(self, filters: Dict[str, Any], limit: int) -> List[Dict[str, Any]]:
@@ -260,13 +252,10 @@ class MetadataRetriever:
             doc_repo = ProcessedDocumentRepository(self.db)
             knowledge_repo = KnowledgeExtractionRepository(self.db)
             
-            # Get processed documents
             processed_docs = doc_repo.get_all_processed_documents()
             
-            # Apply filters
             for doc in processed_docs:
                 if self._apply_filters(doc, filters):
-                    # Get entities for this document
                     entities = knowledge_repo.get_entities_by_document(doc.document_id)
                     
                     results.append({
@@ -276,10 +265,9 @@ class MetadataRetriever:
                         'document_type': doc.document_type,
                         'created_at': doc.created_at.isoformat() if doc.created_at else None,
                         'entities': [e.to_dict() for e in entities],
-                        'score': 1.0  # All metadata matches get full score
+                        'score': 1.0
                     })
             
-            # Limit results
             return results[:limit]
             
         except Exception as e:
@@ -296,24 +284,16 @@ class MetadataRetriever:
         Returns:
             True if document passes all filters
         """
-        # Document type filter
         if 'document_type' in filters:
             if doc.document_type != filters['document_type']:
                 return False
         
-        # Equipment filter (would need to check entities)
         if 'equipment' in filters:
-            # This would require checking if the document references the equipment
-            # For now, skip this check
             pass
         
-        # Department filter
         if 'department' in filters:
-            # This would require department metadata on documents
-            # For now, skip this check
             pass
         
-        # Date range filter
         if 'start_date' in filters or 'end_date' in filters:
             if not doc.created_at:
                 return False
@@ -331,10 +311,7 @@ class MetadataRetriever:
                 if doc_date > end_date:
                     return False
         
-        # Confidence filter
         if 'min_confidence' in filters:
-            # This would require confidence metadata on documents
-            # For now, skip this check
             pass
         
         return True
@@ -354,7 +331,6 @@ class MetadataRetriever:
         for i, result in enumerate(results):
             evidence_id = str(uuid.uuid4())
             
-            # Extract entity IDs
             entity_ids = [e.get('entity_id') for e in result.get('entities', [])]
             
             evidence_item = EvidenceItem(

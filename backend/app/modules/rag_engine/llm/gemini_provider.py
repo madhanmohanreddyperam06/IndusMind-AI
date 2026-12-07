@@ -1,9 +1,8 @@
 """Gemini LLM provider implementation."""
 
 import asyncio
+import json
 from typing import Dict, Any, Optional, AsyncGenerator
-import google.generativeai as genai
-from google.generativeai.types import GenerateConfig
 
 from .base_provider import LLMProvider, GenerationConfig, GenerationResult
 from app.modules.rag_engine.exceptions import ProviderException, ProviderUnavailableException
@@ -15,24 +14,25 @@ class GeminiProvider(LLMProvider):
     DEFAULT_MODEL = "gemini-pro"
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
-        """Initialize Gemini provider.
-        
-        Args:
-            api_key: Google API key
-            model: Model name (defaults to gemini-pro)
-        """
         super().__init__(api_key=api_key, model=model)
         self.model = model or self.DEFAULT_MODEL
-        self._client: Optional[genai.GenerativeModel] = None
+        self._client: Any = None
+        self._sdk: Optional[str] = None
     
     async def initialize(self) -> None:
-        """Initialize Gemini client."""
         if not self.api_key:
             raise ProviderException("Gemini API key is required")
         
         try:
-            genai.configure(api_key=self.api_key)
-            self._client = genai.GenerativeModel(self.model)
+            try:
+                from google import genai
+                self._client = genai.Client(api_key=self.api_key)
+                self._sdk = "google-genai"
+            except Exception:
+                import google.generativeai as genai
+                genai.configure(api_key=self.api_key)
+                self._client = genai.GenerativeModel(self.model)
+                self._sdk = "google-generativeai"
             self._is_initialized = True
         except Exception as e:
             raise ProviderException(f"Failed to initialize Gemini: {str(e)}")
@@ -42,20 +42,47 @@ class GeminiProvider(LLMProvider):
         prompt: str,
         config: Optional[GenerationConfig] = None
     ) -> GenerationResult:
-        """Generate answer using Gemini.
-        
-        Args:
-            prompt: Input prompt
-            config: Generation configuration
-            
-        Returns:
-            GenerationResult with generated text
-        """
         self._ensure_initialized()
         config = self._validate_config(config)
         
         try:
-            gemini_config = GenerateConfig(
+            if self._sdk == "google-genai":
+                from google.genai import types
+                gen_config = types.GenerateContentConfig(
+                    temperature=config.temperature,
+                    max_output_tokens=config.max_tokens,
+                    top_p=config.top_p,
+                )
+                response = await asyncio.to_thread(
+                    self._client.models.generate_content,
+                    model=self.model,
+                    contents=prompt,
+                    config=gen_config,
+                )
+                text = getattr(response, "text", "") or ""
+                usage = getattr(response, "usage_metadata", None)
+                candidates = getattr(response, "candidates", None) or []
+                finish_reason = (
+                    candidates[0].finish_reason.name
+                    if candidates and getattr(candidates[0], "finish_reason", None)
+                    else None
+                )
+                safety_ratings = [
+                    {"category": r.category.name, "probability": r.probability.name}
+                    for r in (getattr(candidates[0], "safety_ratings", None) or [])
+                ] if candidates else []
+                return GenerationResult(
+                    text=text,
+                    prompt_tokens=getattr(usage, "prompt_token_count", 0) or 0,
+                    completion_tokens=getattr(usage, "candidates_token_count", 0) or 0,
+                    total_tokens=getattr(usage, "total_token_count", 0) or 0,
+                    model=self.model,
+                    finish_reason=finish_reason,
+                    metadata={"safety_ratings": safety_ratings},
+                )
+
+            import google.generativeai as genai
+            gemini_config = genai.types.GenerationConfig(
                 temperature=config.temperature,
                 max_output_tokens=config.max_tokens,
                 top_p=config.top_p
@@ -96,20 +123,30 @@ class GeminiProvider(LLMProvider):
         prompt: str,
         config: Optional[GenerationConfig] = None
     ) -> AsyncGenerator[str, None]:
-        """Generate answer with streaming using Gemini.
-        
-        Args:
-            prompt: Input prompt
-            config: Generation configuration
-            
-        Yields:
-            Chunks of generated text
-        """
         self._ensure_initialized()
         config = self._validate_config(config)
         
         try:
-            gemini_config = GenerateConfig(
+            if self._sdk == "google-genai":
+                from google.genai import types
+                gen_config = types.GenerateContentConfig(
+                    temperature=config.temperature,
+                    max_output_tokens=config.max_tokens,
+                    top_p=config.top_p,
+                )
+                response = await asyncio.to_thread(
+                    self._client.models.generate_content_stream,
+                    model=self.model,
+                    contents=prompt,
+                    config=gen_config,
+                )
+                for chunk in response:
+                    if getattr(chunk, "text", None):
+                        yield chunk.text
+                return
+
+            import google.generativeai as genai
+            gemini_config = genai.types.GenerationConfig(
                 temperature=config.temperature,
                 max_output_tokens=config.max_tokens,
                 top_p=config.top_p
@@ -214,13 +251,8 @@ Provide only the JSON response:"""
             if not self._is_initialized:
                 await self.initialize()
             
-            # Simple test generation
-            test_response = await asyncio.to_thread(
-                self._client.generate_content,
-                "Hello",
-                generation_config=GenerateConfig(max_output_tokens=10)
-            )
-            return bool(test_response.text)
+            result = await self.generate_answer("Hello", GenerationConfig(max_tokens=10))
+            return bool(result.text)
         except Exception:
             return False
     

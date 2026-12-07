@@ -1,7 +1,6 @@
-/** Document API service for document management. */
 import axios from 'axios';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 export interface Document {
   id: string;
@@ -24,7 +23,7 @@ export interface Document {
   processing_started_at: string | null;
   processing_completed_at: string | null;
   last_accessed: string | null;
-  future_metadata: Record<string, any> | null;
+  future_metadata: Record<string, unknown> | null;
 }
 
 export interface DocumentListResponse {
@@ -121,7 +120,7 @@ class DocumentApiService {
       }
     );
 
-    return response.data.map((item: any) => item.document);
+    return (response.data as Array<{ document: Document }>).map((item) => item.document);
   }
 
   async listDocuments(
@@ -131,7 +130,7 @@ class DocumentApiService {
     sortBy: string = 'uploaded_at',
     sortOrder: 'asc' | 'desc' = 'desc'
   ): Promise<DocumentListResponse> {
-    const params: any = {
+    const params: Record<string, string | number> = {
       page,
       page_size: pageSize,
       sort_by: sortBy,

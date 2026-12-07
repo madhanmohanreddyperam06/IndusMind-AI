@@ -8,7 +8,6 @@ from app.modules.document_processing.processors.csv_parser import CSVParser
 from app.modules.document_processing.processors.image_parser import ImageParser
 from app.modules.document_processing.enums import FileType
 
-# Register parsers with the factory
 ParserFactory.register_parser(FileType.PDF, PDFParser)
 ParserFactory.register_parser(FileType.DOCX, DOCXParser)
 ParserFactory.register_parser(FileType.TXT, TXTParser)

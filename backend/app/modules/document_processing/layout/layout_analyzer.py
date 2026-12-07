@@ -30,13 +30,10 @@ class LayoutAnalyzer:
             section_index = 0
             
             for para in paragraphs:
-                # Check if this paragraph is a heading
                 if self._is_heading(para):
-                    # Save previous section if exists
                     if current_section:
                         sections.append(current_section)
                     
-                    # Create new section
                     current_section = SectionSchema(
                         title=para.text,
                         level=self._determine_heading_level(para),
@@ -46,11 +43,9 @@ class LayoutAnalyzer:
                     )
                     section_index += 1
                 else:
-                    # Add paragraph to current section
                     if current_section:
                         current_section.paragraph_ids.append(para.paragraph_id)
                     else:
-                        # Create default section if no heading found yet
                         current_section = SectionSchema(
                             title="Introduction",
                             level=1,
@@ -60,7 +55,6 @@ class LayoutAnalyzer:
                         )
                         section_index += 1
             
-            # Don't forget the last section
             if current_section:
                 sections.append(current_section)
             
@@ -78,28 +72,21 @@ class LayoutAnalyzer:
         Returns:
             True if paragraph is a heading
         """
-        # Check font size
         if paragraph.font_size and paragraph.font_size >= self.min_heading_font_size:
             return True
         
-        # Check if explicitly marked as heading
         if paragraph.is_heading:
             return True
         
-        # Check text characteristics
         text = paragraph.text.strip()
         
-        # Short text likely heading
         if len(text) < 100 and len(text.split()) < 15:
-            # All caps
             if text.isupper():
                 return True
             
-            # Numbered heading
-            if text[0].isdigit() and (text[1] == '.' or text[1] == ' '):
+            if len(text) > 1 and text[0].isdigit() and text[1] in '. ':
                 return True
             
-            # Title case
             if text.istitle():
                 return True
         
@@ -114,11 +101,9 @@ class LayoutAnalyzer:
         Returns:
             Heading level (1-6)
         """
-        # Use explicit heading level if available
         if paragraph.heading_level:
             return paragraph.heading_level
         
-        # Use font size to determine level
         if paragraph.font_size:
             if paragraph.font_size >= 24:
                 return 1
@@ -131,20 +116,16 @@ class LayoutAnalyzer:
             else:
                 return 5
         
-        # Use text pattern to determine level
         text = paragraph.text.strip()
         
-        # Numbered heading (1., 2., etc.)
-        if text[0].isdigit() and text[1] == '.':
+        if len(text) > 1 and text[0].isdigit() and text[1] == '.':
             return 1
         
-        # Numbered heading (1.1, 1.2, etc.)
         if '.' in text[:5]:
             parts = text.split('.')
             if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
                 return 2
         
-        # Default to level 2
         return 2
     
     def detect_lists(self, paragraphs: List[ParagraphSchema]) -> Dict[str, List[str]]:
@@ -162,11 +143,9 @@ class LayoutAnalyzer:
         for para in paragraphs:
             text = para.text.strip()
             
-            # Check for ordered list (1., 2., etc.)
             if text and text[0].isdigit() and (len(text) > 1 and text[1] in '.)'):
                 ordered_lists.append(para.paragraph_id)
             
-            # Check for unordered list (-, *, •, etc.)
             if text and text[0] in '-*•':
                 unordered_lists.append(para.paragraph_id)
         
@@ -187,7 +166,7 @@ class LayoutAnalyzer:
         page_breaks = []
         
         for i in range(1, len(paragraphs)):
-            if paragraphs[i].page_number != paragraphs[i-1].page_number:
+            if paragraphs[i].page != paragraphs[i-1].page:
                 page_breaks.append(i)
         
         return page_breaks
@@ -204,7 +183,7 @@ class LayoutAnalyzer:
         pages = {}
         
         for para in paragraphs:
-            page_num = para.page_number or 1
+            page_num = para.page or 1
             if page_num not in pages:
                 pages[page_num] = []
             pages[page_num].append(para)

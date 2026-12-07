@@ -35,6 +35,10 @@ class UserResponse(BaseModel):
     permissions: List[str] = []
 
 
+class UserProfileUpdate(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=100)
+
+
 class Token(BaseModel):
     """Schema for JWT token response."""
     access_token: str

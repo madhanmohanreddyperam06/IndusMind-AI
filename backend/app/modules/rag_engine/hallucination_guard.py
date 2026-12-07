@@ -6,7 +6,8 @@ from app.modules.rag_engine.constants import (
     HALLUCINATION_THRESHOLD,
     MIN_SOURCE_COVERAGE,
     ERROR_INSUFFICIENT_EVIDENCE,
-    ERROR_CONFLICTING_EVIDENCE
+    ERROR_CONFLICTING_EVIDENCE,
+    get_context_chunks,
 )
 from app.modules.rag_engine.exceptions import HallucinationException, InsufficientEvidenceException
 
@@ -49,27 +50,22 @@ class HallucinationGuard:
         issues = []
         warnings = []
         
-        # Check for insufficient evidence
         evidence_check = self._check_evidence_sufficiency(context_package, confidence_scores)
         if not evidence_check['sufficient']:
             issues.append(evidence_check['message'])
         
-        # Check for conflicting evidence
         conflict_check = self._check_evidence_conflict(context_package)
         if conflict_check['has_conflict']:
             warnings.append(conflict_check['message'])
         
-        # Check for source coverage
         coverage_check = self._check_source_coverage(response_text, context_package)
         if coverage_check['coverage'] < self.min_source_coverage:
             warnings.append(f"Low source coverage: {coverage_check['coverage']:.2%}")
         
-        # Check for unsupported claims
         unsupported_check = self._check_unsupported_claims(response_text, context_package)
         if unsupported_check['has_unsupported']:
             warnings.append(f"Potential unsupported claims detected: {unsupported_check['count']}")
         
-        # Check for confidence
         overall_confidence = confidence_scores.get('overall', 0.0)
         if overall_confidence < self.hallucination_threshold:
             warnings.append(f"Low confidence: {overall_confidence:.3f}")
@@ -95,9 +91,8 @@ class HallucinationGuard:
         Returns:
             Evidence sufficiency check result
         """
-        chunks = context_package.get('retrieved_chunks', [])
+        chunks = get_context_chunks(context_package)
         
-        # Check minimum chunk count
         if len(chunks) < 1:
             return {
                 'sufficient': False,
@@ -105,7 +100,6 @@ class HallucinationGuard:
                 'reason': 'no_chunks'
             }
         
-        # Check chunk quality
         avg_score = sum(chunk.get('score', 0.0) for chunk in chunks) / len(chunks)
         if avg_score < 0.3:
             return {
@@ -114,7 +108,6 @@ class HallucinationGuard:
                 'reason': 'low_chunk_quality'
             }
         
-        # Check evidence confidence
         evidence_confidence = confidence_scores.get('evidence', 0.0)
         if evidence_confidence < 0.3:
             return {
@@ -138,16 +131,14 @@ class HallucinationGuard:
         Returns:
             Conflict check result
         """
-        chunks = context_package.get('retrieved_chunks', [])
+        chunks = get_context_chunks(context_package)
         
         if len(chunks) < 2:
             return {'has_conflict': False, 'message': 'No conflict possible with single chunk'}
         
-        # Simple heuristic: check for score variance
         scores = [chunk.get('score', 0.0) for chunk in chunks]
         avg_score = sum(scores) / len(scores)
         
-        # Check for outliers
         outliers = [s for s in scores if abs(s - avg_score) > 0.3]
         
         if len(outliers) > len(scores) / 2:
@@ -179,18 +170,15 @@ class HallucinationGuard:
         if not response_text:
             return {'coverage': 0.0, 'covered_words': 0, 'total_words': 0}
         
-        chunks = context_package.get('retrieved_chunks', [])
+        chunks = get_context_chunks(context_package)
         if not chunks:
             return {'coverage': 0.0, 'covered_words': 0, 'total_words': 0}
         
-        # Get all source text
         source_text = ' '.join(chunk.get('text', '') for chunk in chunks)
         source_words = set(source_text.lower().split())
         
-        # Get response words
         response_words = response_text.lower().split()
         
-        # Calculate coverage
         covered_words = sum(1 for word in response_words if word in source_words)
         coverage = covered_words / len(response_words) if response_words else 0.0
         
@@ -214,7 +202,6 @@ class HallucinationGuard:
         Returns:
             Unsupported claims check result
         """
-        # This is a simplified check - in production, use more sophisticated NLP
         unsupported_indicators = [
             'i believe', 'i think', 'probably', 'likely', 'possibly',
             'might be', 'could be', 'seems like', 'appears to be'
@@ -265,7 +252,7 @@ class HallucinationGuard:
         Returns:
             True if validation passes
         """
-        chunks = context_package.get('retrieved_chunks', [])
+        chunks = get_context_chunks(context_package)
         
         if not chunks:
             logger.warning("No chunks in context package")

@@ -42,18 +42,14 @@ class GraphBuilder:
         try:
             logger.info(f"Building graph for document {document_id}")
             
-            # Get entities from MySQL
             entities = self.mysql_repo.get_entities_by_document(document_id)
             logger.info(f"Found {len(entities)} entities in MySQL")
             
-            # Get relationships from MySQL
             relationships = self.mysql_repo.get_relationships_by_document(document_id)
             logger.info(f"Found {len(relationships)} relationships in MySQL")
             
-            # Build entity name to ID mapping
             entity_name_to_id = {e.normalized_name.lower(): e.entity_id for e in entities}
             
-            # Convert entities to graph nodes
             nodes_created = 0
             nodes_updated = 0
             for entity in entities:
@@ -61,17 +57,14 @@ class GraphBuilder:
                 existing_node = self.graph_repo.get_node_by_id(entity.entity_id)
                 
                 if existing_node:
-                    # Node exists, update it
                     self.graph_repo.update_node(entity.entity_id, node_data)
                     nodes_updated += 1
                 else:
-                    # Create new node
                     self.graph_repo.create_node(node_data)
                     nodes_created += 1
             
             logger.info(f"Created {nodes_created} nodes, updated {nodes_updated} nodes")
             
-            # Convert relationships to graph relationships
             relationships_created = 0
             relationships_skipped = 0
             for relationship in relationships:
@@ -113,7 +106,6 @@ class GraphBuilder:
         try:
             logger.info("Building graph from all documents")
             
-            # Get all unique document IDs from entities
             from app.modules.knowledge_extraction.models import Entity
             from sqlalchemy import distinct
             
@@ -164,12 +156,10 @@ class GraphBuilder:
         try:
             logger.info("Rebuilding entire graph")
             
-            # Delete all nodes and relationships
             with self.graph_repo._get_session() as session:
                 session.run("MATCH (n) DETACH DELETE n")
                 logger.info("Deleted all nodes and relationships")
             
-            # Rebuild from all documents
             stats = self.build_from_all_documents()
             stats["rebuild"] = True
             
@@ -188,10 +178,9 @@ class GraphBuilder:
         Returns:
             GraphNodeCreate schema
         """
-        # Map entity type to graph label
-        entity_type = ENTITY_LABELS.get(entity.entity_type, entity.entity_type)
+        raw_type = entity.entity_type.value if hasattr(entity.entity_type, 'value') else str(entity.entity_type)
+        entity_type = ENTITY_LABELS.get(raw_type.upper(), raw_type)
         
-        # Convert metadata dict if needed
         metadata = entity.entity_metadata if hasattr(entity, 'entity_metadata') else entity.metadata
         if metadata and isinstance(metadata, str):
             import json
@@ -224,12 +213,9 @@ class GraphBuilder:
         Returns:
             GraphRelationshipCreate schema or None if invalid
         """
-        # Map relationship type
-        rel_type = RELATIONSHIP_TYPES.get(relationship.relationship_type, relationship.relationship_type)
+        raw_rel_type = relationship.relationship_type.value if hasattr(relationship.relationship_type, 'value') else str(relationship.relationship_type)
+        rel_type = RELATIONSHIP_TYPES.get(raw_rel_type.upper(), raw_rel_type)
         
-        # Get source and target entity IDs
-        # Note: MySQL relationships store entity names, we need to map to IDs
-        # This is a simplification - in production, you'd want to store entity IDs directly
         source_id = relationship.source_entity_id
         target_id = relationship.target_entity_id
         

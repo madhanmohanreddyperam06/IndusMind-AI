@@ -8,6 +8,14 @@ from app.modules.knowledge_extraction.enums import RelationshipType, EntityType,
 class LocatedInExtractor(BaseRelationshipExtractor):
     """Extractor for LOCATED_IN relationships (Equipment -> Location)."""
     
+    @property
+    def source_entity_type(self) -> EntityType:
+        return EntityType.EQUIPMENT
+
+    @property
+    def target_entity_type(self) -> EntityType:
+        return EntityType.LOCATION
+
     def get_relationship_type(self) -> RelationshipType:
         return RelationshipType.LOCATED_IN
     
@@ -19,7 +27,6 @@ class LocatedInExtractor(BaseRelationshipExtractor):
         relationships = []
         text = context.text.lower()
         
-        # Get equipment and location entities
         equipment_entities = [e for e in entities if e.entity_type == EntityType.EQUIPMENT]
         location_entities = [e for e in entities if e.entity_type == EntityType.LOCATION]
         
@@ -46,10 +53,8 @@ class LocatedInExtractor(BaseRelationshipExtractor):
     
     def _are_related(self, equipment, location, text: str, context: ExtractionContext) -> bool:
         """Check if equipment and location are related."""
-        if hasattr(equipment, 'start_offset') and hasattr(location, 'start_offset'):
-            distance = abs(equipment.start_offset - location.start_offset)
-            if distance > 500:
-                return False
+        if not self._within_distance(equipment, location, 500):
+            return False
         
         window = self._get_window_text(text, equipment, location)
         relationship_keywords = ['located in', 'located at', 'situated in', 'positioned in', 'installed in']
@@ -57,21 +62,3 @@ class LocatedInExtractor(BaseRelationshipExtractor):
             return True
         
         return True
-    
-    def _get_window_text(self, text: str, equipment, location, window_size: int = 200) -> str:
-        """Get text window around entities."""
-        if not hasattr(equipment, 'start_offset') or not hasattr(location, 'start_offset'):
-            return ""
-        start = min(equipment.start_offset, location.start_offset)
-        end = max(equipment.start_offset, location.start_offset)
-        start = max(0, start - window_size)
-        end = min(len(text), end + window_size)
-        return text[start:end]
-    
-    def _get_evidence_text(self, context: ExtractionContext, equipment, location) -> str:
-        """Get evidence text for the relationship."""
-        if hasattr(equipment, 'context') and equipment.context:
-            return equipment.context
-        if hasattr(location, 'context') and location.context:
-            return location.context
-        return ""

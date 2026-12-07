@@ -45,22 +45,16 @@ class PDFParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
-            # Extract metadata and basic info
             metadata = self._extract_metadata()
             
-            # Extract text content
             paragraphs, sections = self._extract_text_content()
             
-            # Extract tables
             tables = self._extract_tables()
             
-            # Extract images
             images = self._extract_images()
             
-            # Calculate statistics
             statistics = self._calculate_statistics(paragraphs, tables, images, sections)
             
-            # Build canonical document
             document = CanonicalDocument(
                 id=str(uuid.uuid4()),
                 document_id=self.document_id,
@@ -84,7 +78,6 @@ class PDFParser(BaseParser):
             return document
             
         except Exception as e:
-            # Return minimal document on failure
             raise ParserException(f"Failed to parse PDF: {str(e)}")
     
     def _extract_metadata(self) -> DocumentMetadataSchema:
@@ -95,8 +88,6 @@ class PDFParser(BaseParser):
         """
         try:
             with pdfplumber.open(self.file_path) as pdf:
-                # pdfplumber doesn't have direct metadata access like PyMuPDF
-                # Use basic metadata from the file
                 return DocumentMetadataSchema(
                     title=self.extract_title_from_filename(),
                     page_count=len(pdf.pages),
@@ -124,7 +115,6 @@ class PDFParser(BaseParser):
                     if not text:
                         continue
                     
-                    # Split text into paragraphs
                     lines = text.split('\n')
                     current_paragraph = []
                     paragraph_index = 0
@@ -144,9 +134,7 @@ class PDFParser(BaseParser):
                                     paragraph_index += 1
                                 current_paragraph = []
                         else:
-                            # Check if this looks like a heading
                             if self._is_heading(line):
-                                # Save current paragraph if exists
                                 if current_paragraph:
                                     paragraph_text = ' '.join(current_paragraph)
                                     if paragraph_text:
@@ -159,7 +147,6 @@ class PDFParser(BaseParser):
                                         paragraph_index += 1
                                     current_paragraph = []
                                 
-                                # Create section
                                 heading_level = self._get_heading_level(line)
                                 sections.append(SectionSchema(
                                     title=line,
@@ -170,7 +157,6 @@ class PDFParser(BaseParser):
                             else:
                                 current_paragraph.append(line)
                     
-                    # Don't forget the last paragraph
                     if current_paragraph:
                         paragraph_text = ' '.join(current_paragraph)
                         if paragraph_text:
@@ -182,7 +168,6 @@ class PDFParser(BaseParser):
                             ))
         
         except Exception as e:
-            # Fallback to simple text extraction using pdfplumber
             with pdfplumber.open(self.file_path) as pdf:
                 for page_num, page in enumerate(pdf.pages, start=1):
                     text = page.extract_text()
@@ -213,15 +198,12 @@ class PDFParser(BaseParser):
                         if not table or len(table) < 2:
                             continue
                         
-                        # Extract headers (first row)
                         headers = [str(cell) if cell else "" for cell in table[0]]
                         
-                        # Extract rows
                         rows = []
                         for row in table[1:]:
                             rows.append([str(cell) if cell else "" for cell in row])
                         
-                        # Generate CSV representation
                         csv_lines = [','.join(headers)]
                         csv_lines.extend([','.join(row) for row in rows])
                         csv_representation = '\n'.join(csv_lines)
@@ -238,7 +220,6 @@ class PDFParser(BaseParser):
                         ))
         
         except Exception as e:
-            # Log error but don't fail parsing
             pass
         
         return tables
@@ -254,8 +235,6 @@ class PDFParser(BaseParser):
         try:
             with pdfplumber.open(self.file_path) as pdf:
                 for page_num, page in enumerate(pdf.pages, start=1):
-                    # pdfplumber doesn't directly extract images like PyMuPDF
-                    # We can detect if there are images on the page
                     if hasattr(page, 'images') and page.images:
                         for img_idx, img_info in enumerate(page.images):
                             images.append(ImageSchema(
@@ -267,7 +246,6 @@ class PDFParser(BaseParser):
                             ))
         
         except Exception:
-            # Log error but don't fail parsing
             pass
         
         return images
@@ -360,7 +338,6 @@ class PDFParser(BaseParser):
         Returns:
             True if text looks like a heading
         """
-        # Simple heuristic: short, all caps, or numbered
         if len(text) < 100:
             if text.isupper() or text[0].isdigit():
                 return True
@@ -375,7 +352,6 @@ class PDFParser(BaseParser):
         Returns:
             Heading level (1-6)
         """
-        # Simple heuristic based on numbering
         if text.startswith(('1.', '2.', '3.', '4.', '5.', '6.')):
             return 1
         elif text.startswith(('1.1', '1.2', '2.1', '2.2')):

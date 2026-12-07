@@ -2,7 +2,7 @@
 
 import pytest
 from unittest.mock import Mock, patch, MagicMock
-from datetime import datetime
+from datetime import datetime, timezone
 from app.modules.embedding_pipeline.sync import EmbeddingSynchronizationService
 from app.modules.embedding_pipeline.schemas import IndexResponse, BulkIndexResponse, SyncStatusSchema
 from app.modules.embedding_pipeline.enums import SyncStatus, ChunkingStrategy
@@ -75,7 +75,6 @@ class TestEmbeddingSynchronizationService:
     def test_index_document_success(self, sync_service, mock_doc_processing_repo, mock_chunker, 
                                    mock_embedding_generator, mock_qdrant_repo):
         """Test successful document indexing."""
-        # Mock processed document
         processed_doc = Mock()
         processed_doc.document_id = "doc-123"
         processed_doc.to_dict.return_value = {
@@ -87,7 +86,6 @@ class TestEmbeddingSynchronizationService:
         }
         mock_doc_processing_repo.get_processed_document_by_document_id.return_value = processed_doc
         
-        # Mock chunk
         mock_chunk = Mock()
         mock_chunk.chunk_id = "chunk-1"
         mock_chunk.chunk_text = "Test chunk"
@@ -102,12 +100,10 @@ class TestEmbeddingSynchronizationService:
         mock_chunk.paragraph_numbers = [0]
         mock_chunk.document_type = "manual"
         mock_chunk.metadata = {}
-        mock_chunk.chunker.chunk_document.return_value = [mock_chunk]
+        mock_chunker.chunk_document.return_value = [mock_chunk]
         
-        # Mock embedding
         mock_embedding_generator.generate_embeddings_batch.return_value = [[0.1, 0.2, 0.3]]
         
-        # Mock Qdrant
         mock_qdrant_repo.count_points.return_value = 0
         
         result = sync_service.index_document("doc-123")
@@ -137,8 +133,45 @@ class TestEmbeddingSynchronizationService:
         assert result.success is False
         assert result.error_message is not None
     
-    def test_index_document_with_reindex(self, sync_service, mock_qdrant_repo):
+    def test_index_document_with_reindex(
+        self,
+        sync_service,
+        mock_doc_processing_repo,
+        mock_chunker,
+        mock_embedding_generator,
+        mock_qdrant_repo,
+    ):
         """Test document re-indexing."""
+        processed_doc = Mock()
+        processed_doc.document_id = "doc-123"
+        processed_doc.to_dict.return_value = {
+            "document_id": "doc-123",
+            "id": "proc-doc-123",
+            "text_content": "Test content",
+            "document_type": "manual",
+            "pages": []
+        }
+        mock_doc_processing_repo.get_processed_document_by_document_id.return_value = processed_doc
+
+        mock_chunk = Mock()
+        mock_chunk.chunk_id = "chunk-1"
+        mock_chunk.document_id = "doc-123"
+        mock_chunk.processed_document_id = "proc-doc-123"
+        mock_chunk.chunk_text = "Test chunk"
+        mock_chunk.token_count = 10
+        mock_chunk.character_count = 50
+        mock_chunk.equipment_entities = []
+        mock_chunk.component_entities = []
+        mock_chunk.relationship_ids = []
+        mock_chunk.entity_ids = []
+        mock_chunk.page_number = 1
+        mock_chunk.section_title = "Test Section"
+        mock_chunk.paragraph_numbers = [0]
+        mock_chunk.document_type = "manual"
+        mock_chunk.metadata = {}
+        mock_chunker.chunk_document.return_value = [mock_chunk]
+        mock_embedding_generator.generate_embeddings_batch.return_value = [[0.1, 0.2, 0.3]]
+
         mock_qdrant_repo.count_points.return_value = 5
         mock_qdrant_repo.delete_document_vectors.return_value = True
         mock_qdrant_repo.upsert_vectors.return_value = True
@@ -149,11 +182,9 @@ class TestEmbeddingSynchronizationService:
     
     def test_index_all_documents(self, sync_service, mock_doc_processing_repo):
         """Test indexing all documents."""
-        # Mock processed documents
         processed_docs = [Mock(document_id=f"doc-{i}") for i in range(3)]
         mock_doc_processing_repo.get_all_processed_documents.return_value = processed_docs
         
-        # Mock individual indexing
         sync_service.index_document = Mock(side_effect=[
             IndexResponse(
                 document_id="doc-0",
@@ -287,7 +318,7 @@ class TestEmbeddingSynchronizationService:
             "embeddings_generated": 3,
             "vectors_stored": 0,
             "error_message": None,
-            "last_updated": datetime.utcnow().isoformat()
+            "last_updated": datetime.now(timezone.utc).isoformat()
         }
         
         status = sync_service.get_sync_status("doc-123")

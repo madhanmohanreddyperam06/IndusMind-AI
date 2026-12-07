@@ -150,7 +150,6 @@ class MinIOStorageProvider(StorageProvider):
         self.access_key = access_key
         self.secret_key = secret_key
         self.bucket = bucket
-        # Placeholder - actual implementation would use minio-py library
     
     async def save(self, file_path: str, content: bytes) -> str:
         """Save file to MinIO (placeholder)."""
