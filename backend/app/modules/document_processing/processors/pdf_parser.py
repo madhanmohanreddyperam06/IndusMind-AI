@@ -45,6 +45,7 @@ class PDFParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
+            self.ocr_used = False
             metadata = self._extract_metadata()
             
             paragraphs, sections = self._extract_text_content()
@@ -67,11 +68,11 @@ class PDFParser(BaseParser):
                 images=images,
                 metadata=metadata,
                 statistics=statistics,
-                raw_text=self._extract_raw_text(),
+                raw_text="\n".join(p.text for p in paragraphs),
                 normalized_text=self._normalize_text(paragraphs),
                 processing_information=ProcessingInformation(
                     parser_used=self.__class__.__name__,
-                    ocr_used=self._needs_ocr()
+                    ocr_used=self.ocr_used, ocr_provider="TESSERACT" if self.ocr_used else None
                 )
             )
             
@@ -112,6 +113,10 @@ class PDFParser(BaseParser):
             with pdfplumber.open(self.file_path) as pdf:
                 for page_num, page in enumerate(pdf.pages, start=1):
                     text = page.extract_text()
+                    if not (text or "").strip() and page.images:
+                        import pytesseract
+                        text = pytesseract.image_to_string(page.to_image(resolution=200).original, timeout=45)
+                        self.ocr_used = True
                     if not text:
                         continue
                     

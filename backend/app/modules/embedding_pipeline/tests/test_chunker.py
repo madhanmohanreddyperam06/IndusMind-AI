@@ -205,3 +205,15 @@ class TestDocumentChunker:
             assert "created_at" in chunk.metadata
             assert "chunk_index" in chunk.metadata
             assert "chunking_strategy" in chunk.metadata
+
+
+@pytest.mark.parametrize("strategy", list(ChunkingStrategy))
+def test_oversize_passage_keeps_tail_and_page(strategy):
+    chunker = DocumentChunker(chunk_size=40, chunk_overlap=0, strategy=strategy)
+    text = "inspection " * 130 + "final finding"
+    chunks = chunker.chunk_document({"document_id": "d", "text_content": text,
+                                     "pages": [{"page_number": 4, "text": text}]})
+    assert len(chunks) > 1
+    assert all(len(c.chunk_text) <= 160 and c.page_number == 4 for c in chunks)
+    assert " ".join(c.chunk_text for c in chunks) == text
+    assert len(set(c.chunk_id for c in chunks)) == len(chunks)

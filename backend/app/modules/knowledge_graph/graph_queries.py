@@ -370,7 +370,7 @@ class GraphQueryEngine:
         """
         try:
             with self.repository._get_session() as session:
-                label = ENTITY_LABELS.get(entity_type, getattr(entity_type, "value", str(entity_type)))
+                label = GraphEntityType(entity_type).value
                 query = f"""
                 MATCH (n:{label})
                 RETURN n

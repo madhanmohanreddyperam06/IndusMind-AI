@@ -244,4 +244,7 @@ class DocumentNormalizer:
             if para.paragraph_id not in processed_paragraph_ids:
                 text_parts.append(f"{para.text}\n")
         
-        return '\n'.join(text_parts)
+        for table in document.tables:
+            if table.csv_representation:
+                text_parts.append(table.csv_representation)
+        return '\n'.join(text_parts) or document.raw_text or ""

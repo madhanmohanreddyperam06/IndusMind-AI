@@ -118,7 +118,7 @@ class ProviderFactory:
         Returns:
             List of provider names
         """
-        return [PROVIDER_GEMINI, PROVIDER_OPENAI, PROVIDER_OLLAMA, PROVIDER_MOCK]
+        return [PROVIDER_GEMINI, PROVIDER_OPENAI, PROVIDER_OLLAMA]
     
     @classmethod
     def get_provider_info(cls, provider_name: Optional[str] = None) -> Dict[str, Any]:

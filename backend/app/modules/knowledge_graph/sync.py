@@ -216,6 +216,7 @@ class GraphSynchronizationService:
         """
         try:
             graph_repo = GraphRepository()
+            graph_repo.delete_document_nodes(document_id)
 
             mysql_repo = KnowledgeExtractionRepository(self.mysql_db)
             entities = mysql_repo.get_entities_by_document(document_id)

@@ -35,6 +35,16 @@ from app.core.logging import setup_logging
 logger = setup_logging()
 
 
+def native_datetime(value):
+    return value.to_native() if hasattr(value, "to_native") else value
+
+
+def traversal_filter(types):
+    if not types:
+        return ""
+    return ":" + "|".join(GraphRelationshipType(t).value for t in types)
+
+
 class GraphRepository:
     """Repository for Neo4j graph operations."""
     
@@ -81,7 +91,7 @@ class GraphRepository:
         try:
             with self._get_session() as session:
                 query = f"""
-                MERGE (n:{node_data.entity_type} {{entity_id: $entity_id}})
+                MERGE (n:{node_data.entity_type.value} {{entity_id: $entity_id}})
                 ON CREATE SET 
                     n.uuid = $uuid,
                     n.entity_type = $entity_type,
@@ -90,6 +100,7 @@ class GraphRepository:
                     n.confidence_score = $confidence_score,
                     n.extraction_method = $extraction_method,
                     n.metadata = $metadata,
+                    n.source_document_id = $source_document_id,
                     n.created_at = $created_at
                 ON MATCH SET
                     n.normalized_name = $normalized_name,
@@ -97,6 +108,7 @@ class GraphRepository:
                     n.confidence_score = $confidence_score,
                     n.extraction_method = $extraction_method,
                     n.metadata = $metadata,
+                    n.source_document_id = $source_document_id,
                     n.updated_at = $updated_at
                 RETURN n
                 """
@@ -113,6 +125,7 @@ class GraphRepository:
                     confidence_score=node_data.confidence_score,
                     extraction_method=node_data.extraction_method,
                     metadata=metadata_val,
+                    source_document_id=node_data.source_document_id,
                     created_at=now_utc,
                     updated_at=now_utc
                 )
@@ -197,7 +210,7 @@ class GraphRepository:
             with self._get_session() as session:
                 if entity_type:
                     query = f"""
-                    MATCH (n:{entity_type} {{normalized_name: $name}})
+                    MATCH (n:{GraphEntityType(entity_type).value} {{normalized_name: $name}})
                     RETURN n
                     """
                     result = session.run(query, name=name)
@@ -233,6 +246,9 @@ class GraphRepository:
                 set_clauses = []
                 params = {"entity_id": entity_id}
                 
+                if getattr(update_data, "source_document_id", None):
+                    set_clauses.append("n.source_document_id = $source_document_id")
+                    params["source_document_id"] = update_data.source_document_id
                 if update_data.normalized_name is not None:
                     set_clauses.append("n.normalized_name = $normalized_name")
                     params["normalized_name"] = update_data.normalized_name
@@ -308,7 +324,7 @@ class GraphRepository:
                 query = f"""
                 MATCH (source {{entity_id: $source_entity_id}})
                 MATCH (target {{entity_id: $target_entity_id}})
-                MERGE (source)-[r:{rel_data.relationship_type} {{relationship_id: $relationship_id}}]->(target)
+                MERGE (source)-[r:{rel_data.relationship_type.value} {{relationship_id: $relationship_id}}]->(target)
                 ON CREATE SET 
                     r.uuid = $uuid,
                     r.confidence_score = $confidence_score,
@@ -471,15 +487,10 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                rel_filter = ""
-                if relationship_types:
-                    rel_types = "|".join([f":{rt}" for rt in relationship_types])
-                    rel_filter = f"[r{rel_types}]"
-                else:
-                    rel_filter = "[r]"
+                rel_filter = traversal_filter(relationship_types)
                 
                 query = f"""
-                MATCH path = (source {{entity_id: $entity_id}})-{rel_filter}*1..{max_depth}-(neighbor)
+                MATCH path = (source {{entity_id: $entity_id}})-[{rel_filter}*1..{max_depth}]-(neighbor)
                 WITH neighbor, last(relationships(path)) as last_rel
                 RETURN DISTINCT
                     neighbor.uuid as uuid,
@@ -538,16 +549,11 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                rel_filter = ""
-                if relationship_types:
-                    rel_types = "|".join([f":{rt}" for rt in relationship_types])
-                    rel_filter = f"[r{rel_types}]"
-                else:
-                    rel_filter = "[r]"
+                rel_filter = traversal_filter(relationship_types)
                 
                 query = f"""
                 MATCH path = shortestPath(
-                    (source {{entity_id: $source_entity_id}})-{rel_filter}*1..{max_length}-(target {{entity_id: $target_entity_id}})
+                    (source {{entity_id: $source_entity_id}})-[{rel_filter}*1..{max_length}]-(target {{entity_id: $target_entity_id}})
                 )
                 RETURN path
                 LIMIT 1
@@ -589,19 +595,14 @@ class GraphRepository:
         """
         try:
             with self._get_session() as session:
-                rel_filter = ""
-                if relationship_types:
-                    rel_types = "|".join([f":{rt}" for rt in relationship_types])
-                    rel_filter = f"[r{rel_types}]"
-                else:
-                    rel_filter = "[r]"
+                rel_filter = traversal_filter(relationship_types)
                 
                 query = f"""
                 MATCH (center {{entity_id: $entity_id}})
                 CALL apoc.path.subgraphAll(center, {{
                     maxLevel: $radius,
-                    relationshipFilter: '{'|'.join([rt for rt in relationship_types]) if relationship_types else ''}',
-                    maxNodes: $max_nodes
+                    relationshipFilter: '{rel_filter.lstrip(":")}',
+                    limit: $max_nodes
                 }})
                 YIELD nodes, relationships
                 RETURN nodes, relationships, center
@@ -652,28 +653,22 @@ class GraphRepository:
         """Fallback subgraph query without APOC."""
         try:
             with self._get_session() as session:
-                rel_filter = ""
-                if relationship_types:
-                    rel_types = "|".join([f":{rt}" for rt in relationship_types])
-                    rel_filter = f"[r{rel_types}]"
-                else:
-                    rel_filter = "[r]"
+                rel_filter = traversal_filter(relationship_types)
                 
                 query = f"""
                 MATCH (center {{entity_id: $entity_id}})
-                MATCH (center)-{rel_filter}*1..{radius}-(neighbor)
-                WITH DISTINCT center, neighbor
-                MATCH (center)-[r]-(neighbor)
-                RETURN collect(DISTINCT center) + collect(DISTINCT neighbor) as nodes,
-                       collect(DISTINCT r) as relationships,
-                       center
-                LIMIT 1
+                OPTIONAL MATCH (center)-[{rel_filter}*1..{radius}]-(neighbor)
+                WITH center, ([center] + collect(DISTINCT neighbor))[..$max_nodes] AS nodes
+                UNWIND nodes AS source
+                OPTIONAL MATCH (source)-[r{rel_filter}]->(target)
+                WHERE target IN nodes
+                RETURN nodes, collect(DISTINCT r) AS relationships, center
                 """
                 
                 result = session.run(
                     query,
                     entity_id=entity_id,
-                    radius=radius
+                    max_nodes=max_nodes
                 )
                 
                 record = result.single()
@@ -829,8 +824,9 @@ class GraphRepository:
             confidence_score=record["confidence_score"],
             extraction_method=record.get("extraction_method"),
             metadata=raw_metadata,
-            created_at=record["created_at"],
-            updated_at=record.get("updated_at")
+            source_document_id=record.get("source_document_id"),
+            created_at=native_datetime(record["created_at"]),
+            updated_at=native_datetime(record.get("updated_at"))
         )
 
     def _record_to_relationship(self, record, source_id: str, target_id: str) -> GraphRelationship:
@@ -847,7 +843,7 @@ class GraphRepository:
             confidence_score=record["confidence_score"],
             evidence=record.get("evidence"),
             relationship_id=record.get("relationship_id"),
-            created_at=record["created_at"]
+            created_at=native_datetime(record["created_at"])
         )
     
     def _neo4j_path_to_graph_path(self, path) -> GraphPath:
@@ -930,4 +926,3 @@ class GraphRepository:
         except Exception as e:
             logger.error(f"Error deleting graph nodes for document {document_id}: {e}")
             return False
-

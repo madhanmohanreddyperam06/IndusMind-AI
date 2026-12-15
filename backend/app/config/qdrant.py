@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from threading import Lock
 from typing import Optional, Any, TYPE_CHECKING
 if TYPE_CHECKING:
     from qdrant_client import QdrantClient
@@ -20,6 +21,9 @@ logger = setup_logging()
 qdrant_client: Optional[QdrantClient] = None
 
 
+_client_lock = Lock()
+
+
 def init_qdrant() -> QdrantClient:
     """Initialize Qdrant client with production-ready configuration.
     
@@ -32,19 +36,18 @@ def init_qdrant() -> QdrantClient:
     global qdrant_client
     
     try:
-        logger.info(f"Initializing Qdrant client at {settings.qdrant_url}")
+        logger.info("Initializing Qdrant client")
         
-        qdrant_client = QdrantClient(
-            url=settings.qdrant_url,
-            api_key=settings.qdrant_api_key,
-            timeout=settings.qdrant_timeout,
-            prefer_grpc=False
-        )
-        
-        collections = qdrant_client.get_collections()
-        logger.info(f"Qdrant client initialized successfully. Found {len(collections.collections)} collections.")
-        
-        return qdrant_client
+        if settings.qdrant_url == ":memory:":
+            client = QdrantClient(":memory:")
+        elif settings.qdrant_url.startswith("file:"):
+            client = QdrantClient(path=settings.qdrant_url[5:])
+        else:
+            client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key or None,
+                                  timeout=settings.qdrant_timeout, prefer_grpc=False)
+        client.get_collections()
+        qdrant_client = client
+        return client
         
     except UnexpectedResponse as e:
         logger.error(f"Qdrant connection failed: {e}")
@@ -65,11 +68,8 @@ def get_qdrant() -> QdrantClient:
     """
     global qdrant_client
     
-    if qdrant_client is None:
-        logger.warning("Qdrant client not initialized, initializing now...")
-        init_qdrant()
-    
-    return qdrant_client
+    with _client_lock:
+        return qdrant_client if qdrant_client is not None else init_qdrant()
 
 
 def check_qdrant_health() -> bool:
@@ -100,4 +100,3 @@ def close_qdrant():
             logger.info("Qdrant client closed successfully")
         except Exception as e:
             logger.error(f"Error closing Qdrant client: {e}")
-

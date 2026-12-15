@@ -167,6 +167,9 @@ class RetrievalOrchestrator:
             retrieval_times.update(retrieval_results['times'])
             
             merge_start = time.time()
+            for source in evidence_sets:
+                for item in source.evidence_items:
+                    item.metadata["source_score"] = item.score
             merged_evidence = self.evidence_merger.merge(evidence_sets)
             retrieval_times['merge'] = (time.time() - merge_start) * 1000
             
@@ -312,16 +315,8 @@ class RetrievalOrchestrator:
         Returns:
             Evidence set
         """
+        # Equipment names in prose are not indexed entity IDs. Avoid discarding valid matches.
         filters = {}
-        
-        if query_analysis:
-            if query_analysis.detected_equipment:
-                filters['equipment'] = query_analysis.detected_equipment[0]
-            if query_analysis.detected_entities:
-                entity_ids = [e.entity_id for e in query_analysis.detected_entities if e.entity_id]
-                if entity_ids:
-                    filters['entity_ids'] = entity_ids
-        
         return self.vector_retriever.retrieve(
             query=query,
             top_k=config.vector_top_k,
@@ -342,7 +337,16 @@ class RetrievalOrchestrator:
         """
         if query_analysis and query_analysis.detected_entities:
             entity_ids = [e.entity_id for e in query_analysis.detected_entities if e.entity_id]
-            if entity_ids:
+            from app.config.settings import settings
+            if not entity_ids and settings.neo4j_uri and self.db is not None:
+                from app.modules.knowledge_extraction.models import Entity
+                from app.modules.document.models import Document
+                from sqlalchemy import func
+                names = [e.entity_name.lower() for e in query_analysis.detected_entities]
+                entity_ids = [row[0] for row in self.db.query(Entity.entity_id).join(Document).filter(
+                    Document.is_deleted.is_(False), func.lower(Entity.name).in_(names)
+                ).limit(1)]
+            if entity_ids and settings.neo4j_uri:
                 return self.graph_retriever.retrieve(
                     entity_id=entity_ids[0],
                     traversal_depth=config.graph_traversal_depth,
@@ -371,10 +375,6 @@ class RetrievalOrchestrator:
             Evidence set
         """
         filters = {}
-        
-        if query_analysis:
-            if query_analysis.detected_document_type:
-                filters['document_type'] = query_analysis.detected_document_type
         
         return self.keyword_retriever.retrieve(
             query=query,

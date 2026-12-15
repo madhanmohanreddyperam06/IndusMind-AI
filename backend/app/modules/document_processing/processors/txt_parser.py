@@ -18,7 +18,7 @@ class TXTParser(BaseParser):
     
     def validate_file(self) -> bool:
         """Validate TXT file."""
-        if self.get_file_extension() != '.txt':
+        if self.get_file_extension() not in ('.txt', '.doc'):
             raise ParserException(f"Invalid file type for TXT parser: {self.get_file_extension()}")
         return True
     
@@ -32,8 +32,13 @@ class TXTParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
-            with open(self.file_path, 'r', encoding='utf-8', errors='ignore') as f:
-                content = f.read()
+            if self.get_file_extension() == ".doc":
+                import subprocess
+                result = subprocess.run(["antiword", str(self.file_path)], timeout=45,
+                                        capture_output=True, check=True)
+                content = result.stdout.decode("utf-8", errors="replace")
+            else:
+                content = self.file_path.read_text(encoding="utf-8-sig", errors="replace")
             
             paragraphs = self._extract_paragraphs(content)
             

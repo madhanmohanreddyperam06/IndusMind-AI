@@ -1,49 +1,25 @@
-# FastAPI and Server
-fastapi==0.115.0
-uvicorn[standard]==0.32.0
-pydantic==2.9.0
-pydantic-settings==2.6.0
-
-# Database (MySQL)
-sqlalchemy==2.0.23
-alembic==1.12.1
-pymysql==1.1.0
-cryptography==41.0.7
-
-# Neo4j
-neo4j==5.14.0
-
-# Qdrant
-qdrant-client==1.19.0
-
-# Embedding Model
-sentence-transformers==2.7.0
-torch==2.14.0
-
-# Security
-python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
-python-multipart==0.0.6
-
-# CORS
-python-dotenv==1.0.0
-
-# Utilities
-httpx==0.25.2
-
-# Document Processing
-# pymupdf==1.23.8  # Commented out - incompatible with Python 3.14, using pdfplumber instead
-pdfplumber==0.10.3
-python-docx==1.1.0
-pandas==2.2.3
-openpyxl==3.1.2
-Pillow==10.1.0
-# paddleocr==2.7.0.3  # Commented out - requires complex dependencies
-# pytesseract==0.3.10  # Commented out - requires tesseract binary
-
-# NLP for Knowledge Extraction
-spacy==3.7.2
-en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.7.1/en_core_web_sm-3.7.1-py3-none-any.whl
-
-# RAG Engine - LLM Providers
-google-generativeai==0.3.2
+fastapi>=0.121,<1
+uvicorn[standard]>=0.34,<1
+pydantic[email]>=2.11,<3
+pydantic-settings>=2.9,<3
+sqlalchemy>=2.0.44,<2.1
+alembic>=1.15,<2
+pymysql[rsa]>=1.1.2,<2
+psycopg[binary]>=3.2.10,<4
+neo4j>=5.28,<7
+qdrant-client>=1.16,<2
+python-jose[cryptography]>=3.5,<4
+bcrypt>=4.2,<6
+python-multipart>=0.0.22,<1
+httpx>=0.28,<1
+pdfplumber>=0.11.5,<1
+python-docx>=1.1,<2
+pandas>=2.3.3,<3.1
+openpyxl>=3.1.5,<4
+xlrd>=2,<3
+Pillow>=11.3,<13
+pytesseract>=0.3.13,<1
+numpy>=2.2,<2.4
+sentence-transformers>=5.1,<6
+torch>=2.8,<3
+minio>=7.2,<8

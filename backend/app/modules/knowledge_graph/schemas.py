@@ -10,6 +10,7 @@ from .enums import GraphEntityType, GraphRelationshipType
 class GraphNodeBase(BaseModel):
     """Base schema for graph nodes."""
     
+    source_document_id: Optional[str] = None
     entity_id: str = Field(..., description="MySQL entity ID reference")
     entity_type: GraphEntityType = Field(..., description="Entity type")
     normalized_name: str = Field(..., description="Normalized entity name")

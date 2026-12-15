@@ -1,9 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiService, LoginData } from '../services/api'
+import { useAuth } from '../context/useAuth'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 function SignIn() {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [formData, setFormData] = useState<LoginData>({
     email: '',
     password: '',
@@ -11,6 +14,14 @@ function SignIn() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [allowRegistration, setAllowRegistration] = useState(true)
+
+  useEffect(() => {
+    apiService
+      .getAccessStatus()
+      .then((res) => setAllowRegistration(res.registration))
+      .catch(() => {})
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -19,7 +30,7 @@ function SignIn() {
 
     try {
       const response = await apiService.login(formData)
-      localStorage.setItem('token', response.access_token)
+      await login(response.access_token)
       navigate('/dashboard')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
@@ -36,7 +47,10 @@ function SignIn() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-4">
+    <div className="min-h-screen bg-white flex items-center justify-center px-4 relative">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle compact />
+      </div>
       <div className="w-full max-w-sm">
         <div className="text-center mb-10">
           <Link to="/" className="inline-block mb-8">
@@ -44,10 +58,16 @@ function SignIn() {
           </Link>
           <h2 className="text-2xl font-semibold text-gray-900 tracking-tight mb-3">Welcome back</h2>
           <p className="text-sm text-gray-600">
-            Don't have an account?{' '}
-            <Link to="/signup" className="font-medium text-gray-900 hover:text-gray-700 transition-colors">
-              Sign up
-            </Link>
+            {allowRegistration ? (
+              <>
+                Don&apos;t have an account?{' '}
+                <Link to="/signup" className="font-medium text-gray-900 hover:text-gray-700 transition-colors">
+                  Sign up
+                </Link>
+              </>
+            ) : (
+              'Use an administrator-provisioned account to sign in.'
+            )}
           </p>
         </div>
 

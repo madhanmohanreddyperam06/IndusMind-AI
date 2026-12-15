@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        var stored = localStorage.getItem('color-scheme');
+        if (stored === 'light' || stored === 'dark') {
+          if (meta) meta.content = stored;
+        }
+        var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
     <title>IndusMind AI - Industrial Knowledge Intelligence Platform</title>
   </head>
   <body>

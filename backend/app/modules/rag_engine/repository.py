@@ -72,7 +72,7 @@ class RAGRepository:
             Conversation or None
         """
         return self.db.query(Conversation).filter(
-            Conversation.conversation_id == conversation_id
+            Conversation.conversation_id == conversation_id, Conversation.status != "deleted"
         ).first()
     
     def get_user_conversations(
@@ -165,7 +165,8 @@ class RAGRepository:
         role: str,
         content: str,
         metadata: Optional[dict] = None,
-        tokens: Optional[int] = None
+        tokens: Optional[int] = None,
+        commit: bool = True
     ) -> ConversationMessage:
         """Add a message to conversation.
         
@@ -193,8 +194,11 @@ class RAGRepository:
         if conversation:
             conversation.updated_at = datetime.now(timezone.utc)
         
-        self.db.commit()
-        self.db.refresh(message)
+        if commit:
+            self.db.commit()
+            self.db.refresh(message)
+        else:
+            self.db.flush()
         
         return message
     
@@ -214,7 +218,7 @@ class RAGRepository:
         """
         return self.db.query(ConversationMessage).filter(
             ConversationMessage.conversation_id == conversation_id
-        ).order_by(ConversationMessage.created_at.asc()).limit(limit).all()
+        ).order_by(ConversationMessage.created_at.desc(), ConversationMessage.id.desc()).limit(limit).all()[::-1]
     
     def get_conversation_history(
         self,

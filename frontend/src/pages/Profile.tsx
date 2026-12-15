@@ -1,23 +1,20 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../services/api';
-
-interface UserProfile {
-  id: string;
-  email: string;
-  full_name: string;
-  is_active: boolean;
-  is_superuser: boolean;
-  created_at: string;
-}
+import { apiService, User } from '../services/api';
+import { useAuth } from '../context/useAuth';
 
 function Profile() {
   const navigate = useNavigate();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const { refreshUser, logout } = useAuth();
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
 
   useEffect(() => {
     fetchUserProfile();
@@ -27,18 +24,7 @@ function Profile() {
     setLoading(true);
     setError('');
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch user profile');
-      }
-
-      const data = await response.json();
+      const data = await apiService.getCurrentUser();
       setUser(data);
       setFullName(data.full_name || '');
     } catch (err) {
@@ -49,30 +35,39 @@ function Profile() {
   };
 
   const handleUpdateProfile = async () => {
+    setError('');
+    setStatusMessage('');
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${API_BASE_URL}/auth/me`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ full_name: fullName }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to update profile');
-      }
-
-      await fetchUserProfile();
+      const updated = await apiService.updateProfile(fullName);
+      setUser(updated);
+      setFullName(updated.full_name || '');
+      await refreshUser();
       setEditing(false);
+      setStatusMessage('Profile updated successfully.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update profile');
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setStatusMessage('');
+    setPasswordLoading(true);
+    try {
+      const res = await apiService.changePassword(currentPassword, newPassword);
+      setStatusMessage(res.message || 'Password updated successfully.');
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update password');
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
   const handleLogout = () => {
-    localStorage.removeItem('token');
+    logout();
     navigate('/signin');
   };
 
@@ -92,23 +87,29 @@ function Profile() {
     );
   }
 
-  if (error) {
+  if (!user) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-lg text-sm">
-          {error}
+          {error || 'Unable to load user profile'}
         </div>
       </div>
     );
   }
 
-  if (!user) {
-    return null;
-  }
-
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-2xl mx-auto px-4 py-8">
+      <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+            {error}
+          </div>
+        )}
+        {statusMessage && (
+          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+            {statusMessage}
+          </div>
+        )}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200">
           <div className="px-6 py-4 border-b border-gray-200">
             <div className="flex items-center space-x-4">
@@ -209,6 +210,48 @@ function Profile() {
             </div>
           </div>
         </div>
+
+        <form onSubmit={handleChangePassword} className="bg-white rounded-lg shadow-sm border border-gray-200 px-6 py-5 space-y-4">
+          <h2 className="text-sm font-semibold text-gray-900">Change Password</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="current_password" className="block text-xs font-medium text-gray-500 mb-1">
+                Current Password
+              </label>
+              <input
+                id="current_password"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="new_password" className="block text-xs font-medium text-gray-500 mb-1">
+                New Password
+              </label>
+              <input
+                id="new_password"
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={passwordLoading}
+              className="px-4 py-1.5 bg-gray-900 text-white rounded text-sm hover:bg-gray-800 transition-colors disabled:opacity-50"
+            >
+              {passwordLoading ? 'Updating...' : 'Update Password'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

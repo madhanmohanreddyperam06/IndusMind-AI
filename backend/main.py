@@ -1,10 +1,15 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from app.config.qdrant import close_qdrant
+from app.config.neo4j import close_neo4j
 from app.config.settings import settings
 from app.core.logging import setup_logging
 from app.middleware.cors import add_cors_middleware
 from app.middleware.logging import log_requests
-from app.api.v1 import health, root, auth, rbac
+from app.api.v1 import health, root, auth, rbac, workspace
 from app.modules.document.routes import router as document_router
 from app.modules.document_processing.routes import router as document_processing_router
 from app.modules.knowledge_extraction.routes import router as knowledge_extraction_router
@@ -18,15 +23,13 @@ from app.config.database import init_db
 async def lifespan(app: FastAPI):
     logger = setup_logging()
     logger.info("Application startup")
+    init_db()
     try:
-        init_db()
-        logger.info("Database initialized successfully")
-    except Exception as e:
-        logger.error(f"Failed to initialize database: {e}")
-
-    yield
-
-    logger.info("Application shutdown")
+        yield
+    finally:
+        close_qdrant()
+        close_neo4j()
+        logger.info("Application shutdown")
 
 
 def create_app() -> FastAPI:
@@ -46,7 +49,9 @@ def create_app() -> FastAPI:
     app.middleware("http")(log_requests)
 
     app.include_router(health.router)
-    app.include_router(root.router)
+    app.include_router(workspace.router, prefix="/api/v1")
+    if not settings.frontend_dir:
+        app.include_router(root.router)
     app.include_router(auth.router, prefix="/api/v1/auth", tags=["authentication"])
     app.include_router(rbac.router, prefix="/api/v1", tags=["rbac"])
     app.include_router(document_router, prefix="/api/v1/documents", tags=["documents"])
@@ -56,6 +61,19 @@ def create_app() -> FastAPI:
     app.include_router(embedding_pipeline_router)
     app.include_router(hybrid_retrieval_router)
     app.include_router(rag_engine_router, prefix="/api/v1")
+
+    if settings.frontend_dir:
+        dist = Path(settings.frontend_dir).resolve()
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def frontend(path: str):
+            if path.split("/")[0] in {"api", "assets"}:
+                raise HTTPException(404)
+            file = (dist / path).resolve()
+            if file.is_relative_to(dist) and file.is_file():
+                return FileResponse(file)
+            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 

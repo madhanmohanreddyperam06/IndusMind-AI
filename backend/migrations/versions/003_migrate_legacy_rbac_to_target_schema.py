@@ -162,7 +162,7 @@ def upgrade() -> None:
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('migration_revision', sa.String(50), nullable=False),
         sa.Column('phase', sa.String(50), nullable=False),
-        sa.Column('status', sa.String(20), nullable=False),
+        sa.Column('status', sa.String(50), nullable=False),
         sa.Column('timestamp', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
         sa.Column('fk_definitions', sa.Text(), nullable=True),
         sa.PrimaryKeyConstraint('id')
@@ -605,7 +605,7 @@ def upgrade() -> None:
     op.create_table(
         'migration_permission_mapping',
         sa.Column('legacy_uuid', sa.String(36), nullable=False),
-        sa.Column('new_id', sa.Integer(), nullable=False),
+        sa.Column('new_id', sa.Integer(), nullable=True),
         sa.Column('legacy_name', sa.String(100), nullable=True),
         sa.Column('new_name', sa.String(100), nullable=True),
         sa.Column('mapping_status', sa.String(20), nullable=True),
@@ -640,6 +640,9 @@ def upgrade() -> None:
         elif target_perm_name == "extraction.read":
             target_perm_name = "extraction.view"
             mapping_status = "transformable"
+        elif target_perm_name == "extraction.run":
+            target_perm_name = "extraction.run"
+            mapping_status = "exact"
         elif target_perm_name == "graph.read":
             target_perm_name = "graph.view"
             mapping_status = "transformable"

@@ -2,7 +2,6 @@
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, BigInteger, Boolean, DateTime, JSON, Text
-from sqlalchemy.dialects.mysql import CHAR
 from app.config.database import Base
 from app.modules.document.enums import DocumentCategory, ProcessingStatus
 
@@ -12,7 +11,7 @@ class Document(Base):
     
     __tablename__ = "documents"
     
-    id = Column(CHAR(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     document_name = Column(String(255), nullable=False, index=True)
     original_filename = Column(String(255), nullable=False)
     mime_type = Column(String(100), nullable=False)

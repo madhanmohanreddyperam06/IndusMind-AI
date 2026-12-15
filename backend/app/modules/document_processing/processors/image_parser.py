@@ -5,7 +5,7 @@ import uuid
 from app.modules.document_processing.processors.base_parser import BaseParser
 from app.modules.document_processing.schemas import (
     CanonicalDocument,
-    ImageSchema,
+    ImageSchema, ParagraphSchema,
     DocumentMetadataSchema,
     ProcessingInformation,
     DocumentStatistics
@@ -39,7 +39,9 @@ class ImageParser(BaseParser):
             ParserException: If parsing fails
         """
         try:
+            import pytesseract
             img = Image.open(self.file_path)
+            content = pytesseract.image_to_string(img, timeout=45).strip()
             
             image = ImageSchema(
                 image_id=str(uuid.uuid4()),
@@ -59,9 +61,9 @@ class ImageParser(BaseParser):
             
             statistics = DocumentStatistics(
                 pages=1,
-                words=0,
-                characters=0,
-                paragraphs=0,
+                words=len(content.split()),
+                characters=len(content),
+                paragraphs=1,
                 tables=0,
                 images=1,
                 sections=0
@@ -74,19 +76,20 @@ class ImageParser(BaseParser):
                 language=metadata.language,
                 page_count=metadata.page_count,
                 sections=[],
-                paragraphs=[],
+                paragraphs=[ParagraphSchema(paragraph_id=str(uuid.uuid4()), page=1, text=content, order_index=0)],
                 tables=[],
                 images=[image],
                 metadata=metadata,
                 statistics=statistics,
-                raw_text="",
-                normalized_text="",
+                raw_text=content,
+                normalized_text=content,
                 processing_information=ProcessingInformation(
                     parser_used=self.__class__.__name__,
-                    ocr_used=True
+                    ocr_used=True, ocr_provider="TESSERACT"
                 )
             )
             
+            img.close()
             return document
             
         except Exception as e:

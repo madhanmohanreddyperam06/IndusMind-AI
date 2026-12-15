@@ -1,3 +1,4 @@
+from app.api.dependencies import require_permission
 """REST API routes for knowledge graph operations."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -29,8 +30,8 @@ logger = setup_logging()
 router = APIRouter(prefix="/api/v1/graph", tags=["knowledge-graph"])
 
 
-@router.get("/health", response_model=GraphHealth)
-async def get_graph_health(db: Session = Depends(get_db)):
+@router.get("/health", response_model=GraphHealth, dependencies=[Depends(require_permission("graph.view"))])
+def get_graph_health(db: Session = Depends(get_db)):
     """Get graph health status."""
     try:
         service = KnowledgeGraphService(db)
@@ -40,8 +41,8 @@ async def get_graph_health(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/statistics", response_model=GraphStatistics)
-async def get_graph_statistics(db: Session = Depends(get_db)):
+@router.get("/statistics", response_model=GraphStatistics, dependencies=[Depends(require_permission("graph.view"))])
+def get_graph_statistics(db: Session = Depends(get_db)):
     """Get overall graph statistics."""
     try:
         service = KnowledgeGraphService(db)
@@ -53,8 +54,8 @@ async def get_graph_statistics(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/statistics/node/{entity_id}", response_model=NodeStatistics)
-async def get_node_statistics(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/statistics/node/{entity_id}", response_model=NodeStatistics, dependencies=[Depends(require_permission("graph.view"))])
+def get_node_statistics(entity_id: str, db: Session = Depends(get_db)):
     """Get statistics for a specific node."""
     try:
         service = KnowledgeGraphService(db)
@@ -66,8 +67,8 @@ async def get_node_statistics(entity_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/node/{entity_id}", response_model=GraphNode)
-async def get_node(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/node/{entity_id}", response_model=GraphNode, dependencies=[Depends(require_permission("graph.view"))])
+def get_node(entity_id: str, db: Session = Depends(get_db)):
     """Get a node by entity ID."""
     try:
         service = KnowledgeGraphService(db)
@@ -84,8 +85,8 @@ async def get_node(entity_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/search", response_model=list[GraphNode])
-async def search_nodes(query: EntitySearchQuery, db: Session = Depends(get_db)):
+@router.post("/search", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def search_nodes(query: EntitySearchQuery, db: Session = Depends(get_db)):
     """Search for nodes by name."""
     try:
         service = KnowledgeGraphService(db)
@@ -97,8 +98,8 @@ async def search_nodes(query: EntitySearchQuery, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/nodes/{entity_type}", response_model=list[GraphNode])
-async def get_nodes_by_type(
+@router.get("/nodes/{entity_type}", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_nodes_by_type(
     entity_type: GraphEntityType,
     limit: int = 100,
     db: Session = Depends(get_db)
@@ -114,8 +115,8 @@ async def get_nodes_by_type(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/neighbors", response_model=list[NeighborNode])
-async def get_neighbors(query: NeighborsQuery, db: Session = Depends(get_db)):
+@router.post("/neighbors", response_model=list[NeighborNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_neighbors(query: NeighborsQuery, db: Session = Depends(get_db)):
     """Get neighbors of a node."""
     try:
         service = KnowledgeGraphService(db)
@@ -127,8 +128,8 @@ async def get_neighbors(query: NeighborsQuery, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/path", response_model=GraphPath)
-async def find_path(query: PathQuery, db: Session = Depends(get_db)):
+@router.post("/path", response_model=GraphPath, dependencies=[Depends(require_permission("graph.view"))])
+def find_path(query: PathQuery, db: Session = Depends(get_db)):
     """Find shortest path between two nodes."""
     try:
         service = KnowledgeGraphService(db)
@@ -145,8 +146,8 @@ async def find_path(query: PathQuery, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/subgraph", response_model=Subgraph)
-async def get_subgraph(query: SubgraphQuery, db: Session = Depends(get_db)):
+@router.post("/subgraph", response_model=Subgraph, dependencies=[Depends(require_permission("graph.view"))])
+def get_subgraph(query: SubgraphQuery, db: Session = Depends(get_db)):
     """Get subgraph around a node."""
     try:
         service = KnowledgeGraphService(db)
@@ -163,8 +164,8 @@ async def get_subgraph(query: SubgraphQuery, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/equipment/{entity_id}/connections", response_model=list[NeighborNode])
-async def get_equipment_connections(
+@router.get("/equipment/{entity_id}/connections", response_model=list[NeighborNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_equipment_connections(
     entity_id: str,
     max_depth: int = 3,
     db: Session = Depends(get_db)
@@ -180,8 +181,8 @@ async def get_equipment_connections(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/maintenance", response_model=list[GraphNode])
-async def get_maintenance_history(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/maintenance", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_maintenance_history(entity_id: str, db: Session = Depends(get_db)):
     """Get maintenance history for an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -193,8 +194,8 @@ async def get_maintenance_history(entity_id: str, db: Session = Depends(get_db))
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/failures", response_model=list[GraphNode])
-async def get_failures(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/failures", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_failures(entity_id: str, db: Session = Depends(get_db)):
     """Get failures related to an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -206,8 +207,8 @@ async def get_failures(entity_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/inspections", response_model=list[GraphNode])
-async def get_inspections(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/inspections", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_inspections(entity_id: str, db: Session = Depends(get_db)):
     """Get inspections for an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -219,8 +220,8 @@ async def get_inspections(entity_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/vendors", response_model=list[GraphNode])
-async def get_vendors(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/vendors", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_vendors(entity_id: str, db: Session = Depends(get_db)):
     """Get vendors related to an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -232,8 +233,8 @@ async def get_vendors(entity_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/standards", response_model=list[GraphNode])
-async def get_standards(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/standards", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_standards(entity_id: str, db: Session = Depends(get_db)):
     """Get standards applicable to an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -245,8 +246,8 @@ async def get_standards(entity_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/documents", response_model=list[GraphNode])
-async def get_connected_documents(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/documents", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_connected_documents(entity_id: str, db: Session = Depends(get_db)):
     """Get documents connected to an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -258,8 +259,8 @@ async def get_connected_documents(entity_id: str, db: Session = Depends(get_db))
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entity/{entity_id}/personnel", response_model=list[GraphNode])
-async def get_connected_personnel(entity_id: str, db: Session = Depends(get_db)):
+@router.get("/entity/{entity_id}/personnel", response_model=list[GraphNode], dependencies=[Depends(require_permission("graph.view"))])
+def get_connected_personnel(entity_id: str, db: Session = Depends(get_db)):
     """Get personnel connected to an entity."""
     try:
         service = KnowledgeGraphService(db)
@@ -271,8 +272,8 @@ async def get_connected_personnel(entity_id: str, db: Session = Depends(get_db))
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/sync/document/{document_id}", response_model=SyncResult)
-async def sync_document(document_id: str, force_rebuild: bool = False, db: Session = Depends(get_db)):
+@router.post("/sync/document/{document_id}", response_model=SyncResult, dependencies=[Depends(require_permission("graph.sync"))])
+def sync_document(document_id: str, force_rebuild: bool = False, db: Session = Depends(get_db)):
     """Synchronize a document to the graph."""
     try:
         service = KnowledgeGraphService(db)
@@ -285,8 +286,8 @@ async def sync_document(document_id: str, force_rebuild: bool = False, db: Sessi
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/sync/all")
-async def sync_all_documents(force_rebuild: bool = False, db: Session = Depends(get_db)):
+@router.post("/sync/all", dependencies=[Depends(require_permission("graph.sync"))])
+def sync_all_documents(force_rebuild: bool = False, db: Session = Depends(get_db)):
     """Synchronize all documents to the graph."""
     try:
         service = KnowledgeGraphService(db)
@@ -298,8 +299,8 @@ async def sync_all_documents(force_rebuild: bool = False, db: Session = Depends(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/rebuild")
-async def rebuild_graph(db: Session = Depends(get_db)):
+@router.post("/rebuild", dependencies=[Depends(require_permission("graph.admin"))])
+def rebuild_graph(db: Session = Depends(get_db)):
     """Rebuild the entire graph."""
     try:
         service = KnowledgeGraphService(db)
@@ -311,8 +312,8 @@ async def rebuild_graph(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/sync/status/{document_id}", response_model=SyncStatus)
-async def get_sync_status(document_id: str, db: Session = Depends(get_db)):
+@router.get("/sync/status/{document_id}", response_model=SyncStatus, dependencies=[Depends(require_permission("graph.view"))])
+def get_sync_status(document_id: str, db: Session = Depends(get_db)):
     """Get synchronization status for a document."""
     try:
         service = KnowledgeGraphService(db)
@@ -324,8 +325,8 @@ async def get_sync_status(document_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/initialize")
-async def initialize_graph(db: Session = Depends(get_db)):
+@router.post("/initialize", dependencies=[Depends(require_permission("graph.admin"))])
+def initialize_graph(db: Session = Depends(get_db)):
     """Initialize graph indexes and constraints."""
     try:
         service = KnowledgeGraphService(db)
@@ -338,8 +339,8 @@ async def initialize_graph(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/clear")
-async def clear_graph(db: Session = Depends(get_db)):
+@router.delete("/clear", dependencies=[Depends(require_permission("graph.admin"))])
+def clear_graph(db: Session = Depends(get_db)):
     """Clear all nodes and relationships from the graph."""
     try:
         service = KnowledgeGraphService(db)

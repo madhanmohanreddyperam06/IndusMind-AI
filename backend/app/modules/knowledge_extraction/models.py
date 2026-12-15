@@ -1,8 +1,7 @@
 """SQLAlchemy models for knowledge extraction module."""
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Integer, Float, Text, DateTime, ForeignKey, Index
+from sqlalchemy import Column, String, Integer, Float, Text, DateTime, ForeignKey, Index, JSON
 from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.mysql import JSON
 import uuid
 from app.config.database import Base
 from app.modules.knowledge_extraction.enums import EntityType, RelationshipType

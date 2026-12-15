@@ -15,7 +15,7 @@ from app.modules.embedding_pipeline.exceptions import (
 def mock_qdrant_client():
     """Mock Qdrant client."""
     client = Mock()
-    client.get_collections.return_value = Mock(collections=[])
+    client.collection_exists.return_value = False
     return client
 
 
@@ -84,27 +84,21 @@ class TestQdrantRepository:
     
     def test_collection_exists(self, repository, mock_qdrant_client):
         """Test checking if collection exists."""
-        mock_collections = Mock()
-        col = Mock()
-        col.name = "test_collection"
-        mock_collections.collections = [col]
-        mock_qdrant_client.get_collections.return_value = mock_collections
+        mock_qdrant_client.collection_exists.return_value = True
         
         repository.collection_name = "test_collection"
         exists = repository.collection_exists()
+        mock_qdrant_client.collection_exists.assert_called_once_with("test_collection")
         
         assert exists is True
     
     def test_collection_not_exists(self, repository, mock_qdrant_client):
         """Test checking if collection doesn't exist."""
-        mock_collections = Mock()
-        col = Mock()
-        col.name = "other_collection"
-        mock_collections.collections = [col]
-        mock_qdrant_client.get_collections.return_value = mock_collections
+        mock_qdrant_client.collection_exists.return_value = False
         
         repository.collection_name = "test_collection"
         exists = repository.collection_exists()
+        mock_qdrant_client.collection_exists.assert_called_once_with("test_collection")
         
         assert exists is False
     
@@ -138,7 +132,7 @@ class TestQdrantRepository:
     def test_insert_vectors(self, repository, mock_qdrant_client):
         """Test inserting vectors."""
         mock_qdrant_client.collection_exists.return_value = True
-        mock_qdrant_client.insert.return_value = None
+        mock_qdrant_client.upsert.return_value = None
         
         vectors = [[0.1, 0.2, 0.3]]
         payloads = [{"test": "payload"}]
@@ -146,7 +140,7 @@ class TestQdrantRepository:
         result = repository.insert_vectors(vectors, payloads)
         
         assert result is True
-        mock_qdrant_client.insert.assert_called_once()
+        mock_qdrant_client.upsert.assert_called_once()
     
     def test_delete_vectors(self, repository, mock_qdrant_client):
         """Test deleting vectors by IDs."""
@@ -175,7 +169,7 @@ class TestQdrantRepository:
         mock_result.score = 0.9
         mock_result.payload = {"test": "payload"}
         mock_result.vector = [0.1, 0.2, 0.3]
-        mock_qdrant_client.search.return_value = [mock_result]
+        mock_qdrant_client.query_points.return_value.points = [mock_result]
         
         query_vector = [0.1, 0.2, 0.3]
         results = repository.search(query_vector, limit=10)
@@ -196,7 +190,7 @@ class TestQdrantRepository:
         mock_qdrant_client.collection_exists.return_value = True
         mock_result1 = Mock(id="id1", score=0.8, payload={}, vector=[])
         mock_result2 = Mock(id="id2", score=0.5, payload={}, vector=[])
-        mock_qdrant_client.search.return_value = [mock_result1, mock_result2]
+        mock_qdrant_client.query_points.return_value.points = [mock_result1, mock_result2]
         
         results = repository.search([0.1, 0.2, 0.3], limit=10, score_threshold=0.7)
         
@@ -207,7 +201,7 @@ class TestQdrantRepository:
         """Test batch search."""
         mock_qdrant_client.collection_exists.return_value = True
         mock_result = Mock(id="test-id", score=0.9, payload={}, vector=[])
-        mock_qdrant_client.search_batch.return_value = [[mock_result]]
+        mock_qdrant_client.query_points.return_value.points = [mock_result]
         
         query_vectors = [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
         results = repository.search_batch(query_vectors, limit=10)
@@ -218,7 +212,7 @@ class TestQdrantRepository:
         """Test recommendation."""
         mock_qdrant_client.collection_exists.return_value = True
         mock_result = Mock(id="test-id", score=0.9, payload={}, vector=[])
-        mock_qdrant_client.recommend.return_value = [mock_result]
+        mock_qdrant_client.query_points.return_value.points = [mock_result]
         
         results = repository.recommend(positive_ids=["id1"], limit=10)
         
@@ -274,7 +268,7 @@ class TestQdrantRepository:
         mock_info = Mock()
         mock_info.config.params.vectors.size = 384
         mock_info.points_count = 100
-        mock_info.indexed_vector_count = 100
+        mock_info.indexed_vectors_count = 100
         mock_info.status = "green"
         mock_info.optimizer_status = "ok"
         mock_info.config.params.model_dump.return_value = {}
@@ -298,7 +292,7 @@ class TestQdrantRepository:
         mock_info = Mock()
         mock_info.config.params.vectors.size = 384
         mock_info.points_count = 100
-        mock_info.indexed_vector_count = 100
+        mock_info.indexed_vectors_count = 100
         mock_info.status = "green"
         mock_info.optimizer_status = "ok"
         mock_info.config.params.model_dump.return_value = {}

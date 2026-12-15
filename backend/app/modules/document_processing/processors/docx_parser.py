@@ -63,7 +63,7 @@ class DOCXParser(BaseParser):
                 metadata=metadata,
                 statistics=statistics,
                 raw_text=self._extract_raw_text(doc),
-                normalized_text=self._normalize_text(paragraphs),
+                normalized_text=self._normalize_text(paragraphs, sections=sections, tables=tables),
                 processing_information=ProcessingInformation(
                     parser_used=self.__class__.__name__,
                     ocr_used=False
@@ -178,21 +178,39 @@ class DOCXParser(BaseParser):
         Returns:
             Raw text content
         """
-        text = ""
-        for para in doc.paragraphs:
-            text += para.text + "\n"
-        return text
+        parts = [para.text for para in doc.paragraphs if para.text and para.text.strip()]
+        for table in doc.tables:
+            for row in table.rows:
+                row_text = " | ".join(cell.text.strip() for cell in row.cells if cell.text and cell.text.strip())
+                if row_text:
+                    parts.append(row_text)
+        return "\n".join(parts)
     
-    def _normalize_text(self, paragraphs: List[ParagraphSchema]) -> str:
-        """Normalize text from paragraphs.
+    def _normalize_text(
+        self,
+        paragraphs: List[ParagraphSchema],
+        sections: Optional[List[SectionSchema]] = None,
+        tables: Optional[List[TableSchema]] = None
+    ) -> str:
+        """Normalize text from paragraphs, headings, and tables.
         
         Args:
             paragraphs: List of paragraph schemas
+            sections: Optional list of section schemas
+            tables: Optional list of table schemas
             
         Returns:
             Normalized text
         """
-        return '\n\n'.join([p.text for p in paragraphs])
+        blocks: List[str] = []
+        if sections:
+            blocks.extend(s.title for s in sections if s.title and s.title.strip())
+        blocks.extend(p.text for p in paragraphs if p.text and p.text.strip())
+        if tables:
+            for table in tables:
+                if table.csv_representation and table.csv_representation.strip():
+                    blocks.append(table.csv_representation.strip())
+        return '\n\n'.join(blocks)
     
     def _calculate_statistics(
         self,
@@ -205,8 +223,13 @@ class DOCXParser(BaseParser):
         Returns:
             DocumentStatistics object
         """
-        word_count = sum(len(p.text.split()) for p in paragraphs)
-        character_count = sum(len(p.text) for p in paragraphs)
+        text_chunks = [p.text for p in paragraphs if p.text]
+        text_chunks.extend(s.title for s in sections if s.title)
+        for table in tables:
+            if table.csv_representation:
+                text_chunks.append(table.csv_representation)
+        word_count = sum(len(chunk.split()) for chunk in text_chunks)
+        character_count = sum(len(chunk) for chunk in text_chunks)
         
         return DocumentStatistics(
             pages=1,

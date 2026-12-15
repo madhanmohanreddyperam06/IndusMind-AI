@@ -40,7 +40,8 @@ logger = setup_logging()
 class RAGService:
     """Service for RAG generation operations."""
     
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, user_id=None):
+        self.user_id = user_id
         """Initialize RAG service.
         
         Args:
@@ -58,6 +59,33 @@ class RAGService:
         
         self.processing_steps = []
     
+    def retrieve(self, question):
+        from app.modules.hybrid_retrieval.service import HybridRetrievalService
+        from app.modules.hybrid_retrieval.schemas import RetrievalRequest, RetrievalConfig
+        from app.modules.document.models import Document
+
+        result = HybridRetrievalService(self.db).query(RetrievalRequest(
+            query=question, config=RetrievalConfig(vector_score_threshold=0.35, keyword_score_threshold=0.30)
+        ))
+        ids = {item.document_id for item in result.merged_evidence if item.document_id}
+        titles = dict(self.db.query(Document.id, Document.document_name).filter(
+            Document.id.in_(ids), Document.is_deleted.is_(False)).all())
+        chunks = []
+        remaining = settings.max_context_tokens * 3
+        for item in result.merged_evidence:
+            text = item.chunk_text or item.content
+            if not text or item.document_id not in titles or remaining < 100:
+                continue
+            score = item.metadata.get("source_score", item.score)
+            if score < 0.3:
+                continue
+            excerpt = text[:min(remaining, 2400)]
+            remaining -= len(excerpt)
+            chunks.append({"document_id": item.document_id, "chunk_id": item.chunk_id or item.evidence_id,
+                           "title": titles[item.document_id], "text": excerpt, "score": score,
+                           "page_number": item.metadata.get("page_number")})
+        return {"retrieved_chunks": chunks}
+
     async def generate_answer(
         self,
         request: GenerationRequest
@@ -108,8 +136,9 @@ class RAGService:
             
             processing_steps.append({"step": "generation", "status": "started"})
             config = GenerationConfig(
-                temperature=request.temperature,
-                max_tokens=request.max_tokens
+                temperature=settings.temperature if request.temperature is None else request.temperature,
+                top_p=settings.top_p,
+                max_tokens=request.max_tokens or settings.max_response_tokens
             )
             
             result = await provider.generate_answer(prompt, config)
@@ -147,6 +176,7 @@ class RAGService:
                 fallback = self.hallucination_guard.get_fallback_response(hallucination_check)
                 logger.warning(f"Response blocked: {hallucination_check['issues']}")
                 answer = fallback
+                citations = []
             processing_steps.append({"step": "hallucination_check", "status": "completed"})
             
             processing_steps.append({"step": "response_formatting", "status": "started"})
@@ -189,15 +219,21 @@ class RAGService:
             )
             
             if request.conversation_id:
+                metadata = {
+                    "citations": [c.model_dump() for c in citations],
+                    "confidence": confidence_scores.overall,
+                    "provider": statistics.provider,
+                }
                 self.repository.add_message(
                     conversation_id=request.conversation_id,
                     role='user',
-                    content=request.question
+                    content=request.question, commit=False
                 )
                 self.repository.add_message(
                     conversation_id=request.conversation_id,
                     role='assistant',
                     content=answer,
+                    metadata=metadata,
                     tokens=statistics.completion_tokens
                 )
             
@@ -262,8 +298,9 @@ class RAGService:
             
             provider = await ProviderFactory.initialize_provider(request.provider)
             config = GenerationConfig(
-                temperature=request.temperature,
-                max_tokens=request.max_tokens
+                temperature=settings.temperature if request.temperature is None else request.temperature,
+                top_p=settings.top_p,
+                max_tokens=request.max_tokens or settings.max_response_tokens
             )
             
             full_response = ""
@@ -271,7 +308,8 @@ class RAGService:
                 full_response += chunk
                 yield self.response_formatter.format_streaming_chunk(chunk, is_final=False)
             
-            yield self.response_formatter.format_streaming_chunk("", is_final=True)
+            if not full_response.strip():
+                raise GenerationException("No answer received")
             
             citations = self.citation_manager.extract_citations_from_response(
                 full_response,
@@ -299,14 +337,21 @@ class RAGService:
                 citations_count=len(citations),
                 success=True
             )
-            
-        except Exception as e:
-            logger.error(f"Streaming generation failed: {e}")
-            yield self.response_formatter.format_streaming_chunk(
-                f"Error: {str(e)}",
-                is_final=True
-            )
-    
+            check = self.hallucination_guard.check_response(full_response, request.context_package, confidence_scores.model_dump())
+            if check["should_block"]:
+                full_response = self.hallucination_guard.get_fallback_response(check)
+                citations = []
+            metadata = {"citations": [c.model_dump() for c in citations],
+                        "confidence": confidence_scores.overall, "provider": provider.provider_name}
+            if request.conversation_id:
+                self.repository.add_message(request.conversation_id, "user", request.question, commit=False)
+                self.repository.add_message(request.conversation_id, "assistant", full_response, metadata)
+            yield {"done": True, "is_final": True, "chunk": "", "answer": full_response, **metadata}
+        except Exception:
+            self.db.rollback()
+            logger.exception("Streaming generation failed")
+            yield {"done": True, "is_final": True, "error": "Generation failed. Check the AI provider connection."}
+
     async def summarize(self, text: str, max_length: int = 200, style: str = "concise") -> str:
         """Summarize text.
         
@@ -462,7 +507,7 @@ class RAGService:
                 providers.append(ProviderInfo(
                     name=info.get('provider', provider_name),
                     type=info.get('provider', provider_name),
-                    available=info.get('status') != 'placeholder',
+                    available=bool(info.get('available')),
                     model=info.get('model'),
                     capabilities=info.get('capabilities', [])
                 ))
@@ -487,8 +532,11 @@ class RAGService:
             except Exception:
                 provider_status[provider_name] = False
         
+        if settings.llm_provider == "mock":
+            provider_status["mock"] = True
+
         return HealthCheckResponse(
-            status="healthy" if any(provider_status.values()) else "unhealthy",
+            status="healthy" if provider_status.get(settings.llm_provider) else "unhealthy",
             providers=provider_status,
             database=True,
             timestamp=datetime.now(timezone.utc)
@@ -520,8 +568,9 @@ class RAGService:
             processing_steps.append({"step": "provider_initialization", "status": "completed"})
             
             config = GenerationConfig(
-                temperature=request.temperature,
-                max_tokens=request.max_tokens
+                temperature=settings.temperature if request.temperature is None else request.temperature,
+                top_p=settings.top_p,
+                max_tokens=request.max_tokens or settings.max_response_tokens
             )
             result = await provider.generate_answer(prompt, config)
             processing_steps.append({"step": "generation", "status": "completed"})

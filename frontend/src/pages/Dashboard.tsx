@@ -1,10 +1,96 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import { apiService, AuditLog } from '../services/api';
 
 const Dashboard: React.FC = () => {
   const { user, hasPermission, hasRole } = useAuth();
   const roleName = user?.roles?.[0]?.name || 'Viewer';
+  const [analytics, setAnalytics] = useState<{
+    categories: Record<string, number>;
+    statuses: Record<string, number>;
+    entities: number;
+    relationships: number;
+    answers: number;
+    failed_answers: number;
+  } | null>(null);
+  const [healthy, setHealthy] = useState<boolean | null>(null);
+  const [userCount, setUserCount] = useState<number | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadDashboard = async () => {
+      setLoadingStats(true);
+      const tasks: Promise<void>[] = [];
+
+      if (hasPermission('analytics.view')) {
+        tasks.push(
+          apiService
+            .getAnalytics()
+            .then((data) => {
+              if (active) setAnalytics(data);
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (hasPermission('system.health')) {
+        tasks.push(
+          apiService
+            .getWorkspaceHealth()
+            .then((data) => {
+              if (active) setHealthy(data.healthy);
+            })
+            .catch(() => {
+              if (active) setHealthy(false);
+            })
+        );
+      }
+
+      if (hasPermission('user.view')) {
+        tasks.push(
+          apiService
+            .getUsers()
+            .then((users) => {
+              if (active) setUserCount(users.length);
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (hasPermission('audit.view')) {
+        tasks.push(
+          apiService
+            .getAuditLogs()
+            .then((logs) => {
+              if (active) setAuditLogs(logs.slice(0, 5));
+            })
+            .catch(() => {})
+        );
+      }
+
+      await Promise.all(tasks);
+      if (active) setLoadingStats(false);
+    };
+
+    loadDashboard();
+    return () => {
+      active = false;
+    };
+  }, [hasPermission]);
+
+  const totalDocs = analytics
+    ? Object.values(analytics.statuses).reduce((sum, count) => sum + count, 0)
+    : 0;
+  const completedDocs = analytics ? (analytics.statuses.COMPLETED || 0) : 0;
+  const pendingDocs = totalDocs - completedDocs;
+  const processedPct = totalDocs > 0 ? Math.round((completedDocs / totalDocs) * 100) : 0;
+  const answerSuccessRate =
+    analytics && analytics.answers > 0
+      ? Math.round(((analytics.answers - analytics.failed_answers) / analytics.answers) * 100)
+      : 100;
 
   return (
     <div className="space-y-6">
@@ -43,23 +129,25 @@ const Dashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">System Health</div>
-              <div className="text-2xl font-extrabold text-green-600">99.98%</div>
-              <div className="text-xs text-gray-400">All microservices operational</div>
+              <div className={`text-2xl font-extrabold ${healthy === false ? 'text-red-600' : 'text-green-600'}`}>
+                {healthy === null ? (loadingStats ? '...' : 'Active') : healthy ? 'Healthy' : 'Degraded'}
+              </div>
+              <div className="text-xs text-gray-400">Live platform status</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Total Users</div>
-              <div className="text-2xl font-extrabold text-gray-900">142</div>
-              <div className="text-xs text-green-600">↑ 12 active today</div>
+              <div className="text-2xl font-extrabold text-gray-900">{userCount ?? '—'}</div>
+              <div className="text-xs text-green-600">RBAC provisioned</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Total Documents</div>
-              <div className="text-2xl font-extrabold text-gray-900">1,248</div>
-              <div className="text-xs text-gray-400">98% processed</div>
+              <div className="text-2xl font-extrabold text-gray-900">{totalDocs}</div>
+              <div className="text-xs text-gray-400">{processedPct}% processed</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Audit Events</div>
-              <div className="text-2xl font-extrabold text-indigo-600">3,420</div>
-              <div className="text-xs text-gray-400">0 security flags</div>
+              <div className="text-2xl font-extrabold text-indigo-600">{auditLogs.length}</div>
+              <div className="text-xs text-gray-400">Recent tracked events</div>
             </div>
           </div>
 
@@ -69,19 +157,19 @@ const Dashboard: React.FC = () => {
               <div className="space-y-3 text-xs">
                 <div className="flex justify-between p-2 bg-gray-50 rounded">
                   <span className="text-gray-600">Extracted Entities</span>
-                  <span className="font-bold text-gray-900">24,580</span>
+                  <span className="font-bold text-gray-900">{analytics?.entities ?? 0}</span>
                 </div>
                 <div className="flex justify-between p-2 bg-gray-50 rounded">
                   <span className="text-gray-600">Extracted Relationships</span>
-                  <span className="font-bold text-gray-900">68,200</span>
+                  <span className="font-bold text-gray-900">{analytics?.relationships ?? 0}</span>
                 </div>
                 <div className="flex justify-between p-2 bg-gray-50 rounded">
-                  <span className="text-gray-600">Knowledge Graph Nodes</span>
-                  <span className="font-bold text-gray-900">18,900</span>
+                  <span className="text-gray-600">AI Copilot Answers</span>
+                  <span className="font-bold text-gray-900">{analytics?.answers ?? 0}</span>
                 </div>
                 <div className="flex justify-between p-2 bg-gray-50 rounded">
-                  <span className="text-gray-600">AI Tokens Processed</span>
-                  <span className="font-bold text-indigo-600">1.4M / month</span>
+                  <span className="text-gray-600">Answer Success Rate</span>
+                  <span className="font-bold text-indigo-600">{answerSuccessRate}%</span>
                 </div>
               </div>
             </div>
@@ -89,15 +177,26 @@ const Dashboard: React.FC = () => {
             <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-4">
               <h3 className="text-sm font-bold text-gray-900">Recent Security & Audit Events</h3>
               <div className="space-y-2 text-xs font-mono">
-                <div className="p-2 border-l-2 border-green-500 bg-gray-50">
-                  [SUCCESS] ROLE_ASSIGNED - Super Admin assigned Knowledge Manager role to User #4
-                </div>
-                <div className="p-2 border-l-2 border-blue-500 bg-gray-50">
-                  [SUCCESS] LOGIN - User admin@indusmind.ai logged in
-                </div>
-                <div className="p-2 border-l-2 border-red-500 bg-gray-50">
-                  [DENY] ACCESS_DENIED - Contributor attempted access to /admin/users
-                </div>
+                {auditLogs.length === 0 ? (
+                  <div className="p-2 bg-gray-50 text-gray-500 rounded">
+                    {loadingStats ? 'Loading audit events...' : 'No recent audit events recorded yet.'}
+                  </div>
+                ) : (
+                  auditLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={`p-2 border-l-2 bg-gray-50 ${
+                        log.result === 'ALLOW' || log.result === 'SUCCESS'
+                          ? 'border-green-500'
+                          : log.result === 'DENY'
+                          ? 'border-red-500'
+                          : 'border-blue-500'
+                      }`}
+                    >
+                      [{log.result}] {log.action} {log.permission ? `(${log.permission})` : ''}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
@@ -110,15 +209,17 @@ const Dashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">System Overview</div>
-              <div className="text-xl font-bold text-green-600">Healthy</div>
+              <div className={`text-xl font-bold ${healthy === false ? 'text-red-600' : 'text-green-600'}`}>
+                {healthy === false ? 'Degraded' : 'Healthy'}
+              </div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Document Statistics</div>
-              <div className="text-xl font-bold text-gray-900">1,248 Docs</div>
+              <div className="text-xl font-bold text-gray-900">{totalDocs} Docs</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">User Accounts</div>
-              <div className="text-xl font-bold text-gray-900">142 Users</div>
+              <div className="text-xl font-bold text-gray-900">{userCount ?? '—'} Users</div>
             </div>
           </div>
         </div>
@@ -130,19 +231,19 @@ const Dashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Pending Extraction</div>
-              <div className="text-2xl font-extrabold text-amber-600">14 Docs</div>
+              <div className="text-2xl font-extrabold text-amber-600">{pendingDocs} Docs</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Extracted Entities</div>
-              <div className="text-2xl font-extrabold text-gray-900">24,580</div>
+              <div className="text-2xl font-extrabold text-gray-900">{analytics?.entities ?? 0}</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Relationships</div>
-              <div className="text-2xl font-extrabold text-gray-900">68,200</div>
+              <div className="text-2xl font-extrabold text-gray-900">{analytics?.relationships ?? 0}</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
-              <div className="text-xs font-medium text-gray-500 uppercase">Avg Extraction Confidence</div>
-              <div className="text-2xl font-extrabold text-green-600">94.2%</div>
+              <div className="text-xs font-medium text-gray-500 uppercase">Completed Rate</div>
+              <div className="text-2xl font-extrabold text-green-600">{processedPct}%</div>
             </div>
           </div>
         </div>
@@ -153,16 +254,16 @@ const Dashboard: React.FC = () => {
           <h2 className="text-lg font-bold text-gray-900">Industrial Analysis & Search Insights</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
-              <div className="text-xs font-medium text-gray-500 uppercase">Search Activity</div>
-              <div className="text-2xl font-extrabold text-indigo-600">420 Queries</div>
+              <div className="text-xs font-medium text-gray-500 uppercase">Indexed Documents</div>
+              <div className="text-2xl font-extrabold text-indigo-600">{completedDocs} Docs</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
-              <div className="text-xs font-medium text-gray-500 uppercase">AI Copilot Insights</div>
-              <div className="text-2xl font-extrabold text-gray-900">89 Reports</div>
+              <div className="text-xs font-medium text-gray-500 uppercase">AI Copilot Answers</div>
+              <div className="text-2xl font-extrabold text-gray-900">{analytics?.answers ?? 0}</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
-              <div className="text-xs font-medium text-gray-500 uppercase">Exported Analytics</div>
-              <div className="text-2xl font-extrabold text-gray-900">34 Files</div>
+              <div className="text-xs font-medium text-gray-500 uppercase">Knowledge Entities</div>
+              <div className="text-2xl font-extrabold text-gray-900">{analytics?.entities ?? 0}</div>
             </div>
           </div>
         </div>
@@ -173,12 +274,12 @@ const Dashboard: React.FC = () => {
           <h2 className="text-lg font-bold text-gray-900">My Workspace & Documents</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
-              <div className="text-xs font-medium text-gray-500 uppercase">My Uploads</div>
-              <div className="text-2xl font-extrabold text-indigo-600">18 Documents</div>
+              <div className="text-xs font-medium text-gray-500 uppercase">Workspace Documents</div>
+              <div className="text-2xl font-extrabold text-indigo-600">{totalDocs} Documents</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
-              <div className="text-xs font-medium text-gray-500 uppercase">Processing Status</div>
-              <div className="text-2xl font-extrabold text-green-600">Completed</div>
+              <div className="text-xs font-medium text-gray-500 uppercase">Processed Ready</div>
+              <div className="text-2xl font-extrabold text-green-600">{completedDocs} Completed</div>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-1">
               <div className="text-xs font-medium text-gray-500 uppercase">Quick Actions</div>
@@ -196,7 +297,7 @@ const Dashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-2">
               <div className="text-xs font-medium text-gray-500 uppercase">Available Knowledge Base</div>
-              <div className="text-2xl font-extrabold text-gray-900">1,248 Manuals & Reports</div>
+              <div className="text-2xl font-extrabold text-gray-900">{totalDocs} Manuals & Reports</div>
               <p className="text-xs text-gray-500">Access permitted industrial documents and search graph entities.</p>
             </div>
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-2">

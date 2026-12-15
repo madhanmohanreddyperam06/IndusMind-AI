@@ -1,6 +1,8 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
-from typing import Optional
+from typing import Optional, Literal
+from pathlib import Path
+import secrets
 
 
 class Settings(BaseSettings):
@@ -12,23 +14,27 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, description="Server port")
     debug: bool = Field(default=False, description="Debug mode")
     
-    secret_key: str = Field(default="your-secret-key-here", description="Secret key for JWT")
+    secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(48), description="Secret key for JWT")
     algorithm: str = Field(default="HS256", description="JWT algorithm")
     access_token_expire_minutes: int = Field(default=30, description="Access token expiration time")
     
-    mysql_url: str = Field(
-        default="mysql+pymysql://root:Madhanreddy%40123@localhost:3306/indusmind",
-        description="MySQL connection URL"
-    )
+    database_url: Optional[str] = None
+    mysql_url: Optional[str] = None
+    storage_dir: str = "storage"
+    storage_backend: Literal["local", "minio"] = "local"
+    frontend_dir: Optional[str] = None
+    allow_registration: bool = True
+    admin_email: Optional[str] = None
+    admin_password: Optional[str] = None
     mysql_host: str = Field(default="localhost", description="MySQL host")
     mysql_port: int = Field(default=3306, description="MySQL port")
     mysql_user: str = Field(default="root", description="MySQL username")
-    mysql_password: str = Field(default="Madhanreddy@123", description="MySQL password")
+    mysql_password: str = Field(default="", description="MySQL password")
     mysql_database: str = Field(default="indusmind", description="MySQL database name")
     
     neo4j_uri: str = Field(default="bolt://localhost:7687", description="Neo4j URI")
     neo4j_user: str = Field(default="neo4j", description="Neo4j username")
-    neo4j_password: str = Field(default="indusmind123", description="Neo4j password")
+    neo4j_password: str = Field(default="", description="Neo4j password")
     neo4j_database: str = Field(default="neo4j", description="Neo4j database name")
     neo4j_max_connection_lifetime: int = Field(default=3600, description="Neo4j max connection lifetime (seconds)")
     neo4j_max_connection_pool_size: int = Field(default=50, description="Neo4j max connection pool size")
@@ -61,8 +67,8 @@ class Settings(BaseSettings):
     google_api_key: Optional[str] = Field(default=None, description="Google API key")
     
     llm_provider: str = Field(default="gemini", description="LLM provider (gemini/openai/ollama/mock)")
-    gemini_model: str = Field(default="gemini-pro", description="Gemini model name")
-    openai_model: str = Field(default="gpt-4", description="OpenAI model name")
+    gemini_model: str = Field(default="gemini-3.1-flash-lite", description="Gemini model name")
+    openai_model: str = Field(default="gpt-4.1-mini", description="OpenAI model name")
     ollama_model: str = Field(default="llama2", description="Ollama model name")
     ollama_url: str = Field(default="http://localhost:11434", description="Ollama server URL")
     max_context_tokens: int = Field(default=4000, description="Maximum context tokens")
@@ -85,7 +91,7 @@ class Settings(BaseSettings):
     log_file: str = Field(default="logs/app.log", description="Log file path")
     
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(Path(__file__).resolve().parents[3] / ".env", ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore"

@@ -2,7 +2,7 @@
 
 import re
 from typing import List, Dict, Any, Optional
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import uuid4
 from datetime import datetime, timezone
 from app.modules.embedding_pipeline.enums import ChunkingStrategy
@@ -61,7 +61,9 @@ class DocumentChunker:
         self,
         chunk_size: int = None,
         chunk_overlap: int = None,
-        strategy: ChunkingStrategy = None
+        strategy: ChunkingStrategy = None,
+        tokenizer=None,
+        token_limit: Optional[int] = None,
     ):
         """Initialize document chunker.
         
@@ -71,7 +73,9 @@ class DocumentChunker:
             strategy: Chunking strategy to use
         """
         self.chunk_size = chunk_size or settings.default_chunk_size
-        self.chunk_overlap = chunk_overlap or settings.default_chunk_overlap
+        self.chunk_overlap = settings.default_chunk_overlap if chunk_overlap is None else chunk_overlap
+        self.tokenizer = tokenizer
+        self.token_limit = token_limit
         self.strategy = strategy or ChunkingStrategy(settings.default_chunking_strategy)
         self.preserve_sentence_boundaries = settings.preserve_sentence_boundaries
         self.preserve_section_hierarchy = settings.preserve_section_hierarchy
@@ -108,8 +112,8 @@ class DocumentChunker:
                 raise ChunkingError("Document has no text content", document_id)
             
             entity_ids = [e.get("entity_id") for e in entities] if entities else []
-            equipment_entities = [e.get("entity_id") for e in entities if e.get("entity_type") == "Equipment"] if entities else []
-            component_entities = [e.get("entity_id") for e in entities if e.get("entity_type") == "Component"] if entities else []
+            equipment_entities = [e.get("entity_id") for e in entities if str(e.get("entity_type")).lower() == "equipment"] if entities else []
+            component_entities = [e.get("entity_id") for e in entities if str(e.get("entity_type")).lower() == "component"] if entities else []
             relationship_ids = [r.get("relationship_id") for r in relationships] if relationships else []
             
             if self.strategy == ChunkingStrategy.PARAGRAPH:
@@ -137,6 +141,7 @@ class DocumentChunker:
                     relationship_ids, entity_ids
                 )
             
+            chunks = self._bound_chunks(chunks, pages)
             logger.info(f"Chunked document {document_id} into {len(chunks)} chunks")
             return chunks
             
@@ -180,7 +185,6 @@ class DocumentChunker:
         chunk_index = 0
         
         for i, paragraph in enumerate(paragraphs):
-            paragraph_tokens = self._estimate_tokens(paragraph)
             
             if len(current_chunk_text) + len(paragraph) > self.chunk_size * 4:
                 if current_chunk_text.strip():
@@ -427,8 +431,7 @@ class DocumentChunker:
         character_count = len(chunk_text)
         
         page_number = None
-        if pages and chunk_index < len(pages):
-            page_number = pages[chunk_index].get("page_number")
+
         
         metadata = {
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -454,6 +457,63 @@ class DocumentChunker:
             metadata=metadata
         )
     
+    def _bound_chunks(self, chunks, pages):
+        """Split oversize passages before encoding, including punctuation-free text."""
+        results = []
+        page_texts = [(p.get("page_number"), " ".join(p.get("text", "").split())) for p in pages]
+        for chunk in chunks:
+            text = chunk.chunk_text
+            for part, count in self._windows(text):
+                if not part:
+                    continue
+                # A page may span many chunks. Omit a page if its origin is ambiguous.
+                prefix = " ".join(part.split())[:60]
+                matches = {number for number, content in page_texts if prefix in content}
+                page = next(iter(matches)) if len(matches) == 1 else None
+                if len(page_texts) == 1:
+                    page = page_texts[0][0]
+                results.append(replace(
+                    chunk, chunk_id=str(uuid4()), chunk_text=part, character_count=len(part),
+                    token_count=count, page_number=page,
+                    metadata={**chunk.metadata, "chunk_index": len(results)},
+                ))
+        return results
+
+    def _windows(self, text):
+        # A fast tokenizer provides offsets into the original text, preserving source wording.
+        use_tokens = (isinstance(self.token_limit, int) and self.tokenizer is not None
+                      and self.tokenizer.is_fast is True)
+        if use_tokens:
+            capacity = self.token_limit - self.tokenizer.num_special_tokens_to_add(pair=False)
+            limit = max(1, min(capacity, self.chunk_size))
+            offsets = self.tokenizer(
+                text, add_special_tokens=False, return_offsets_mapping=True, verbose=False,
+            )["offset_mapping"]
+            start = 0
+            while start < len(offsets):
+                end = min(start + limit, len(offsets))
+                left = offsets[start][0] if start else 0
+                right = offsets[end - 1][1] if end < len(offsets) else len(text)
+                yield text[left:right].strip(), end - start
+                if end == len(offsets):
+                    break
+                start = end - min(self.chunk_overlap, limit // 2)
+            return
+
+        limit = max(1, self.chunk_size * 4)
+        start = 0
+        while start < len(text):
+            end = min(start + limit, len(text))
+            if end < len(text):
+                space = text.rfind(" ", start + limit // 2, end)
+                if space > start:
+                    end = space
+            part = text[start:end].strip()
+            yield part, max(1, self._estimate_tokens(part))
+            if end == len(text):
+                break
+            start = end - min(self.chunk_overlap * 4, (end - start) // 2)
+
     def _split_into_paragraphs(self, text: str) -> List[str]:
         """Split text into paragraphs.
         

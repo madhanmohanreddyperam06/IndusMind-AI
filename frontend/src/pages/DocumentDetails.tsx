@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../services/api';
+import { API_BASE_URL, apiService } from '../services/api';
 
 interface Entity {
   entity_id: string;
@@ -51,6 +51,8 @@ function DocumentDetails() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [extracting, setExtracting] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const loadExtractionData = useCallback(async () => {
     setLoading(true);
@@ -94,6 +96,24 @@ function DocumentDetails() {
       loadExtractionData();
     }
   }, [documentId, loadExtractionData]);
+
+  const handlePrepareAll = async () => {
+    if (!documentId) return;
+    setPreparing(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await apiService.prepareDocument(documentId, false);
+      const vectorsCount = res.vectors ?? 0;
+      const warningsText = res.warnings.length > 0 ? ` (${res.warnings.join('; ')})` : '';
+      setNotice(`Full AI pipeline complete (${vectorsCount} chunks indexed).${warningsText}`);
+      await loadExtractionData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to prepare document');
+    } finally {
+      setPreparing(false);
+    }
+  };
 
   const handleExtractKnowledge = async () => {
     setExtracting(true);
@@ -178,16 +198,33 @@ function DocumentDetails() {
               <h1 className="text-3xl font-semibold text-gray-900 tracking-tight">Document Details</h1>
               <p className="mt-1 text-gray-600">Knowledge extraction for document {documentId}</p>
             </div>
-            <button
-              onClick={handleExtractKnowledge}
-              disabled={extracting}
-              className="bg-gray-900 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50"
-            >
-              {extracting ? 'Extracting...' : 'Extract Knowledge'}
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handlePrepareAll}
+                disabled={preparing || extracting}
+                className="border border-gray-300 text-gray-800 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
+              >
+                {preparing ? 'Preparing AI...' : 'Prepare AI'}
+              </button>
+              <button
+                onClick={handleExtractKnowledge}
+                disabled={extracting || preparing}
+                className="bg-gray-900 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50"
+              >
+                {extracting ? 'Extracting...' : 'Extract Knowledge'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {notice && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+            {notice}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">

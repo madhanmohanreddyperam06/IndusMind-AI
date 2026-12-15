@@ -1,7 +1,7 @@
 """Repository for processed documents."""
 from typing import Optional, List, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import and_
+from app.modules.document.models import Document
 from app.modules.document_processing.models import (
     ProcessedDocument,
     DocumentSection,
@@ -77,7 +77,9 @@ class ProcessedDocumentRepository:
         return self.get_by_document_id(document_id)
 
     def get_all_processed_documents(self) -> List[ProcessedDocument]:
-        return self.db.query(ProcessedDocument).all()
+        return self.db.query(ProcessedDocument).join(Document).filter(
+            Document.is_deleted.is_(False), ProcessedDocument.processing_stage == ProcessingStage.COMPLETED
+        ).all()
 
     def get_by_id(self, id: str) -> Optional[ProcessedDocument]:
         return self.db.query(ProcessedDocument).filter(
@@ -184,7 +186,7 @@ class ProcessedDocumentRepository:
         """
         db_section = DocumentSection(**data.model_dump())
         self.db.add(db_section)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(db_section)
         return db_section
     
@@ -212,7 +214,7 @@ class ProcessedDocumentRepository:
         """
         db_paragraph = DocumentParagraph(**data.model_dump())
         self.db.add(db_paragraph)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(db_paragraph)
         return db_paragraph
     
@@ -240,7 +242,7 @@ class ProcessedDocumentRepository:
         """
         db_table = DocumentTable(**data.model_dump())
         self.db.add(db_table)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(db_table)
         return db_table
     
@@ -268,7 +270,7 @@ class ProcessedDocumentRepository:
         """
         db_image = DocumentImage(**data.model_dump())
         self.db.add(db_image)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(db_image)
         return db_image
     
@@ -296,7 +298,7 @@ class ProcessedDocumentRepository:
         """
         db_metadata = DocumentMetadata(**data.model_dump())
         self.db.add(db_metadata)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(db_metadata)
         return db_metadata
     
@@ -335,7 +337,7 @@ class ProcessedDocumentRepository:
         for field, value in update_data.items():
             setattr(db_metadata, field, value)
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(db_metadata)
 
         return db_metadata
@@ -383,15 +385,15 @@ class ProcessedDocumentRepository:
             if info.processing_duration_seconds is not None:
                 processed_doc.processing_duration_seconds = info.processing_duration_seconds
 
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(processed_doc)
 
         if existing:
-            self.db.query(DocumentSection).filter(
-                DocumentSection.processed_document_id == processed_doc.id
-            ).delete()
             self.db.query(DocumentParagraph).filter(
                 DocumentParagraph.processed_document_id == processed_doc.id
+            ).delete()
+            self.db.query(DocumentSection).filter(
+                DocumentSection.processed_document_id == processed_doc.id
             ).delete()
             self.db.query(DocumentTable).filter(
                 DocumentTable.processed_document_id == processed_doc.id
@@ -479,6 +481,7 @@ class ProcessedDocumentRepository:
         else:
             self.create_metadata(DocumentMetadataCreate(processed_document_id=processed_doc.id, **meta_fields))
 
+        self.db.commit()
         return processed_doc
 
 

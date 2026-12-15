@@ -1,14 +1,11 @@
-"""Idempotent seed process for RBAC roles, permissions, mappings, and user migrations."""
+"""Idempotent seed process for RBAC roles, permissions, mappings,."""
 from sqlalchemy.orm import Session
-from app.models.user import User
-from app.models.rbac import Role, Permission, UserRole, RolePermission
+from app.models.rbac import Role, Permission, RolePermission
 from app.core.permissions import (
     PERMISSIONS_CATALOG,
     PRIMARY_ROLES,
     ROLE_DESCRIPTIONS,
     ROLE_PERMISSIONS_MAPPING,
-    ROLE_SUPER_ADMINISTRATOR,
-    ROLE_CONTRIBUTOR,
 )
 from app.core.logging import setup_logging
 
@@ -16,7 +13,7 @@ logger = setup_logging()
 
 
 def seed_rbac(db: Session) -> None:
-    """Seed permissions, roles, role-permission mappings, and assign default roles to users."""
+    """Seed permissions, roles, role-permission mappings, preserving previously edited role grants."""
     logger.info("Starting RBAC seeding process...")
 
     permission_records = {}
@@ -34,9 +31,11 @@ def seed_rbac(db: Session) -> None:
         permission_records[perm_name] = existing_perm
 
     role_records = {}
+    new_roles = set()
     for role_name in PRIMARY_ROLES:
         existing_role = db.query(Role).filter(Role.name == role_name).first()
         if not existing_role:
+            new_roles.add(role_name)
             existing_role = Role(
                 name=role_name,
                 description=ROLE_DESCRIPTIONS.get(role_name, ""),
@@ -48,52 +47,20 @@ def seed_rbac(db: Session) -> None:
             logger.info(f"Seeded role: {role_name}")
         role_records[role_name] = existing_role
 
-    db.commit()
 
     for role_name, perm_names in ROLE_PERMISSIONS_MAPPING.items():
+        if role_name not in new_roles:
+            continue
         role = role_records[role_name]
         for perm_name in perm_names:
             perm = permission_records.get(perm_name)
             if not perm:
                 continue
 
-            existing_mapping = (
-                db.query(RolePermission)
-                .filter(
-                    RolePermission.role_id == role.id,
-                    RolePermission.permission_id == perm.id,
-                )
-                .first()
-            )
-            if not existing_mapping:
-                db.add(RolePermission(role_id=role.id, permission_id=perm.id))
+            db.add(RolePermission(role_id=role.id, permission_id=perm.id))
 
     db.commit()
     logger.info("Seeded role-permission mappings successfully.")
-
-    users_without_roles = (
-        db.query(User)
-        .outerjoin(UserRole, User.id == UserRole.user_id)
-        .filter(UserRole.id == None)
-        .all()
-    )
-
-    super_admin_role = role_records[ROLE_SUPER_ADMINISTRATOR]
-    contributor_role = role_records[ROLE_CONTRIBUTOR]
-
-    for user in users_without_roles:
-        target_role = super_admin_role if user.is_superuser else contributor_role
-        user_role_entry = UserRole(
-            user_id=user.id,
-            role_id=target_role.id,
-        )
-        db.add(user_role_entry)
-        logger.info(
-            f"Assigned role '{target_role.name}' to existing user ID {user.id} ({user.email})"
-        )
-
-    db.commit()
-    logger.info("RBAC seeding and user migration completed successfully.")
 
 
 if __name__ == "__main__":

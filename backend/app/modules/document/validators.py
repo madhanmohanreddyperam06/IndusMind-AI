@@ -71,7 +71,17 @@ class FileValidator:
         Raises:
             InvalidFileTypeException: If MIME type is not allowed or doesn't match
         """
-        if mime_type not in ALLOWED_MIME_TYPES:
+        normalized_mime = (mime_type or "").split(";")[0].strip().lower()
+        safe_aliases = {
+            "",
+            "application/octet-stream",
+            "application/csv",
+            "application/x-pdf",
+            "text/x-markdown",
+            "image/x-ms-bmp",
+            "image/pjpeg",
+        }
+        if normalized_mime not in ALLOWED_MIME_TYPES and normalized_mime not in safe_aliases:
             raise InvalidFileTypeException(
                 f"MIME type '{mime_type}' is not allowed"
             )

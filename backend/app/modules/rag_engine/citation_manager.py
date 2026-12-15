@@ -118,7 +118,7 @@ class CitationManager:
             chunk_id = parts[1]
             
             chunk = chunk_lookup.get(chunk_id)
-            if not chunk:
+            if not chunk or chunk.get("document_id") != document_id:
                 logger.warning(f"Chunk {chunk_id} not found in lookup")
                 return None
             

@@ -13,9 +13,15 @@ from app.modules.embedding_pipeline.schemas import (
 
 
 @pytest.fixture
-def client():
+def client(request):
     """Create test client."""
     app = create_app()
+    # These contract tests mock the service layer. Auth is exercised in test_workflows.
+    from app.api.dependencies import get_current_active_user
+    app.dependency_overrides[get_current_active_user] = lambda: Mock(id=1)
+    access = patch("app.services.authorization.AuthorizationService.authorize")
+    access.start()
+    request.addfinalizer(access.stop)
     return TestClient(app)
 
 

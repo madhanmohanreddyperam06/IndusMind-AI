@@ -1,344 +1,149 @@
-"""REST API routes for RAG Engine module."""
-
-from fastapi import APIRouter, Depends, HTTPException, status
+"""Authenticated chat, conversations and provider diagnostics."""
+import json
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
-from typing import Optional
-
+from app.api.dependencies import get_current_active_user, require_permission
 from app.config.database import get_db
-from app.modules.rag_engine.service import RAGService
-from app.modules.rag_engine.schemas import (
-    GenerationRequest,
-    GenerationResponse,
-    SummarizeRequest,
-    StructuredOutputRequest,
-    ConversationCreate,
-    ConversationResponse,
-    MessageCreate,
-    MessageResponse,
-    ProviderInfo,
-    HealthCheckResponse,
-    DebugResponse
-)
-from app.core.logging import setup_logging
-
-logger = setup_logging()
+from app.config.settings import settings
+from .service import RAGService
+from .llm.provider_factory import ProviderFactory
+from .schemas import (GenerationRequest, GenerationResponse, SummarizeRequest, StructuredOutputRequest,
+                      ConversationCreate, ConversationResponse, MessageCreate, MessageResponse,
+                      ProviderInfo, HealthCheckResponse, DebugResponse)
 
 router = APIRouter(prefix="/rag", tags=["RAG Engine"])
+chat = [Depends(require_permission("ai.chat"))]
+history = [Depends(require_permission("ai.history"))]
 
 
-def get_rag_service(db: Session = Depends(get_db)) -> RAGService:
-    """Dependency to get RAG service instance.
-    
-    Args:
-        db: Database session
-        
-    Returns:
-        RAGService instance
-    """
-    return RAGService(db)
+def get_rag_service(db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    return RAGService(db, user.id)
 
 
-@router.post("/generate", response_model=GenerationResponse, status_code=status.HTTP_200_OK)
-async def generate_answer(
-    request: GenerationRequest,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Generate an answer using RAG.
-    
-    Args:
-        request: Generation request
-        service: RAG service
-        
-    Returns:
-        Generation response
-    """
-    try:
-        return await service.generate_answer(request)
-    except Exception as e:
-        logger.error(f"Generation endpoint error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
+def check_provider(name):
+    name = name or settings.llm_provider
+    if name == "mock" and settings.llm_provider == "mock":
+        return
+    if name not in ProviderFactory.get_available_providers():
+        raise HTTPException(422, "Unsupported AI provider")
+    if not ProviderFactory.get_provider_info(name).get("available"):
+        raise HTTPException(503, f"Configure the {name} provider before using Copilot")
 
 
-@router.post("/generate/stream")
-async def generate_answer_stream(
-    request: GenerationRequest,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Generate an answer with streaming.
-    
-    Args:
-        request: Generation request
-        service: RAG service
-        
-    Returns:
-        Streaming response
-    """
-    async def stream_generator():
-        try:
-            async for chunk in service.generate_answer_stream(request):
-                yield f"data: {chunk.model_dump_json()}\n\n"
-        except Exception as e:
-            logger.error(f"Streaming generation error: {e}")
-            yield f"data: {{\"error\": \"{str(e)}\", \"done\": true}}\n\n"
-    
-    return StreamingResponse(
-        stream_generator(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no"
-        }
-    )
-
-
-@router.post("/summarize")
-async def summarize_text(
-    request: SummarizeRequest,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Summarize text.
-    
-    Args:
-        request: Summarization request
-        service: RAG service
-        
-    Returns:
-        Summary text
-    """
-    try:
-        summary = await service.summarize(request.text, request.max_length, request.style)
-        return {"summary": summary}
-    except Exception as e:
-        logger.error(f"Summarization endpoint error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
-
-
-@router.post("/structured")
-async def generate_structured_output(
-    request: StructuredOutputRequest,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Generate structured output.
-    
-    Args:
-        request: Structured output request
-        service: RAG service
-        
-    Returns:
-        Structured output
-    """
-    try:
-        output = await service.generate_structured_output(
-            request.question,
-            request.context_package,
-            request.schema_definition,
-            request.provider
-        )
-        return {"output": output}
-    except Exception as e:
-        logger.error(f"Structured output endpoint error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
-
-
-@router.post("/conversation/start", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
-async def start_conversation(
-    request: ConversationCreate,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Start a new conversation.
-    
-    Args:
-        request: Conversation creation request
-        service: RAG service
-        
-    Returns:
-        Conversation response
-    """
-    try:
-        return service.create_conversation(
-            user_id=request.user_id,
-            title=request.title,
-            metadata=request.metadata
-        )
-    except Exception as e:
-        logger.error(f"Conversation creation error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
-
-
-@router.post("/conversation/message", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
-async def add_conversation_message(
-    conversation_id: str,
-    request: MessageCreate,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Add a message to a conversation.
-    
-    Args:
-        conversation_id: Conversation ID
-        request: Message creation request
-        service: RAG service
-        
-    Returns:
-        Message response
-    """
-    try:
-        return service.add_message(
-            conversation_id=conversation_id,
-            role=request.role,
-            content=request.content,
-            metadata=request.metadata
-        )
-    except Exception as e:
-        logger.error(f"Message addition error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
-
-
-@router.get("/conversation/{conversation_id}", response_model=ConversationResponse)
-async def get_conversation(
-    conversation_id: str,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Get conversation by ID.
-    
-    Args:
-        conversation_id: Conversation ID
-        service: RAG service
-        
-    Returns:
-        Conversation response
-    """
-    conversation = service.get_conversation(conversation_id)
-    
-    if not conversation:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Conversation not found"
-        )
-    
+def owned(service, conversation_id):
+    conversation = service.repository.get_conversation(conversation_id)
+    if not conversation or conversation.user_id != service.user_id:
+        raise HTTPException(404, "Conversation not found")
     return conversation
 
 
-@router.delete("/conversation/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_conversation(
-    conversation_id: str,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Delete a conversation.
-    
-    Args:
-        conversation_id: Conversation ID
-        service: RAG service
-        
-    Returns:
-        No content
-    """
-    success = service.delete_conversation(conversation_id)
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Conversation not found"
-        )
+async def prepare(request, service):
+    if request.conversation_id:
+        owned(service, request.conversation_id)
+    if not request.context_package:
+        request.context_package = await run_in_threadpool(service.retrieve, request.question)
+    if not service.hallucination_guard.validate_before_generation(request.context_package):
+        raise HTTPException(422, "No matching evidence. Process a relevant document or rephrase your question.")
+    check_provider(request.provider)
 
 
-@router.get("/providers", response_model=list[ProviderInfo])
-async def get_providers(service: RAGService = Depends(get_rag_service)):
-    """Get available LLM providers.
-    
-    Args:
-        service: RAG service
-        
-    Returns:
-        List of provider information
-    """
+@router.post("/generate", response_model=GenerationResponse, dependencies=chat)
+async def generate_answer(request: GenerationRequest, service=Depends(get_rag_service)):
+    await prepare(request, service)
     try:
-        return await service.get_providers()
-    except Exception as e:
-        logger.error(f"Providers endpoint error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
+        return await service.generate_answer(request)
+    except Exception as exc:
+        raise HTTPException(502, "Generation failed. Check the provider and model configuration.") from exc
 
 
-@router.get("/config")
-async def get_config():
-    """Get RAG engine configuration.
-    
-    Returns:
-        Configuration dictionary
-    """
-    from app.config.settings import settings
-    
-    return {
-        "llm_provider": settings.llm_provider,
-        "max_context_tokens": settings.max_context_tokens,
-        "max_response_tokens": settings.max_response_tokens,
-        "temperature": settings.temperature,
-        "top_p": settings.top_p,
-        "gemini_model": settings.gemini_model,
-        "openai_model": settings.openai_model,
-        "ollama_model": settings.ollama_model,
-        "ollama_url": settings.ollama_url
-    }
+@router.post("/generate/stream", dependencies=chat)
+async def generate_answer_stream(request: GenerationRequest, service=Depends(get_rag_service)):
+    await prepare(request, service)
+
+    async def stream():
+        async for event in service.generate_answer_stream(request):
+            yield "data: " + json.dumps(event) + "\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
 
-@router.get("/health", response_model=HealthCheckResponse)
-async def health_check(service: RAGService = Depends(get_rag_service)):
-    """Perform health check on RAG engine.
-    
-    Args:
-        service: RAG service
-        
-    Returns:
-        Health check response
-    """
+@router.post("/summarize", dependencies=chat)
+async def summarize(request: SummarizeRequest, service=Depends(get_rag_service)):
+    check_provider(None)
     try:
-        return await service.health_check()
-    except Exception as e:
-        logger.error(f"Health check error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
+        return {"summary": await service.summarize(request.text, request.max_length, request.style)}
+    except Exception as exc:
+        raise HTTPException(502, "Summarization failed") from exc
 
 
-@router.post("/debug", response_model=DebugResponse)
-async def debug_generation(
-    request: GenerationRequest,
-    service: RAGService = Depends(get_rag_service)
-):
-    """Generate with debug information.
-    
-    Args:
-        request: Generation request
-        service: RAG service
-        
-    Returns:
-        Debug response
-    """
+@router.post("/structured", dependencies=chat)
+async def structured(request: StructuredOutputRequest, service=Depends(get_rag_service)):
+    check_provider(request.provider)
     try:
-        return await service.debug_generation(request)
-    except Exception as e:
-        logger.error(f"Debug generation error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=str(e)
-        )
+        return {"output": await service.generate_structured_output(**request.model_dump())}
+    except Exception as exc:
+        raise HTTPException(502, "Structured generation failed. Check the schema and provider.") from exc
+
+
+@router.post("/conversation/start", response_model=ConversationResponse, status_code=201, dependencies=chat)
+def start_conversation(request: ConversationCreate, service=Depends(get_rag_service)):
+    return service.create_conversation(service.user_id, request.title, request.metadata)
+
+
+@router.get("/conversations", dependencies=history)
+def conversations(service=Depends(get_rag_service)):
+    return [{"conversation_id": item.conversation_id, "title": item.title, "updated_at": item.updated_at}
+            for item in service.repository.get_user_conversations(service.user_id)]
+
+
+@router.post("/conversation/message", response_model=MessageResponse, status_code=201, dependencies=chat)
+def add_message(conversation_id: str, request: MessageCreate, service=Depends(get_rag_service)):
+    owned(service, conversation_id)
+    if request.role != "user":
+        raise HTTPException(422, "Only user messages can be submitted")
+    return service.add_message(conversation_id, request.role, request.content, request.metadata)
+
+
+@router.get("/conversation/{conversation_id}", response_model=ConversationResponse, dependencies=history)
+def conversation(conversation_id: str, service=Depends(get_rag_service)):
+    owned(service, conversation_id)
+    return service.get_conversation(conversation_id)
+
+
+@router.get("/conversation/{conversation_id}/messages", dependencies=history)
+def messages(conversation_id: str, service=Depends(get_rag_service)):
+    owned(service, conversation_id)
+    return [{"role": item.role, "content": item.content, "metadata": item.extra_metadata}
+            for item in service.repository.get_conversation_messages(conversation_id, 200)]
+
+
+@router.delete("/conversation/{conversation_id}", status_code=204, dependencies=history)
+def delete_conversation(conversation_id: str, service=Depends(get_rag_service)):
+    owned(service, conversation_id)
+    service.delete_conversation(conversation_id)
+
+
+@router.get("/providers", response_model=list[ProviderInfo], dependencies=chat)
+async def providers(service=Depends(get_rag_service)):
+    return await service.get_providers()
+
+
+@router.get("/config", dependencies=[Depends(require_permission("settings.view"))])
+def config():
+    return settings.model_dump(include={"llm_provider", "max_context_tokens", "max_response_tokens",
+        "temperature", "top_p", "gemini_model", "openai_model", "ollama_model", "embedding_model_name",
+        "default_chunk_size", "default_chunk_overlap", "default_chunking_strategy"})
+
+
+@router.get("/health", response_model=HealthCheckResponse, dependencies=[Depends(require_permission("system.health"))])
+async def health(service=Depends(get_rag_service)):
+    return await service.health_check()
+
+
+@router.post("/debug", response_model=DebugResponse, dependencies=[Depends(require_permission("settings.update"))])
+async def debug(request: GenerationRequest, service=Depends(get_rag_service)):
+    await prepare(request, service)
+    return await service.debug_generation(request)

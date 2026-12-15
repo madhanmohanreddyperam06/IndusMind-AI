@@ -16,7 +16,7 @@ class Conversation(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     title = Column(String(255), nullable=True)
     status = Column(String(50), default="active")
-    extra_metadata = Column("metadata", JSON, nullable=True)
+    extra_metadata = Column("meta", JSON, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     
@@ -32,7 +32,7 @@ class ConversationMessage(Base):
     conversation_id = Column(String(100), ForeignKey("conversations.conversation_id"), nullable=False)
     role = Column(String(50), nullable=False)
     content = Column(Text, nullable=False)
-    extra_metadata = Column("metadata", JSON, nullable=True)
+    extra_metadata = Column("meta", JSON, nullable=True)
     tokens = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     
@@ -58,7 +58,7 @@ class GenerationLog(Base):
     citations_count = Column(Integer, nullable=True)
     success = Column(Integer, default=1)
     error_message = Column(Text, nullable=True)
-    extra_metadata = Column("metadata", JSON, nullable=True)
+    extra_metadata = Column("meta", JSON, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 

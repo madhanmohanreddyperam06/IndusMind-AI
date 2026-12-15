@@ -1,3 +1,4 @@
+from app.api.dependencies import require_permission
 """REST API routes for hybrid retrieval."""
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -41,8 +42,8 @@ def get_hybrid_retrieval_service(db: Session = Depends(get_db)) -> HybridRetriev
     return HybridRetrievalService(db)
 
 
-@router.post("/query", response_model=RetrievalResponse)
-async def query(
+@router.post("/query", response_model=RetrievalResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def query(
     request: RetrievalRequest,
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> RetrievalResponse:
@@ -62,8 +63,8 @@ async def query(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/context", response_model=ContextResponse)
-async def generate_context(
+@router.post("/context", response_model=ContextResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def generate_context(
     request: ContextRequest,
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> ContextResponse:
@@ -83,8 +84,8 @@ async def generate_context(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/analyze", response_model=QueryAnalysisResponse)
-async def analyze(
+@router.post("/analyze", response_model=QueryAnalysisResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def analyze(
     request: QueryAnalysisRequest,
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> QueryAnalysisResponse:
@@ -104,8 +105,8 @@ async def analyze(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/expand", response_model=QueryExpansionResponse)
-async def expand(
+@router.post("/expand", response_model=QueryExpansionResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def expand(
     request: QueryExpansionRequest,
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> QueryExpansionResponse:
@@ -125,8 +126,8 @@ async def expand(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/health", response_model=HealthCheckResponse)
-async def health_check(
+@router.get("/health", response_model=HealthCheckResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def health_check(
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> HealthCheckResponse:
     """Health check for all retrieval components.
@@ -144,8 +145,8 @@ async def health_check(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/statistics", response_model=StatisticsResponse)
-async def get_statistics(
+@router.get("/statistics", response_model=StatisticsResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def get_statistics(
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> StatisticsResponse:
     """Get retrieval statistics.
@@ -163,8 +164,8 @@ async def get_statistics(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/config", response_model=ConfigResponse)
-async def get_config(
+@router.get("/config", response_model=ConfigResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def get_config(
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> ConfigResponse:
     """Get default configuration.
@@ -182,8 +183,8 @@ async def get_config(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/test", response_model=TestResponse)
-async def test(
+@router.post("/test", response_model=TestResponse, dependencies=[Depends(require_permission("search.hybrid"))])
+def test(
     request: TestRequest,
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> TestResponse:
@@ -203,8 +204,8 @@ async def test(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/debug", response_model=DebugResponse)
-async def debug(
+@router.post("/debug", response_model=DebugResponse, dependencies=[Depends(require_permission("system.health"))])
+def debug(
     request: DebugRequest,
     service: HybridRetrievalService = Depends(get_hybrid_retrieval_service)
 ) -> DebugResponse:

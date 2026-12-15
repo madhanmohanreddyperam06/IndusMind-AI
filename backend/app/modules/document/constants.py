@@ -24,7 +24,8 @@ ALLOWED_MIME_TYPES = {
     'image/bmp',
 }
 
-STORAGE_BASE_DIR = os.path.join(os.getcwd(), 'storage')
+from app.config.settings import settings
+STORAGE_BASE_DIR = settings.storage_dir
 DOCUMENTS_STORAGE_DIR = os.path.join(STORAGE_BASE_DIR, 'documents')
 
 DEFAULT_PAGE_SIZE = 20

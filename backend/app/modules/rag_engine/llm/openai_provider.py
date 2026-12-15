@@ -1,133 +1,27 @@
-"""OpenAI LLM provider implementation (placeholder)."""
-
-import asyncio
-from typing import Dict, Any, Optional, AsyncGenerator
-
-from .base_provider import LLMProvider, GenerationConfig, GenerationResult
-from app.modules.rag_engine.exceptions import ProviderException
+from .http_provider import HTTPProvider
 
 
-class OpenAIProvider(LLMProvider):
-    """OpenAI LLM provider (placeholder implementation)."""
-    
-    DEFAULT_MODEL = "gpt-4"
-    
-    def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
-        """Initialize OpenAI provider.
-        
-        Args:
-            api_key: OpenAI API key
-            model: Model name (defaults to gpt-4)
-        """
-        super().__init__(api_key=api_key, model=model)
-        self.model = model or self.DEFAULT_MODEL
-    
-    async def initialize(self) -> None:
-        """Initialize OpenAI client (placeholder)."""
-        self._is_initialized = True
-    
-    async def generate_answer(
-        self,
-        prompt: str,
-        config: Optional[GenerationConfig] = None
-    ) -> GenerationResult:
-        """Generate answer using OpenAI (placeholder).
-        
-        Args:
-            prompt: Input prompt
-            config: Generation configuration
-            
-        Returns:
-            GenerationResult with generated text
-        """
-        self._ensure_initialized()
-        config = self._validate_config(config)
-        
-        raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
-    
-    async def generate_answer_stream(
-        self,
-        prompt: str,
-        config: Optional[GenerationConfig] = None
-    ) -> AsyncGenerator[str, None]:
-        """Generate answer with streaming using OpenAI (placeholder).
-        
-        Args:
-            prompt: Input prompt
-            config: Generation configuration
-            
-        Yields:
-            Chunks of generated text
-        """
-        self._ensure_initialized()
-        config = self._validate_config(config)
-        
-        raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
-    
-    async def summarize(
-        self,
-        text: str,
-        max_length: int = 200,
-        style: str = "concise"
-    ) -> GenerationResult:
-        """Summarize text using OpenAI (placeholder).
-        
-        Args:
-            text: Text to summarize
-            max_length: Maximum summary length
-            style: Summary style
-            
-        Returns:
-            GenerationResult with summary
-        """
-        self._ensure_initialized()
-        
-        raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
-    
-    async def generate_structured_output(
-        self,
-        prompt: str,
-        schema_definition: Dict[str, Any],
-        config: Optional[GenerationConfig] = None
-    ) -> Dict[str, Any]:
-        """Generate structured output using OpenAI (placeholder).
-        
-        Args:
-            prompt: Input prompt
-            schema_definition: JSON schema for output
-            config: Generation configuration
-            
-        Returns:
-            Structured output matching schema
-        """
-        self._ensure_initialized()
-        
-        raise ProviderException("OpenAI provider is not yet implemented. Use Gemini provider instead.")
-    
-    async def health_check(self) -> bool:
-        """Check if OpenAI is available (placeholder).
-        
-        Returns:
-            True if healthy
-        """
-        return False
-    
-    def get_model_info(self) -> Dict[str, Any]:
-        """Get OpenAI model information.
-        
-        Returns:
-            Model information dictionary
-        """
-        return {
-            "provider": "openai",
-            "model": self.model,
-            "api_version": "v1",
-            "capabilities": [
-                "text_generation",
-                "streaming",
-                "summarization",
-                "structured_output"
-            ],
-            "initialized": self._is_initialized,
-            "status": "placeholder"
-        }
+class OpenAIProvider(HTTPProvider):
+    provider_name = "openai"
+
+    def __init__(self, api_key=None, model="gpt-4.1-mini"):
+        super().__init__(api_key, model)
+        self.headers = {"Authorization": f"Bearer {api_key}"}
+        self.model_url = f"https://api.openai.com/v1/models/{model}"
+
+    def request(self, prompt, config, stream, schema=None):
+        body = {"model": self.model, "messages": [{"role": "user", "content": prompt}],
+                "stream": stream, "max_completion_tokens": config.max_tokens}
+        if not self.model.startswith(("gpt-5", "o1", "o3", "o4")):
+            body.update(temperature=config.temperature, top_p=config.top_p)
+        if schema is not None:
+            body["response_format"] = {"type": "json_schema", "json_schema": {"name": "result", "schema": schema}}
+        return "https://api.openai.com/v1/chat/completions", body
+
+    def content(self, data):
+        choice = (data.get("choices") or [{}])[0]
+        return (choice.get("message") or choice.get("delta") or {}).get("content") or ""
+
+    def usage(self, data):
+        usage = data.get("usage") or {}
+        return usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)

@@ -11,7 +11,7 @@ from app.modules.document.schemas import (
     DocumentResponse,
     DocumentListResponse
 )
-from app.modules.document.storage import LocalStorageProvider, StorageProvider
+from app.modules.document.storage import get_storage, StorageProvider
 from app.modules.document.validators import FileValidator
 from app.modules.document.enums import ProcessingStatus
 from app.modules.document.exceptions import (
@@ -19,7 +19,6 @@ from app.modules.document.exceptions import (
     DuplicateFileException,
     StorageException
 )
-from app.modules.document.constants import DOCUMENTS_STORAGE_DIR
 
 
 class DocumentService:
@@ -34,7 +33,7 @@ class DocumentService:
         """
         self.db = db
         self.repository = DocumentRepository(db)
-        self.storage = storage_provider or LocalStorageProvider(DOCUMENTS_STORAGE_DIR)
+        self.storage = storage_provider or get_storage()
     
     async def upload_document(
         self,
@@ -81,7 +80,7 @@ class DocumentService:
         file_uuid = str(uuid.uuid4())
         storage_path = f"{file_uuid[:2]}/{file_uuid[2:4]}/{file_uuid}.{extension}"
 
-        await self.storage.save(storage_path, content)
+
 
         document_data = DocumentCreate(
             document_name=document_name or sanitized_filename,
@@ -97,9 +96,11 @@ class DocumentService:
             uploaded_by=uploaded_by
         )
 
+        await self.storage.save(storage_path, content)
         try:
             document = self.repository.create(document_data)
         except Exception:
+            self.db.rollback()
             await self.storage.delete(storage_path)
             raise
         return DocumentResponse.model_validate(document)
@@ -118,6 +119,12 @@ class DocumentService:
         Returns:
             List of created document responses
         """
+        seen = set()
+        for filename, content, mime_type in files:
+            _, _, checksum = FileValidator.validate_file(filename, content, mime_type)
+            if checksum in seen or self.repository.get_by_checksum(checksum):
+                raise DuplicateFileException(f"Duplicate file: {filename}")
+            seen.add(checksum)
         documents = []
         for filename, content, mime_type in files:
             document = await self.upload_document(

@@ -1,3 +1,4 @@
+from app.api.dependencies import require_permission
 """REST API routes for knowledge extraction."""
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -24,8 +25,8 @@ logger = setup_logging()
 router = APIRouter(prefix="/api/v1/knowledge-extraction", tags=["knowledge-extraction"])
 
 
-@router.post("/entities/{document_id}", response_model=EntityExtractionResult)
-async def extract_entities(
+@router.post("/entities/{document_id}", response_model=EntityExtractionResult, dependencies=[Depends(require_permission("extraction.run"))])
+def extract_entities(
     document_id: str,
     request: ExtractEntitiesRequest,
     db: Session = Depends(get_db)
@@ -57,8 +58,8 @@ async def extract_entities(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/relationships/{document_id}", response_model=RelationshipExtractionResult)
-async def extract_relationships(
+@router.post("/relationships/{document_id}", response_model=RelationshipExtractionResult, dependencies=[Depends(require_permission("extraction.run"))])
+def extract_relationships(
     document_id: str,
     request: ExtractRelationshipsRequest,
     db: Session = Depends(get_db)
@@ -90,8 +91,8 @@ async def extract_relationships(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/process/{document_id}")
-async def process_document(
+@router.post("/process/{document_id}", dependencies=[Depends(require_permission("extraction.run"))])
+def process_document(
     document_id: str,
     request: ProcessKnowledgeExtractionRequest,
     db: Session = Depends(get_db)
@@ -122,8 +123,8 @@ async def process_document(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/entities/{document_id}")
-async def get_entities(
+@router.get("/entities/{document_id}", dependencies=[Depends(require_permission("extraction.view"))])
+def get_entities(
     document_id: str,
     db: Session = Depends(get_db)
 ):
@@ -151,8 +152,8 @@ async def get_entities(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/relationships/{document_id}")
-async def get_relationships(
+@router.get("/relationships/{document_id}", dependencies=[Depends(require_permission("extraction.view"))])
+def get_relationships(
     document_id: str,
     db: Session = Depends(get_db)
 ):
@@ -180,8 +181,8 @@ async def get_relationships(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/statistics/{document_id}", response_model=KnowledgeExtractionStatistics)
-async def get_statistics(
+@router.get("/statistics/{document_id}", response_model=KnowledgeExtractionStatistics, dependencies=[Depends(require_permission("extraction.view"))])
+def get_statistics(
     document_id: str,
     db: Session = Depends(get_db)
 ):
@@ -205,8 +206,8 @@ async def get_statistics(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/status/{document_id}", response_model=ExtractionStatusResponse)
-async def get_extraction_status(
+@router.get("/status/{document_id}", response_model=ExtractionStatusResponse, dependencies=[Depends(require_permission("extraction.view"))])
+def get_extraction_status(
     document_id: str,
     db: Session = Depends(get_db)
 ):
@@ -230,8 +231,8 @@ async def get_extraction_status(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/{document_id}")
-async def delete_extraction(
+@router.delete("/{document_id}", dependencies=[Depends(require_permission("extraction.edit"))])
+def delete_extraction(
     document_id: str,
     db: Session = Depends(get_db)
 ):

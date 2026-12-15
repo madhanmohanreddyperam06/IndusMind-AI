@@ -1,12 +1,16 @@
 """Document API routes with RBAC permission and resource ownership protection."""
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Query, Request
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Form, Depends, HTTPException, status, UploadFile, File, Query, Request
+from fastapi.responses import FileResponse, Response
+from urllib.parse import quote
+from app.modules.document.storage import MinIOStorageProvider
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from app.config.database import get_db
 from app.api.dependencies import get_current_active_user, require_permission
 from app.services.authorization import AuthorizationService
 from app.models.user import User
+from app.modules.document.constants import MAX_FILE_SIZE_BYTES
+from app.modules.document.enums import DocumentCategory
 from app.modules.document.service import DocumentService
 from app.modules.document.schemas import (
     DocumentResponse,
@@ -39,16 +43,16 @@ def get_document_service(db: Session = Depends(get_db)) -> DocumentService:
 async def upload_document(
     request: Request,
     file: UploadFile = File(...),
-    document_name: Optional[str] = None,
-    description: Optional[str] = None,
-    tags: Optional[str] = None,
-    category: Optional[str] = None,
+    document_name: Optional[str] = Form(None, max_length=255),
+    description: Optional[str] = Form(None, max_length=5000),
+    tags: Optional[str] = Form(None),
+    category: Optional[DocumentCategory] = Form(None),
     current_user: User = Depends(require_permission("document.upload")),
     service: DocumentService = Depends(get_document_service),
 ):
     """Upload a single document."""
     try:
-        content = await file.read()
+        content = await file.read(MAX_FILE_SIZE_BYTES + 1)
 
         tag_list = None
         if tags:
@@ -92,8 +96,12 @@ async def upload_multiple_documents(
     """Upload multiple documents."""
     try:
         file_data = []
+        remaining = MAX_FILE_SIZE_BYTES
         for file in files:
-            content = await file.read()
+            content = await file.read(remaining + 1)
+            remaining -= len(content)
+            if remaining < 0:
+                raise FileValidationException("Upload batch exceeds 100 MB")
             file_data.append((file.filename or "unknown", content, file.content_type or "application/octet-stream"))
 
         documents = await service.upload_multiple_documents(
@@ -103,6 +111,8 @@ async def upload_multiple_documents(
         logger.info(f"Multiple documents uploaded by {current_user.email}: {len(documents)} files")
         return [UploadResponse(document=doc, message="Document uploaded successfully") for doc in documents]
 
+    except DuplicateFileException as e:
+        raise HTTPException(409, str(e))
     except FileValidationException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except StorageException as e:
@@ -117,7 +127,7 @@ def list_documents(
     page_size: int = Query(20, ge=1, le=100),
     filename: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
-    status: Optional[ProcessingStatus] = Query(None),
+    processing_status: Optional[ProcessingStatus] = Query(None, alias="status"),
     uploaded_by: Optional[str] = Query(None),
     sort_by: str = Query("uploaded_at"),
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
@@ -129,7 +139,7 @@ def list_documents(
         filters = DocumentSearchFilters(
             filename=filename,
             category=category,
-            status=status,
+            status=processing_status,
             uploaded_by=uploaded_by,
         )
         return service.list_documents(page, page_size, filters, sort_by, sort_order)
@@ -161,6 +171,10 @@ async def download_document(
 ):
     """Download document file."""
     try:
+        if isinstance(service.storage, MinIOStorageProvider):
+            data, filename, mime_type = await service.download_document(document_id)
+            return Response(content=data, media_type=mime_type, headers={
+                "Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
         file_path, filename, mime_type = await service.get_download_file(document_id)
         return FileResponse(path=file_path, filename=filename, media_type=mime_type)
     except DocumentNotFoundException as e:

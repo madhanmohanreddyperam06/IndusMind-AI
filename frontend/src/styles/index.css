@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
@@ -9,6 +21,174 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background-color: #f9fafb;
+  color: #111827;
+}
+
+.dark body {
+  background-color: #0b0f19;
+  color: #f3f4f6;
+}
+
+.dark :where(.bg-white) {
+  background-color: #111827;
+}
+
+.dark :where(.bg-gray-50) {
+  background-color: #0b0f19;
+}
+
+.dark :where(.bg-gray-100) {
+  background-color: #1f2937;
+}
+
+.dark :where(.bg-gray-200) {
+  background-color: #374151;
+}
+
+.dark :where(.hover\:bg-gray-50:hover) {
+  background-color: #1f2937;
+}
+
+.dark :where(.hover\:bg-gray-100:hover) {
+  background-color: #374151;
+}
+
+.dark :where(.text-gray-900) {
+  color: #f9fafb;
+}
+
+.dark :where(.text-gray-800) {
+  color: #f3f4f6;
+}
+
+.dark :where(.text-gray-700) {
+  color: #e5e7eb;
+}
+
+.dark :where(.text-gray-600) {
+  color: #d1d5db;
+}
+
+.dark :where(.text-gray-500) {
+  color: #9ca3af;
+}
+
+.dark :where(.border-gray-100),
+.dark :where(.border-gray-200) {
+  border-color: #1f2937;
+}
+
+.dark :where(.border-gray-300) {
+  border-color: #374151;
+}
+
+.dark :where(.divide-gray-200 > :not([hidden]) ~ :not([hidden])),
+.dark :where(.divide-gray-100 > :not([hidden]) ~ :not([hidden])) {
+  border-color: #1f2937;
+}
+
+.dark :where(.bg-indigo-50) {
+  background-color: rgba(79, 70, 229, 0.16);
+}
+
+.dark :where(.text-indigo-700),
+.dark :where(.text-indigo-600),
+.dark :where(.text-indigo-800),
+.dark :where(.text-indigo-900) {
+  color: #a5b4fc;
+}
+
+.dark :where(.bg-blue-50) {
+  background-color: rgba(37, 99, 235, 0.16);
+}
+
+.dark :where(.text-blue-700),
+.dark :where(.text-blue-800) {
+  color: #93c5fd;
+}
+
+.dark :where(.bg-green-50),
+.dark :where(.bg-emerald-50) {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+
+.dark :where(.text-green-700),
+.dark :where(.text-green-800),
+.dark :where(.text-emerald-700) {
+  color: #6ee7b7;
+}
+
+.dark :where(.bg-red-50) {
+  background-color: rgba(239, 68, 68, 0.16);
+}
+
+.dark :where(.text-red-700),
+.dark :where(.text-red-800) {
+  color: #fca5a5;
+}
+
+.dark :where(.bg-yellow-50),
+.dark :where(.bg-amber-50) {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+
+.dark :where(.text-yellow-700),
+.dark :where(.text-yellow-800),
+.dark :where(.text-amber-800) {
+  color: #fcd34d;
+}
+
+.dark :where(.bg-purple-50) {
+  background-color: rgba(147, 51, 234, 0.16);
+}
+
+.dark :where(.text-purple-700),
+.dark :where(.text-purple-800) {
+  color: #d8b4fe;
+}
+
+.dark :where(.from-gray-50) {
+  --tw-gradient-from: #0b0f19 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(11 15 25 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+.dark :where(.to-indigo-50) {
+  --tw-gradient-to: #111827 var(--tw-gradient-to-position);
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: #1f2937;
+  color: #f9fafb;
+  border-color: #374151;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #9ca3af;
+}
+
+.dark :where(button.bg-gray-900),
+.dark :where(a.bg-gray-900) {
+  background-color: #4f46e5;
+  color: #ffffff;
+}
+
+.dark :where(button.bg-gray-900:hover),
+.dark :where(a.bg-gray-900:hover) {
+  background-color: #4338ca;
+}
+
+.dark :where(footer.bg-gray-900) {
+  background-color: #030712;
+  border-top: 1px solid #1f2937;
+}
+
+.dark :where(.border-gray-900) {
+  border-color: #818cf8;
 }
 
 code {

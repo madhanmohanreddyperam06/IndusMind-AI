@@ -21,7 +21,7 @@ from app.core.permissions import (
 )
 from app.seeds.rbac_seed import seed_rbac
 from app.services.authorization import AuthorizationService
-from app.services.auth import create_access_token, get_password_hash
+from app.services.auth import create_user_token, get_password_hash
 from main import create_app
 
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -85,7 +85,7 @@ def _create_user_with_role(db, email: str, role_name: str, is_superuser: bool = 
 
 def _auth_header(user: User) -> dict:
     """Helper to generate Authorization header for a user."""
-    token = create_access_token(data={"sub": user.email})
+    token = create_user_token(user)
     return {"Authorization": f"Bearer {token}"}
 
 

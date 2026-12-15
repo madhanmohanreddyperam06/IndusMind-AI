@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { documentApiService, Document, DocumentFilters, DocumentUpdate } from '../services/documentApi';
-import { API_BASE_URL } from '../services/api';
+import { API_BASE_URL, apiService } from '../services/api';
 
 interface ProcessingStatus {
   document_id: string;
@@ -47,6 +47,8 @@ function Documents() {
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus | null>(null);
   const [documentStatistics, setDocumentStatistics] = useState<DocumentStatistics | null>(null);
   const [processingLoading, setProcessingLoading] = useState(false);
+  const [preparingId, setPreparingId] = useState<string | null>(null);
+  const [prepareNotice, setPrepareNotice] = useState('');
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -122,6 +124,27 @@ function Documents() {
       document.body.removeChild(a);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to download document');
+    }
+  };
+
+  const handlePrepareDocument = async (documentId: string) => {
+    setPreparingId(documentId);
+    setError('');
+    setPrepareNotice('');
+    try {
+      const result = await apiService.prepareDocument(documentId, false);
+      const extraction = result.extraction as Record<string, unknown> | undefined;
+      const entitiesCount = extraction?.total_entities ?? extraction?.entity_count ?? 0;
+      const vectorsCount = result.vectors ?? 0;
+      const warningsText = result.warnings.length > 0 ? ` Warnings: ${result.warnings.join('; ')}` : '';
+      setPrepareNotice(
+        `AI pipeline complete: ${entitiesCount} entities extracted, ${vectorsCount} vector chunks indexed.${warningsText}`
+      );
+      await loadDocuments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to prepare document for AI');
+    } finally {
+      setPreparingId(null);
     }
   };
 
@@ -272,6 +295,21 @@ function Documents() {
         </div>
       )}
 
+      {prepareNotice && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2">
+          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center justify-between gap-2">
+            <span>{prepareNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPrepareNotice('')}
+              className="text-xs font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           {loading ? (
@@ -339,8 +377,15 @@ function Documents() {
                         Details
                       </button>
                       <button
+                        onClick={() => handlePrepareDocument(doc.id)}
+                        disabled={processingLoading || preparingId === doc.id}
+                        className="text-indigo-700 hover:text-indigo-900 font-semibold mr-3 disabled:opacity-50"
+                      >
+                        {preparingId === doc.id ? 'Preparing...' : 'Prepare AI'}
+                      </button>
+                      <button
                         onClick={() => handleProcessDocument(doc.id)}
-                        disabled={processingLoading}
+                        disabled={processingLoading || preparingId === doc.id}
                         className="text-gray-700 hover:text-gray-900 mr-3 disabled:opacity-50"
                       >
                         Process

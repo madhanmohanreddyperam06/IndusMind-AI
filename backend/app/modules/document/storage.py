@@ -2,8 +2,11 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Optional
-import shutil
-import os
+from contextlib import asynccontextmanager
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from starlette.concurrency import run_in_threadpool
+from app.config.settings import settings
 from app.modules.document.exceptions import StorageException
 
 
@@ -63,7 +66,7 @@ class LocalStorageProvider(StorageProvider):
             Storage path (relative to base directory)
         """
         try:
-            full_path = self.base_dir / file_path
+            full_path = Path(self.get_path(file_path))
             full_path.parent.mkdir(parents=True, exist_ok=True)
             
             with open(full_path, 'wb') as f:
@@ -83,7 +86,7 @@ class LocalStorageProvider(StorageProvider):
             True if deleted successfully
         """
         try:
-            full_path = self.base_dir / storage_path
+            full_path = Path(self.get_path(storage_path))
             if full_path.exists():
                 full_path.unlink()
                 return True
@@ -101,7 +104,7 @@ class LocalStorageProvider(StorageProvider):
             File content as bytes
         """
         try:
-            full_path = self.base_dir / storage_path
+            full_path = Path(self.get_path(storage_path))
             if not full_path.exists():
                 raise StorageException(f"File not found: {storage_path}")
             
@@ -119,7 +122,7 @@ class LocalStorageProvider(StorageProvider):
         Returns:
             True if file exists
         """
-        full_path = self.base_dir / storage_path
+        full_path = Path(self.get_path(storage_path))
         return full_path.exists()
     
     def get_path(self, storage_path: str) -> str:
@@ -131,42 +134,72 @@ class LocalStorageProvider(StorageProvider):
         Returns:
             Full absolute path
         """
-        return str(self.base_dir / storage_path)
+        path = (self.base_dir / storage_path).resolve()
+        if not path.is_relative_to(self.base_dir.resolve()):
+            raise StorageException("Invalid storage path")
+        return str(path)
 
 
 class MinIOStorageProvider(StorageProvider):
-    """MinIO storage provider (placeholder for future implementation)."""
-    
-    def __init__(self, endpoint: str, access_key: str, secret_key: str, bucket: str):
-        """Initialize MinIO storage provider.
-        
-        Args:
-            endpoint: MinIO endpoint
-            access_key: Access key
-            secret_key: Secret key
-            bucket: Bucket name
-        """
-        self.endpoint = endpoint
-        self.access_key = access_key
-        self.secret_key = secret_key
+    def __init__(self, endpoint, access_key, secret_key, bucket, secure=True):
+        from minio import Minio
+        self.client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
         self.bucket = bucket
-    
-    async def save(self, file_path: str, content: bytes) -> str:
-        """Save file to MinIO (placeholder)."""
-        raise NotImplementedError("MinIO storage not yet implemented")
-    
-    async def delete(self, storage_path: str) -> bool:
-        """Delete file from MinIO (placeholder)."""
-        raise NotImplementedError("MinIO storage not yet implemented")
-    
-    async def download(self, storage_path: str) -> bytes:
-        """Download file from MinIO (placeholder)."""
-        raise NotImplementedError("MinIO storage not yet implemented")
-    
-    async def exists(self, storage_path: str) -> bool:
-        """Check if file exists in MinIO (placeholder)."""
-        raise NotImplementedError("MinIO storage not yet implemented")
-    
-    def get_path(self, storage_path: str) -> str:
-        """Get full path from MinIO storage path (placeholder)."""
-        raise NotImplementedError("MinIO storage not yet implemented")
+
+    async def save(self, file_path, content):
+        from minio.error import S3Error
+        if not await run_in_threadpool(self.client.bucket_exists, self.bucket):
+            try:
+                await run_in_threadpool(self.client.make_bucket, self.bucket)
+            except S3Error as exc:
+                if exc.code != "BucketAlreadyOwnedByYou":
+                    raise
+        await run_in_threadpool(self.client.put_object, self.bucket, file_path, BytesIO(content), len(content))
+        return file_path
+
+    async def delete(self, storage_path):
+        await run_in_threadpool(self.client.remove_object, self.bucket, storage_path)
+        return True
+
+    async def download(self, storage_path):
+        def read():
+            response = self.client.get_object(self.bucket, storage_path)
+            try:
+                return response.read()
+            finally:
+                response.close()
+                response.release_conn()
+        return await run_in_threadpool(read)
+
+    async def exists(self, storage_path):
+        from minio.error import S3Error
+        try:
+            await run_in_threadpool(self.client.stat_object, self.bucket, storage_path)
+            return True
+        except S3Error as exc:
+            if exc.code in ("NoSuchKey", "NoSuchBucket"):
+                return False
+            raise
+
+    def get_path(self, storage_path):
+        return f"s3://{self.bucket}/{storage_path}"
+
+
+def get_storage():
+    from app.modules.document.constants import DOCUMENTS_STORAGE_DIR
+    if settings.storage_backend == "minio":
+        return MinIOStorageProvider(settings.minio_endpoint, settings.minio_access_key,
+                                    settings.minio_secret_key, settings.minio_bucket, settings.minio_secure)
+    return LocalStorageProvider(DOCUMENTS_STORAGE_DIR)
+
+
+@asynccontextmanager
+async def local_document(storage_path):
+    storage = get_storage()
+    if isinstance(storage, LocalStorageProvider):
+        yield storage.get_path(storage_path)
+    else:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / Path(storage_path).name
+            await run_in_threadpool(storage.client.fget_object, storage.bucket, storage_path, str(path))
+            yield str(path)

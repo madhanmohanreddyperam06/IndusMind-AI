@@ -1,10 +1,15 @@
-function Maintenance() {
-  return (
-    <div>
-      <h1 className="text-3xl font-bold text-gray-900">Maintenance</h1>
-      <p className="mt-2 text-gray-600">Maintenance records and schedules</p>
-    </div>
-  )
-}
+import React from 'react';
+import { WorkspaceRecordsView } from '../components/WorkspaceRecordsView';
 
-export default Maintenance
+const Maintenance: React.FC = () => {
+  return (
+    <WorkspaceRecordsView
+      report="maintenance"
+      title="Maintenance Intelligence"
+      subtitle="Extracted equipment, components, failures, root causes, inspections, and work orders."
+      emptyHint="Upload industrial manuals or maintenance logs in Documents and run Prepare AI to populate maintenance intelligence."
+    />
+  );
+};
+
+export default Maintenance;

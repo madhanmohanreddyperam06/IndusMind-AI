@@ -1,7 +1,9 @@
 """Service layer for document processing."""
+from starlette.concurrency import run_in_threadpool
+from app.modules.document.repository import DocumentRepository
 from datetime import datetime, timezone
 from typing import Optional
-from pathlib import Path
+from app.modules.document.storage import local_document
 from sqlalchemy.orm import Session
 from app.modules.document_processing.repository import ProcessedDocumentRepository
 from app.modules.document_processing.schemas import (
@@ -71,14 +73,6 @@ class DocumentProcessingService:
             if not document:
                 raise DocumentProcessingException(f"Document not found: {document_id}")
             
-            from app.modules.document.storage import LocalStorageProvider
-            from app.modules.document.constants import DOCUMENTS_STORAGE_DIR
-            storage = LocalStorageProvider(DOCUMENTS_STORAGE_DIR)
-            file_path = storage.get_path(document.storage_path)
-            
-            if not Path(file_path).exists():
-                raise DocumentProcessingException(f"File not found: {file_path}")
-            
             if existing:
                 processed_doc = self.repository.update(
                     existing.id,
@@ -102,9 +96,12 @@ class DocumentProcessingService:
                     ProcessedDocumentUpdate(processing_started_at=datetime.now(timezone.utc))
                 )
             
-            await processing_queue.enqueue(document_id, force_reprocess)
-            
-            await self._process_document_sync(document_id, file_path, processed_doc.id)
+            if not await processing_queue.enqueue(document_id, force_reprocess):
+                raise DocumentProcessingException("This document is already processing")
+            try:
+                await self._process_document_sync(document_id, document.storage_path, processed_doc.id)
+            finally:
+                await processing_queue.dequeue(document_id)
             
             updated = self.repository.get_by_id(processed_doc.id)
             
@@ -143,13 +140,17 @@ class DocumentProcessingService:
             await processing_queue.update_status(document_id, ProcessingStage.PARSING)
             self.repository.update_processing_stage(document_id, ProcessingStage.PARSING)
 
-            parser = ParserFactory.get_parser(file_path, document_id)
-            canonical_doc = parser.parse()
+            async with local_document(file_path) as path:
+                parser = ParserFactory.get_parser(path, document_id)
+                canonical_doc = await run_in_threadpool(parser.parse)
+            canonical_doc.title = self.document_repository.get_by_id(document_id).document_name
+            if not (canonical_doc.raw_text or canonical_doc.normalized_text or "").strip() and not canonical_doc.tables:
+                raise DocumentProcessingException("No readable text found in the document")
 
             if canonical_doc.processing_information.ocr_used:
                 await processing_queue.update_status(document_id, ProcessingStage.OCR)
                 self.repository.update_processing_stage(document_id, ProcessingStage.OCR)
-                logger.info(f"OCR would be executed for document {document_id}")
+                logger.info(f"OCR completed for document {document_id}")
 
             canonical_doc = self.normalizer.normalize(canonical_doc)
 
@@ -172,6 +173,7 @@ class DocumentProcessingService:
             logger.info(f"Document {document_id} processed successfully")
 
         except Exception as e:
+            self.db.rollback()
             logger.error(f"Error processing document {document_id}: {str(e)}")
             await processing_queue.update_status(document_id, ProcessingStage.FAILED, error_message=str(e))
             self.repository.update_processing_stage(document_id, ProcessingStage.FAILED, error_message=str(e))
@@ -198,6 +200,7 @@ class DocumentProcessingService:
         results = {
             'total': total,
             'queued': 0,
+            'completed': 0,
             'already_processed': 0,
             'failed': 0
         }
@@ -210,7 +213,8 @@ class DocumentProcessingService:
                         results['already_processed'] += 1
                         continue
                 
-                await processing_queue.enqueue(document.id, force_reprocess)
+                await self.process_document(document.id, force_reprocess)
+                results['completed'] += 1
                 results['queued'] += 1
                 
             except Exception as e:
@@ -334,7 +338,7 @@ class DocumentProcessingService:
                 document_version=metadata.document_version if metadata else None,
                 subject=metadata.subject if metadata else None,
                 keywords=metadata.keywords.split(',') if metadata and metadata.keywords else [],
-                additional_metadata=metadata.additional_metadata if metadata else {}
+                additional_metadata=(metadata.additional_metadata or {}) if metadata else {}
             ),
             statistics=DocumentStatistics(
                 pages=processed_doc.page_count or 0,

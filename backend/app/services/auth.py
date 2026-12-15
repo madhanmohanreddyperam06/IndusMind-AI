@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
 import bcrypt
+import hmac
 from app.config.settings import settings
 
 
@@ -9,7 +10,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a plain password against a hashed password."""
     password_bytes = plain_password.encode('utf-8')
     if len(password_bytes) > 72:
-        password_bytes = password_bytes[:72]
+        return False
     return bcrypt.checkpw(password_bytes, hashed_password.encode('utf-8'))
 
 
@@ -17,7 +18,7 @@ def get_password_hash(password: str) -> str:
     """Hash a password."""
     password_bytes = password.encode('utf-8')
     if len(password_bytes) > 72:
-        password_bytes = password_bytes[:72]
+        raise ValueError("Password exceeds the 72-byte limit")
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password_bytes, salt)
     return hashed.decode('utf-8')
@@ -36,13 +37,18 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
-def decode_token(token: str) -> Optional[str]:
-    """Decode a JWT token and return the username."""
+def session_version(hashed_password: str) -> str:
+    """Invalidate sessions on password changes without exposing the password hash."""
+    return hmac.digest(settings.secret_key.encode(), hashed_password.encode(), "sha256").hex()
+
+
+def create_user_token(user) -> str:
+    return create_access_token({"sub": user.email, "ver": session_version(user.hashed_password)})
+
+
+def decode_token(token: str) -> Optional[dict]:
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
-        username: str = payload.get("sub")
-        if username is None:
-            return None
-        return username
+        return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm],
+                          options={"require_exp": True, "require_sub": True})
     except JWTError:
         return None

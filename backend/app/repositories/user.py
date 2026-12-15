@@ -4,7 +4,7 @@ from app.models.user import User
 from app.models.rbac import Role, UserRole
 from app.schemas.auth import UserCreate
 from app.services.auth import get_password_hash, verify_password
-from app.core.permissions import ROLE_CONTRIBUTOR
+from app.core.permissions import ROLE_CONTRIBUTOR, ROLE_SUPER_ADMINISTRATOR
 
 
 def get_user_by_email(db: Session, email: str) -> Optional[User]:
@@ -30,18 +30,18 @@ def create_user(db: Session, user: UserCreate, default_role_name: str = ROLE_CON
         full_name=user.full_name,
         hashed_password=hashed_password,
         is_active=True,
-        is_superuser=False,
+        is_superuser=default_role_name == ROLE_SUPER_ADMINISTRATOR,
     )
     db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
+    db.flush()
 
     default_role = db.query(Role).filter(Role.name == default_role_name).first()
-    if default_role:
-        user_role = UserRole(user_id=db_user.id, role_id=default_role.id)
-        db.add(user_role)
-        db.commit()
-        db.refresh(db_user)
+    if not default_role:
+        raise RuntimeError("Default role is missing")
+    user_role = UserRole(user_id=db_user.id, role_id=default_role.id)
+    db.add(user_role)
+    db.commit()
+    db.refresh(db_user)
 
     return db_user
 

@@ -1,3 +1,4 @@
+from app.api.dependencies import require_permission
 """REST API routes for embedding pipeline operations."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -43,8 +44,8 @@ logger = setup_logging()
 router = APIRouter(prefix="/api/v1/embeddings", tags=["embeddings"])
 
 
-@router.get("/health", response_model=HealthCheckResponse)
-async def get_health(db: Session = Depends(get_db)):
+@router.get("/health", response_model=HealthCheckResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def get_health(db: Session = Depends(get_db)):
     """Get embedding pipeline health status."""
     try:
         service = EmbeddingService(db)
@@ -54,8 +55,8 @@ async def get_health(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/chunk", response_model=ChunkingResponse)
-async def chunk_document(request: ChunkingRequest, db: Session = Depends(get_db)):
+@router.post("/chunk", response_model=ChunkingResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def chunk_document(request: ChunkingRequest, db: Session = Depends(get_db)):
     """Chunk a document into semantic chunks."""
     try:
         service = EmbeddingService(db)
@@ -67,8 +68,8 @@ async def chunk_document(request: ChunkingRequest, db: Session = Depends(get_db)
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/generate", response_model=EmbeddingResponse)
-async def generate_embedding(request: EmbeddingRequest, db: Session = Depends(get_db)):
+@router.post("/generate", response_model=EmbeddingResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def generate_embedding(request: EmbeddingRequest, db: Session = Depends(get_db)):
     """Generate embedding for text."""
     try:
         service = EmbeddingService(db)
@@ -80,8 +81,8 @@ async def generate_embedding(request: EmbeddingRequest, db: Session = Depends(ge
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/generate/batch", response_model=BatchEmbeddingResponse)
-async def generate_embeddings_batch(request: BatchEmbeddingRequest, db: Session = Depends(get_db)):
+@router.post("/generate/batch", response_model=BatchEmbeddingResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def generate_embeddings_batch(request: BatchEmbeddingRequest, db: Session = Depends(get_db)):
     """Generate embeddings for multiple texts."""
     try:
         service = EmbeddingService(db)
@@ -93,8 +94,8 @@ async def generate_embeddings_batch(request: BatchEmbeddingRequest, db: Session 
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/model/info", response_model=EmbeddingModelInfo)
-async def get_model_info(db: Session = Depends(get_db)):
+@router.get("/model/info", response_model=EmbeddingModelInfo, dependencies=[Depends(require_permission("search.semantic"))])
+def get_model_info(db: Session = Depends(get_db)):
     """Get embedding model information."""
     try:
         service = EmbeddingService(db)
@@ -104,8 +105,8 @@ async def get_model_info(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/collections", response_model=CollectionResponse)
-async def create_collection(request: CollectionCreateRequest, db: Session = Depends(get_db)):
+@router.post("/collections", response_model=CollectionResponse, dependencies=[Depends(require_permission("graph.admin"))])
+def create_collection(request: CollectionCreateRequest, db: Session = Depends(get_db)):
     """Create or recreate Qdrant collection."""
     try:
         service = EmbeddingService(db)
@@ -117,8 +118,8 @@ async def create_collection(request: CollectionCreateRequest, db: Session = Depe
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/collections", response_model=CollectionListResponse)
-async def list_collections(db: Session = Depends(get_db)):
+@router.get("/collections", response_model=CollectionListResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def list_collections(db: Session = Depends(get_db)):
     """List all Qdrant collections."""
     try:
         service = EmbeddingService(db)
@@ -130,8 +131,8 @@ async def list_collections(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/collections/{collection_name}")
-async def delete_collection(collection_name: str, db: Session = Depends(get_db)):
+@router.delete("/collections/{collection_name}", dependencies=[Depends(require_permission("graph.admin"))])
+def delete_collection(collection_name: str, db: Session = Depends(get_db)):
     """Delete a Qdrant collection."""
     try:
         service = EmbeddingService(db)
@@ -144,8 +145,8 @@ async def delete_collection(collection_name: str, db: Session = Depends(get_db))
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/index/document/{document_id}", response_model=IndexResponse)
-async def index_document(document_id: str, force_reindex: bool = False, background: bool = False, db: Session = Depends(get_db)):
+@router.post("/index/document/{document_id}", response_model=IndexResponse, dependencies=[Depends(require_permission("document.process.all"))])
+def index_document(document_id: str, force_reindex: bool = False, background: bool = False, db: Session = Depends(get_db)):
     """Index a document into Qdrant."""
     try:
         service = EmbeddingService(db)
@@ -158,8 +159,8 @@ async def index_document(document_id: str, force_reindex: bool = False, backgrou
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/index/all", response_model=BulkIndexResponse)
-async def index_all_documents(force_reindex: bool = False, background: bool = False, db: Session = Depends(get_db)):
+@router.post("/index/all", response_model=BulkIndexResponse, dependencies=[Depends(require_permission("document.process.all"))])
+def index_all_documents(force_reindex: bool = False, background: bool = False, db: Session = Depends(get_db)):
     """Index all documents into Qdrant."""
     try:
         service = EmbeddingService(db)
@@ -172,8 +173,8 @@ async def index_all_documents(force_reindex: bool = False, background: bool = Fa
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/reindex/{document_id}", response_model=ReindexResponse)
-async def reindex_document(document_id: str, request: ReindexRequest, db: Session = Depends(get_db)):
+@router.post("/reindex/{document_id}", response_model=ReindexResponse, dependencies=[Depends(require_permission("document.process.all"))])
+def reindex_document(document_id: str, request: ReindexRequest, db: Session = Depends(get_db)):
     """Re-index a document with new chunking strategy."""
     try:
         service = EmbeddingService(db)
@@ -186,8 +187,8 @@ async def reindex_document(document_id: str, request: ReindexRequest, db: Sessio
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/document/{document_id}")
-async def delete_document_vectors(document_id: str, db: Session = Depends(get_db)):
+@router.delete("/document/{document_id}", dependencies=[Depends(require_permission("graph.admin"))])
+def delete_document_vectors(document_id: str, db: Session = Depends(get_db)):
     """Delete all vectors for a document."""
     try:
         service = EmbeddingService(db)
@@ -200,19 +201,8 @@ async def delete_document_vectors(document_id: str, db: Session = Depends(get_db
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/sync/status/{document_id}", response_model=SyncStatusSchema)
-async def get_sync_status(document_id: str, db: Session = Depends(get_db)):
-    """Get synchronization status for a document."""
-    try:
-        service = EmbeddingService(db)
-        return service.get_sync_status(document_id)
-    except Exception as e:
-        logger.error(f"Error getting sync status: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.get("/sync/status/all")
-async def get_all_sync_status(db: Session = Depends(get_db)):
+@router.get("/sync/status/all", dependencies=[Depends(require_permission("search.semantic"))])
+def get_all_sync_status(db: Session = Depends(get_db)):
     """Get synchronization status for all documents."""
     try:
         service = EmbeddingService(db)
@@ -222,8 +212,19 @@ async def get_all_sync_status(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/search", response_model=SearchResponse)
-async def search(request: SearchRequest, db: Session = Depends(get_db)):
+@router.get("/sync/status/{document_id}", response_model=SyncStatusSchema, dependencies=[Depends(require_permission("search.semantic"))])
+def get_sync_status(document_id: str, db: Session = Depends(get_db)):
+    """Get synchronization status for a document."""
+    try:
+        service = EmbeddingService(db)
+        return service.get_sync_status(document_id)
+    except Exception as e:
+        logger.error(f"Error getting sync status: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/search", response_model=SearchResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def search(request: SearchRequest, db: Session = Depends(get_db)):
     """Perform semantic search."""
     try:
         service = EmbeddingService(db)
@@ -235,8 +236,8 @@ async def search(request: SearchRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/recommend", response_model=RecommendResponse)
-async def recommend(request: RecommendRequest, db: Session = Depends(get_db)):
+@router.post("/recommend", response_model=RecommendResponse, dependencies=[Depends(require_permission("search.semantic"))])
+def recommend(request: RecommendRequest, db: Session = Depends(get_db)):
     """Recommend similar chunks."""
     try:
         service = EmbeddingService(db)
@@ -248,8 +249,8 @@ async def recommend(request: RecommendRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/statistics", response_model=EmbeddingStatistics)
-async def get_statistics(db: Session = Depends(get_db)):
+@router.get("/statistics", response_model=EmbeddingStatistics, dependencies=[Depends(require_permission("search.semantic"))])
+def get_statistics(db: Session = Depends(get_db)):
     """Get embedding pipeline statistics."""
     try:
         service = EmbeddingService(db)
@@ -261,8 +262,8 @@ async def get_statistics(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/clear")
-async def clear_all_vectors(db: Session = Depends(get_db)):
+@router.delete("/clear", dependencies=[Depends(require_permission("graph.admin"))])
+def clear_all_vectors(db: Session = Depends(get_db)):
     """Clear all vectors from the collection."""
     try:
         service = EmbeddingService(db)
@@ -275,8 +276,8 @@ async def clear_all_vectors(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/cache/clear")
-async def clear_embedding_cache(db: Session = Depends(get_db)):
+@router.post("/cache/clear", dependencies=[Depends(require_permission("graph.admin"))])
+def clear_embedding_cache(db: Session = Depends(get_db)):
     """Clear the embedding cache."""
     try:
         service = EmbeddingService(db)

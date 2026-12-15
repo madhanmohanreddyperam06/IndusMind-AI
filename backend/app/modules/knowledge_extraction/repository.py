@@ -64,7 +64,8 @@ class KnowledgeExtractionRepository:
     def get_entity_by_name_and_type(
         self,
         name: str,
-        entity_type: EntityType
+        entity_type: EntityType,
+        document_id: Optional[str] = None
     ) -> Optional[Entity]:
         """Get entity by normalized name and type.
         
@@ -78,7 +79,8 @@ class KnowledgeExtractionRepository:
         return self.db.query(Entity).filter(
             and_(
                 Entity.normalized_name == name,
-                Entity.entity_type == entity_type
+                Entity.entity_type == entity_type,
+                Entity.source_document_id == document_id if document_id else True
             )
         ).first()
     
@@ -174,6 +176,9 @@ class KnowledgeExtractionRepository:
         Returns:
             Number of entities deleted
         """
+        ids = self.db.query(Entity.entity_id).filter(Entity.source_document_id == document_id)
+        self.db.query(EntityAlias).filter(EntityAlias.entity_id.in_(ids)).delete(synchronize_session=False)
+        self.db.query(EntityOccurrence).filter(EntityOccurrence.entity_id.in_(ids)).delete(synchronize_session=False)
         count = self.db.query(Entity).filter(
             Entity.source_document_id == document_id
         ).delete()
@@ -414,6 +419,7 @@ class KnowledgeExtractionRepository:
         Returns:
             Number of relationships deleted
         """
+        self.db.query(RelationshipEvidence).filter_by(source_document_id=document_id).delete()
         count = self.db.query(Relationship).filter(
             Relationship.source_document_id == document_id
         ).delete()

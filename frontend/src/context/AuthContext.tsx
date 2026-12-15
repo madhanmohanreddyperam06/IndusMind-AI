@@ -28,6 +28,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     fetchUser();
+    const handleExpired = () => {
+      localStorage.removeItem('token');
+      setUser(null);
+      setLoading(false);
+    };
+    window.addEventListener('auth-expired', handleExpired);
+    return () => window.removeEventListener('auth-expired', handleExpired);
   }, []);
 
   const permissions = user?.permissions || [];

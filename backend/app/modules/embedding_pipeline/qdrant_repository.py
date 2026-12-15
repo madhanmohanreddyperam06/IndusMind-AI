@@ -11,13 +11,13 @@ try:
     from qdrant_client import QdrantClient
     from qdrant_client.models import (
         Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue,
-        MatchAny, MatchText, SearchRequest, FilterSelector, UpdateStatus
+        MatchAny, MatchText, RecommendQuery, RecommendInput, FilterSelector, UpdateStatus
     )
     from qdrant_client.http.exceptions import UnexpectedResponse
 except Exception:
     QdrantClient = Any
     Distance = VectorParams = PointStruct = Filter = FieldCondition = None
-    MatchValue = MatchAny = MatchText = SearchRequest = FilterSelector = UpdateStatus = None
+    MatchValue = MatchAny = MatchText = RecommendQuery = RecommendInput = FilterSelector = UpdateStatus = None
     UnexpectedResponse = Exception
 from app.config.qdrant import get_qdrant
 from app.config.settings import settings
@@ -59,7 +59,7 @@ class QdrantRepository:
             raise QdrantConnectionError(str(e), settings.qdrant_url)
     
     
-    def create_collection(self, recreate: bool = False) -> bool:
+    def create_collection(self, recreate: bool = False, vector_size: Optional[int] = None) -> bool:
         """Create a new collection for document embeddings.
         
         Args:
@@ -83,8 +83,8 @@ class QdrantRepository:
             self.client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(
-                    size=COLLECTION_CONFIG["vectors"]["size"],
-                    distance=Distance[COLLECTION_CONFIG["vectors"]["distance"]]
+                    size=vector_size or COLLECTION_CONFIG["vectors"]["size"],
+                    distance=Distance(COLLECTION_CONFIG["vectors"]["distance"])
                 ),
                 optimizers_config=COLLECTION_CONFIG.get("optimizers_config"),
                 hnsw_config=COLLECTION_CONFIG.get("index_params", {}).get("hnsw_config")
@@ -132,9 +132,7 @@ class QdrantRepository:
             True if collection exists
         """
         try:
-            collections = self.client.get_collections()
-            collection_names = [c.name for c in collections.collections]
-            return self.collection_name in collection_names
+            return self.client.collection_exists(self.collection_name)
         except Exception as e:
             logger.error(f"Error checking collection existence: {e}")
             return False
@@ -154,9 +152,10 @@ class QdrantRepository:
             
             info = self.client.get_collection(self.collection_name)
             return {
-                "name": info.config.params.vectors.size,
+                "name": self.collection_name,
+                "dimension": info.config.params.vectors.size,
                 "vector_count": info.points_count,
-                "indexed_vector_count": info.indexed_vector_count,
+                "indexed_vector_count": info.indexed_vectors_count or 0,
                 "status": info.status,
                 "optimizer_status": info.optimizer_status,
                 "config": info.config.params.model_dump()
@@ -256,7 +255,7 @@ class QdrantRepository:
                 for i in range(len(vectors))
             ]
             
-            self.client.insert(
+            self.client.upsert(
                 collection_name=self.collection_name,
                 points=points
             )
@@ -372,14 +371,14 @@ class QdrantRepository:
             
             search_params = {
                 "collection_name": self.collection_name,
-                "query_vector": query_vector,
+                "query": query_vector,
                 "limit": limit
             }
             
             if filter:
-                search_params["query_filter"] = FilterSelector(filter=filter)
+                search_params["query_filter"] = filter
             
-            results = self.client.search(**search_params)
+            results = self.client.query_points(**search_params).points
             
             if score_threshold:
                 results = [r for r in results if r.score >= score_threshold]
@@ -427,32 +426,7 @@ class QdrantRepository:
             if not self.collection_exists():
                 raise CollectionNotFoundError(self.collection_name)
             
-            search_params = {
-                "collection_name": self.collection_name,
-                "queries": query_vectors,
-                "limit": limit
-            }
-            
-            if filter:
-                search_params["query_filter"] = FilterSelector(filter=filter)
-            
-            results = self.client.search_batch(**search_params)
-            
-            formatted_results = []
-            for query_results in results:
-                query_formatted = []
-                for result in query_results:
-                    if score_threshold is None or result.score >= score_threshold:
-                        query_formatted.append({
-                            "id": result.id,
-                            "score": result.score,
-                            "payload": result.payload,
-                            "vector": result.vector
-                        })
-                formatted_results.append(query_formatted)
-            
-            logger.info(f"Batch search returned results for {len(query_vectors)} queries")
-            return formatted_results
+            return [self.search(vector, limit, score_threshold, filter) for vector in query_vectors]
             
         except CollectionNotFoundError:
             raise
@@ -485,19 +459,12 @@ class QdrantRepository:
             if not self.collection_exists():
                 raise CollectionNotFoundError(self.collection_name)
             
-            recommend_params = {
-                "collection_name": self.collection_name,
-                "limit": limit
-            }
-            
-            if positive_ids:
-                recommend_params["positive"] = positive_ids
-            if negative_ids:
-                recommend_params["negative"] = negative_ids
-            if filter:
-                recommend_params["query_filter"] = FilterSelector(filter=filter)
-            
-            results = self.client.recommend(**recommend_params)
+            results = self.client.query_points(
+                collection_name=self.collection_name,
+                query=RecommendQuery(recommend=RecommendInput(positive=positive_ids, negative=negative_ids)),
+                limit=limit,
+                query_filter=filter,
+            ).points
             
             formatted_results = []
             for result in results:
@@ -580,7 +547,7 @@ class QdrantRepository:
             if offset:
                 scroll_params["offset"] = offset
             if filter:
-                scroll_params["query_filter"] = FilterSelector(filter=filter)
+                scroll_params["scroll_filter"] = filter
             
             points, next_offset = self.client.scroll(**scroll_params)
             
@@ -615,7 +582,7 @@ class QdrantRepository:
             if filter:
                 if isinstance(filter, dict):
                     filter = Filter(**filter)
-                count_params["query_filter"] = FilterSelector(filter=filter)
+                count_params["count_filter"] = filter
             
             count = self.client.count(**count_params)
             return count.count

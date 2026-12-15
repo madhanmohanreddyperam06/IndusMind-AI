@@ -1,10 +1,15 @@
-function Compliance() {
-  return (
-    <div>
-      <h1 className="text-3xl font-bold text-gray-900">Compliance</h1>
-      <p className="mt-2 text-gray-600">Compliance monitoring and reporting</p>
-    </div>
-  )
-}
+import React from 'react';
+import { WorkspaceRecordsView } from '../components/WorkspaceRecordsView';
 
-export default Compliance
+const Compliance: React.FC = () => {
+  return (
+    <WorkspaceRecordsView
+      report="compliance"
+      title="Compliance & Safety"
+      subtitle="Extracted regulations, engineering standards, safety directives, risks, and quality requirements."
+      emptyHint="Upload compliance, SOP, or safety documents in Documents and run Prepare AI to populate compliance tracking."
+    />
+  );
+};
+
+export default Compliance;

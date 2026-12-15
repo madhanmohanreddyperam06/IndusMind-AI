@@ -6,7 +6,8 @@ from sqlalchemy import func
 from app.config.database import get_db
 from app.models.user import User
 from app.models.rbac import Role, Permission, UserRole, RolePermission, AuthorizationAuditLog
-from app.schemas.auth import UserResponse
+from app.schemas.auth import UserResponse, UserCreate
+from app.repositories.user import create_user, get_user_by_email
 from app.schemas.rbac import (
     RoleResponse,
     PermissionResponse,
@@ -117,6 +118,11 @@ def assign_user_roles(
             detail="One or more specified role IDs do not exist or are inactive.",
         )
 
+    granting_super = any(r.name == ROLE_SUPER_ADMINISTRATOR for r in target_roles)
+    if (target_user.is_superuser or granting_super) and ROLE_SUPER_ADMINISTRATOR not in caller_roles:
+        raise HTTPException(403, "Only a Super Administrator can manage this role")
+    if current_user.id == user_id and not granting_super:
+        raise HTTPException(403, "You cannot revoke your own administrator access")
     db.query(UserRole).filter(UserRole.user_id == user_id).delete(synchronize_session=False)
 
     for role in target_roles:
@@ -128,8 +134,7 @@ def assign_user_roles(
             )
         )
 
-    is_super = any(r.name == ROLE_SUPER_ADMINISTRATOR for r in target_roles)
-    target_user.is_superuser = is_super
+    target_user.is_superuser = granting_super
 
     db.commit()
     db.refresh(target_user)
@@ -164,6 +169,8 @@ def remove_user_role(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
+    if target_user.is_superuser and not current_user.is_superuser:
+        raise HTTPException(403, "Only a Super Administrator can manage this account")
     if current_user.id == target_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -181,6 +188,8 @@ def remove_user_role(
             detail="Role assignment not found for user",
         )
 
+    if db.get(Role, role_id).name == ROLE_SUPER_ADMINISTRATOR:
+        target_user.is_superuser = False
     db.delete(user_role_entry)
     db.commit()
     db.refresh(target_user)
@@ -214,6 +223,8 @@ def toggle_user_status(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
 
+    if target_user.is_superuser and not current_user.is_superuser:
+        raise HTTPException(403, "Only a Super Administrator can manage this account")
     if current_user.id == target_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -331,6 +342,8 @@ def update_role_permissions(
             status_code=status.HTTP_404_NOT_FOUND, detail="Role not found"
         )
 
+    if role.name == ROLE_SUPER_ADMINISTRATOR:
+        raise HTTPException(403, "The Super Administrator always has all permissions")
     permissions = db.query(Permission).filter(Permission.id.in_(payload.permission_ids)).all()
     if len(permissions) != len(set(payload.permission_ids)):
         raise HTTPException(
@@ -447,3 +460,14 @@ def list_audit_logs(
     )
 
     return logs
+
+
+@router.post("/users", response_model=UserResponse, status_code=201)
+def add_user(payload: UserCreate, request: Request, actor=Depends(require_permission("user.create")),
+             db: Session = Depends(get_db)):
+    if get_user_by_email(db, payload.email):
+        raise HTTPException(409, "Email already registered")
+    user = create_user(db, payload)
+    AuthorizationService.log_audit_event(db=db, user_id=actor.id, action="USER_CREATED",
+        resource_type="user", resource_id=str(user.id), result="SUCCESS", request=request)
+    return _user_to_response(db, user)

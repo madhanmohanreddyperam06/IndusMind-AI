@@ -2,6 +2,7 @@
 
 from typing import List, Dict, Any, Optional
 import sys
+from threading import Lock
 
 torch = None
 SentenceTransformer = None
@@ -71,7 +72,7 @@ class EmbeddingGenerator:
             
             self._model.encode("test", show_progress_bar=False)
             
-            logger.info(f"Embedding model loaded successfully. Dimension: {self._model.get_sentence_embedding_dimension()}")
+            logger.info(f"Embedding model loaded successfully. Dimension: {self.get_embedding_dimension()}")
             
         except Exception as e:
             logger.error(f"Failed to load embedding model: {e}")
@@ -101,7 +102,7 @@ class EmbeddingGenerator:
                 normalize_embeddings=True
             )
             
-            expected_dim = self._model.get_sentence_embedding_dimension()
+            expected_dim = self.get_embedding_dimension()
             actual_dim = len(embedding)
             
             if actual_dim != expected_dim:
@@ -156,7 +157,7 @@ class EmbeddingGenerator:
                 normalize_embeddings=True
             )
             
-            expected_dim = self._model.get_sentence_embedding_dimension()
+            expected_dim = self.get_embedding_dimension()
             for i, embedding in enumerate(embeddings):
                 actual_dim = len(embedding)
                 if actual_dim != expected_dim:
@@ -210,8 +211,18 @@ class EmbeddingGenerator:
         Returns:
             Embedding dimension
         """
+        if hasattr(type(self._model), "get_embedding_dimension"):
+            return self._model.get_embedding_dimension()
         return self._model.get_sentence_embedding_dimension()
-    
+
+    @property
+    def tokenizer(self):
+        return self._model.tokenizer
+
+    @property
+    def token_limit(self):
+        return self._model.max_seq_length
+
     def get_model_info(self) -> Dict[str, Any]:
         """Get information about the embedding model.
         
@@ -221,7 +232,7 @@ class EmbeddingGenerator:
         return {
             "model_name": self._model_name,
             "device": self._device,
-            "dimension": self._model.get_sentence_embedding_dimension(),
+            "dimension": self.get_embedding_dimension(),
             "max_seq_length": self._model.max_seq_length,
             "cache_enabled": settings.embedding_cache_enabled,
             "batch_size": settings.embedding_batch_size
@@ -237,7 +248,7 @@ class EmbeddingGenerator:
             True if valid, False otherwise
         """
         try:
-            expected_dim = self._model.get_sentence_embedding_dimension()
+            expected_dim = self.get_embedding_dimension()
             
             if not isinstance(embedding, list):
                 return False
@@ -265,6 +276,7 @@ class EmbeddingGenerator:
 
 
 _embedding_generator: Optional[EmbeddingGenerator] = None
+_model_lock = Lock()
 
 
 def get_embedding_generator() -> EmbeddingGenerator:
@@ -275,7 +287,8 @@ def get_embedding_generator() -> EmbeddingGenerator:
     """
     global _embedding_generator
     
-    if _embedding_generator is None:
-        _embedding_generator = EmbeddingGenerator()
+    with _model_lock:
+        if _embedding_generator is None:
+            _embedding_generator = EmbeddingGenerator()
     
     return _embedding_generator

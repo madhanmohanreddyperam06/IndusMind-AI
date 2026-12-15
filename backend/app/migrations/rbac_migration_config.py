@@ -8,12 +8,12 @@ IMPORTANT: These decisions must be reviewed and approved before running the migr
 """
 
 
-LEGACY_USER_ROLE_TARGET = None
+LEGACY_USER_ROLE_TARGET = "contributor"
 
 
-DOCUMENTS_UPDATE_TARGET = None
+DOCUMENTS_UPDATE_TARGET = "edit_own"
 
-RAG_QUERY_TARGET = None
+RAG_QUERY_TARGET = "hybrid"
 
 
 DEPRECATED_PERMISSIONS = [

@@ -77,6 +77,10 @@ class EmbeddingSynchronizationService:
                     filter={"must": [{"key": "document_id", "match": {"value": document_id}}]}
                 )
                 if existing_count > 0:
+                    self._sync_status[document_id].update(
+                        status=SyncStatus.COMPLETED, chunks_indexed=existing_count,
+                        embeddings_generated=existing_count, vectors_stored=existing_count,
+                    )
                     logger.info(f"Document {document_id} already indexed with {existing_count} vectors")
                     return IndexResponse(
                         document_id=document_id,
@@ -96,7 +100,10 @@ class EmbeddingSynchronizationService:
             relationships = self.knowledge_repo.get_relationships_by_document(document_id)
             
             strategy = chunking_strategy or ChunkingStrategy(settings.default_chunking_strategy)
-            self.chunker = DocumentChunker(strategy=strategy)
+            self.chunker = DocumentChunker(
+                strategy=strategy, tokenizer=self.embedding_generator.tokenizer,
+                token_limit=self.embedding_generator.token_limit,
+            )
             
             chunks = self.chunker.chunk_document(
                 processed_document=processed_doc.to_dict(),
@@ -106,6 +113,8 @@ class EmbeddingSynchronizationService:
             
             self._sync_status[document_id]["chunks_indexed"] = len(chunks)
             
+            if not chunks:
+                raise SynchronizationError("No readable chunks to index", document_id)
             chunk_texts = [chunk.chunk_text for chunk in chunks]
             embeddings = self.embedding_generator.generate_embeddings_batch(
                 texts=chunk_texts,
@@ -123,6 +132,7 @@ class EmbeddingSynchronizationService:
                 payload = VectorPayload(
                     document_id=chunk.document_id,
                     chunk_id=chunk.chunk_id,
+                    chunk_text=chunk.chunk_text,
                     processed_document_id=chunk.processed_document_id,
                     page_number=chunk.page_number,
                     section_title=chunk.section_title,

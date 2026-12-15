@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import field_validator, BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from app.schemas.rbac import RoleSimpleResponse
@@ -7,12 +7,26 @@ from app.schemas.rbac import RoleSimpleResponse
 class UserBase(BaseModel):
     """Base user schema."""
     email: EmailStr
-    full_name: str = Field(..., min_length=1, max_length=100)
+    full_name: str = Field(..., min_length=1, max_length=100, pattern=r"\S")
 
 
-class UserCreate(UserBase):
-    """Schema for user registration."""
+class NewPassword(BaseModel):
     password: str = Field(..., min_length=8, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_length(cls, value):
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password exceeds the 72-byte limit")
+        return value
+
+
+class UserCreate(UserBase, NewPassword):
+    """Schema for user registration."""
+
+
+class PasswordChange(NewPassword):
+    current_password: str = Field(min_length=1, max_length=100)
 
 
 class UserLogin(BaseModel):
@@ -36,7 +50,7 @@ class UserResponse(BaseModel):
 
 
 class UserProfileUpdate(BaseModel):
-    full_name: str = Field(..., min_length=1, max_length=100)
+    full_name: str = Field(..., min_length=1, max_length=100, pattern=r"\S")
 
 
 class Token(BaseModel):

@@ -11,6 +11,7 @@ from app.modules.document_processing.enums import FileType
 ParserFactory.register_parser(FileType.PDF, PDFParser)
 ParserFactory.register_parser(FileType.DOCX, DOCXParser)
 ParserFactory.register_parser(FileType.TXT, TXTParser)
+ParserFactory.register_parser(FileType.DOC, TXTParser)
 ParserFactory.register_parser(FileType.XLSX, ExcelParser)
 ParserFactory.register_parser(FileType.XLS, ExcelParser)
 ParserFactory.register_parser(FileType.CSV, CSVParser)

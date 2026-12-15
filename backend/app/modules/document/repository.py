@@ -171,6 +171,8 @@ class DocumentRepository:
         if not document:
             raise DocumentNotFoundException(f"Document with ID {document_id} not found")
         
+        import hashlib
+        document.checksum = hashlib.sha256(f"deleted:{document.id}".encode()).hexdigest()
         document.is_deleted = True
         self.db.commit()
         self.db.refresh(document)

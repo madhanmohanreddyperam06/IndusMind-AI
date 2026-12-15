@@ -1,21 +1,22 @@
-<div align="left">
-
 # IndusMind AI
 
-[![React](https://img.shields.io/badge/React-18.2-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.2-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?style=flat-square&logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Neo4j](https://img.shields.io/badge/Neo4j-5.14-008CC1?style=flat-square&logo=neo4j&logoColor=white)](https://neo4j.com/)
-[![Qdrant](https://img.shields.io/badge/Qdrant-1.7-DC244C?style=flat-square)](https://qdrant.tech/)
-[![MinIO](https://img.shields.io/badge/MinIO-Object%20Storage-C72E49?style=flat-square&logo=minio&logoColor=white)](https://min.io/)
-[![spaCy](https://img.shields.io/badge/spaCy-3.7.2-09A3D5?style=flat-square&logo=spacy&logoColor=white)](https://spacy.io/)
-[![Embeddings](https://img.shields.io/badge/Embeddings-BGE--Small--EN--v1.5-8B5CF6?style=flat-square)](https://huggingface.co/BAAI/bge-small-en-v1.5)
-[![License](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](#12-license)
+[![React](docs/badges/react.svg)](https://react.dev/)
+[![TypeScript](docs/badges/typescript.svg)](https://www.typescriptlang.org/)
+[![Tailwind CSS](docs/badges/tailwind-css.svg)](https://tailwindcss.com/)
+[![Vite](docs/badges/vite.svg)](https://vite.dev/)
+[![Python](docs/badges/python.svg)](https://www.python.org/)
+[![FastAPI](docs/badges/fastapi.svg)](https://fastapi.tiangolo.com/)
+[![SQLAlchemy](docs/badges/sqlalchemy.svg)](https://www.sqlalchemy.org/)
+[![PostgreSQL](docs/badges/postgresql.svg)](https://www.postgresql.org/)
+[![MySQL](docs/badges/mysql.svg)](https://www.mysql.com/)
+[![Neo4j](docs/badges/neo4j.svg)](https://neo4j.com/)
+[![Qdrant](docs/badges/qdrant.svg)](https://qdrant.tech/)
+[![MinIO](docs/badges/minio.svg)](https://min.io/)
+[![spaCy](docs/badges/spacy.svg)](https://spacy.io/)
+[![Embeddings](docs/badges/embeddings.svg)](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
+[![License](docs/badges/license.svg)](#12-license)
 
-An enterprise-grade industrial knowledge intelligence platform designed to transform engineering documents into connected, searchable and actionable knowledge.
+IndusMind AI turns engineering documents into a shared library with semantic search, a relationship graph and a streaming assistant. Administrators control access, configure AI defaults and monitor service health. The web app includes light and dark themes.
 
 ## 1. Platform Overview
 
@@ -26,15 +27,17 @@ An enterprise-grade industrial knowledge intelligence platform designed to trans
 | **Identity & Governance** | JWT authentication, bcrypt hashing, 6 production roles, 42 granular permissions, audit trail | FastAPI + MySQL + SQLAlchemy | **Active** |
 | **Document Management** | Single/batch upload, SHA-256 deduplication, metadata tagging, soft delete, download | Local Storage / MinIO + MySQL | **Active** |
 | **Document Intelligence** | Multi-format parsing, layout analysis, table/image extraction, canonical normalization | `pdfplumber`, `python-docx`, `pandas`, `Pillow` | **Active** |
-| **Knowledge Extraction** | 21 industrial entity extractors, 11 relationship extractors, parallel orchestration | spaCy 3.7 + Regex + Dictionaries | **Built (Standby in `main.py`)** |
-| **Knowledge Graph** | MySQL-to-Neo4j builder, incremental/full sync, shortest path & equipment subgraphs | Neo4j 5.14 (`bolt://`) | **Built (Standby in `main.py`)** |
-| **Semantic Embeddings** | 4 chunking strategies, 384-dim `BAAI/bge-small-en-v1.5` vectors, HNSW indexing | SentenceTransformers + Qdrant | **Built (Standby in `main.py`)** |
-| **Hybrid Retrieval** | Query intent analysis, domain acronym expansion, 4-source parallel search & RRF/weighted ranker | Vector + Graph + BM25 + Metadata | **Built (Standby in `main.py`)** |
-| **RAG Generation Engine** | Multi-provider LLM factory, SSE streaming, citation manager, hallucination guard | Gemini / OpenAI / Ollama / Mock | **Built (Standby in `main.py`)** |
+| **Knowledge Extraction** | 21 industrial entity extractors, 11 relationship extractors, parallel orchestration | spaCy + Regex + Dictionaries | **Active** |
+| **Knowledge Graph** | SQL-to-Neo4j builder, incremental/full sync, shortest path & equipment subgraphs | Neo4j 5.14 (`bolt://`) | **Active** |
+| **Semantic Embeddings** | 4 chunking strategies, 384-dim `sentence-transformers/all-MiniLM-L6-v2` (Render) vectors, HNSW indexing | SentenceTransformers + Qdrant | **Active** |
+| **Hybrid Retrieval** | Query intent analysis, domain acronym expansion, 4-source parallel search & RRF/weighted ranker | Vector + Graph + BM25 + Metadata | **Active** |
+| **RAG Generation Engine** | Multi-provider LLM factory, SSE streaming, citation manager, hallucination guard | Gemini / OpenAI / Ollama / Mock | **Active** |
 
 ---
 
 ## 2. System Architecture
+
+The diagram illustrates local Compose. Render serves the frontend and API together and uses PostgreSQL, disk-backed Qdrant and external Neo4j.
 
 ### High-Level Architecture Flow
 
@@ -53,12 +56,12 @@ flowchart TB
     end
 
     subgraph ActiveMod["Active Backend Modules"]
-        AuthMod["Auth & RBAC Module (14 Endpoints)"]
-        DocMod["Document Management (8 Endpoints)"]
-        ProcMod["Document Processing Pipeline (5 Endpoints)"]
+        AuthMod["Auth & RBAC Module"]
+        DocMod["Document Management"]
+        ProcMod["Document Processing Pipeline"]
     end
 
-    subgraph StandbyMod["Intelligence Modules (Code Complete - Standby in main.py)"]
+    subgraph Intelligence["Intelligence Modules"]
         ExtractMod["Knowledge Extraction (21 Entities, 11 Rels)"]
         GraphMod["Knowledge Graph Builder & Query Engine"]
         EmbedMod["Chunker & Embedding Pipeline"]
@@ -69,7 +72,7 @@ flowchart TB
     subgraph DataLayer["Polyglot Storage & AI Providers"]
         MySQL[("MySQL 8.0 - Relational & Audit")]
         Neo4j[("Neo4j 5.14 - Knowledge Graph")]
-        Qdrant[("Qdrant 1.7 - 384d Vector HNSW")]
+        Qdrant[("Qdrant - 384d Vector HNSW")]
         Storage[("Local Storage / MinIO S3")]
         LLM["LLM Factory (Gemini / OpenAI / Ollama / Mock)"]
     end
@@ -78,7 +81,7 @@ flowchart TB
     AuthCtx --> UI
     JWT --> Audit
     JWT --> ActiveMod
-    JWT -.-> StandbyMod
+    JWT --> Intelligence
 
     DocMod --> Storage
     DocMod --> MySQL
@@ -102,11 +105,11 @@ flowchart TB
 
 | Service | Container Name | Image / Runtime | Host Ports | Protocol | Primary Role | UI / Health Endpoint |
 |---|---|---|---|---|---|---|
-| **Frontend SPA** | `indusmind-frontend` | `node:18-alpine` (Vite 5) | `3000` (dev proxy `/api` -> `8000`) | HTTP | Role-aware dashboard, document viewer, admin console | `http://localhost:3000` |
-| **Backend API** | `indusmind-backend` | `python:3.11-slim` (Uvicorn) | `8000` | HTTP / SSE | Clean-architecture REST API, RBAC, AI orchestration | `http://localhost:8000/docs` |
+| **Frontend SPA** | `indusmind-frontend` | `node:22-alpine` (Vite 5) | `3000` (dev proxy `/api` -> `8000`) | HTTP | Role-aware dashboard, document viewer, admin console | `http://localhost:3000` |
+| **Backend API** | `indusmind-backend` | `python:3.12-slim` (Uvicorn) | `8000` | HTTP / SSE | Clean-architecture REST API, RBAC, AI orchestration | `http://localhost:8000/docs` |
 | **MySQL** | `indusmind-mysql` | `mysql:8.0` | `3306` | TCP (`pymysql`) | Users, RBAC, documents, extracted entities, RAG logs | `mysqladmin ping` |
 | **Neo4j** | `indusmind-neo4j` | `neo4j:5.14` | `7474`, `7687` | HTTP / Bolt | Industrial knowledge graph nodes & relationships | `http://localhost:7474` |
-| **Qdrant** | `indusmind-qdrant` | `qdrant/qdrant:v1.7.0` | `6333`, `6334` | HTTP / gRPC | 384-dim Cosine HNSW vector collections (`industrial_documents`) | `http://localhost:6333/dashboard` |
+| **Qdrant** | `indusmind-qdrant` | `qdrant/qdrant:v1.16.3` | `6333`, `6334` | HTTP / gRPC | 384-dim Cosine HNSW vector collections (`industrial_documents`) | `http://localhost:6333/dashboard` |
 | **MinIO** | `indusmind-minio` | `minio/minio:latest` | `9000`, `9001` | S3 API / HTTP | Object storage service (local disk currently active) | `http://localhost:9001` |
 
 <details>
@@ -145,23 +148,15 @@ erDiagram
 
 ## 3. Technology Stack
 
-| Layer | Category | Technology | Version / Spec | Purpose |
-|---|---|---|---|---|
-| **Frontend** | Core UI | React + TypeScript | `18.2.0` / `5.2.2` | Component-driven UI with strict type safety |
-| **Frontend** | Build & Styling | Vite + Tailwind CSS | `5.0.8` / `3.3.6` | Fast HMR dev server, `/api` proxy, utility-first styling |
-| **Frontend** | Routing & Data | React Router + TanStack Query + Axios | `6.20.0` / `5.12.0` / `1.6.2` | Permission-guarded routing and server-state caching |
-| **Frontend** | Iconography | Lucide React | `0.294.0` | Crisp UI icons |
-| **Backend** | API & Validation | FastAPI + Uvicorn + Pydantic v2 | `0.115.0` / `0.32.0` / `2.9.0` | Async REST endpoints, OpenAPI docs, schema validation |
-| **Backend** | ORM & Migrations | SQLAlchemy + Alembic + PyMySQL | `2.0.23` / `1.12.1` / `1.1.0` | Repository-pattern persistence and versioned schema migrations |
-| **Backend** | Security | `python-jose` + `passlib[bcrypt]` + `cryptography` | `3.3.0` / `1.7.4` / `41.0.7` | HS256 JWT tokens, bcrypt password hashing, RBAC enforcement |
-| **Parsing** | Office & Text | `pdfplumber`, `python-docx`, `pandas`, `openpyxl`, `Pillow` | `0.10.3`, `1.1.0`, `2.2.3`, `3.1.2`, `10.1.0` | Multi-format text, table, image, and metadata extraction |
-| **Parsing** | OCR *(Optional)* | PaddleOCR / pytesseract | `2.7.0.3` / `0.3.10` | Scanned document OCR *(commented out in `requirements.txt`)* |
-| **AI / NLP** | Extraction | spaCy + `en_core_web_sm` | `3.7.2` / `3.7.1` | Named entity recognition + rule/pattern/dictionary extractors |
-| **AI / Search** | Embeddings | SentenceTransformers + PyTorch | `2.7.0` / `2.14.0` | Local `BAAI/bge-small-en-v1.5` 384-dimensional embeddings |
-| **AI / LLM** | Generation | `google-generativeai` + OpenAI / Ollama / Mock | `0.3.2` (Gemini SDK) | Pluggable LLM provider factory with SSE streaming |
-| **Storage** | Databases | MySQL + Neo4j + Qdrant | `8.0` / `5.14` / `1.7.0` (`qdrant-client 1.19.0`) | Relational metadata, graph traversal, and vector similarity |
+| Component | Implementation |
+| --- | --- |
+| Web | React, TypeScript, Vite, Tailwind, React Router, TanStack Query |
+| API | FastAPI, Uvicorn, Pydantic, SQLAlchemy, bcrypt, signed JWTs |
+| Documents | pdfplumber, python-docx, antiword, pandas, openpyxl, Pillow, Tesseract |
+| AI | Domain rules, optional spaCy, SentenceTransformers, PyTorch, HTTP streaming through httpx |
+| Storage | PostgreSQL, MySQL or SQLite, local files or MinIO, Qdrant and optional Neo4j |
 
----
+See [Python dependencies](backend/requirements.txt) and the [web lockfile](frontend/package-lock.json) for versions.
 
 ## 4. Intelligence Pipelines and Visualizations
 
@@ -268,7 +263,7 @@ xychart-beta
 | **Spreadsheet** | `.xlsx`, `.xls` | `ExcelParser` (`pandas 2.2.3` + `openpyxl 3.1.2`) | Multi-sheet tabular data, structured rows | Converts sheets into structured table objects |
 | **CSV** | `.csv` | `CSVParser` (`pandas 2.2.3`) | Delimited tabular datasets | Normalizes headers and typed cells |
 | **Plain Text** | `.txt` | `TXTParser` (built-in) | Raw and normalized text blocks | Fast path without layout overhead |
-| **Raster Image** | `.png`, `.jpg`, `.jpeg`, `.tiff`, `.tif`, `.bmp` | `ImageParser` (`Pillow 10.1.0`) | Image metadata; OCR hook (`PaddleOCR` / `Tesseract`) | Upload limit: `100 MB`; Processing limit: `500 MB` / `2,000` pages |
+| **Raster Image** | `.png`, `.jpg`, `.jpeg`, `.tiff`, `.bmp` | `ImageParser` (`Pillow 10.1.0`) | Image metadata; OCR via Tesseract | Upload limit: `100 MB`; Processing limit: `500 MB` / `2,000` pages |
 
 ---
 
@@ -351,12 +346,12 @@ xychart-beta
 | Subsystem | Classification Dimension | Available Enum / Configuration Values | Default / Key Parameters |
 |---|---|---|---|
 | **Embedding Pipeline** | `ChunkingStrategy` | `hierarchical`, `paragraph`, `section`, `sliding_window` | Default: `hierarchical`; `500` tokens (`100–1000`), `50` overlap; preserves sentences & sections |
-| **Vector Store** | `DistanceMetric` | `Cosine`, `Euclid`, `Dot`, `Manhattan` | `Cosine`, `384` dims (`BAAI/bge-small-en-v1.5`), HNSW `m=16`, `ef_construct=100`, collection `industrial_documents` |
+| **Vector Store** | `DistanceMetric` | `Cosine`, `Euclid`, `Dot`, `Manhattan` | `Cosine`, `384` dims (`sentence-transformers/all-MiniLM-L6-v2` (Render)), HNSW `m=16`, `ef_construct=100`, collection `industrial_documents` |
 | **Query Analysis** | `QuestionType` (9) | `maintenance`, `failure_analysis`, `inspection`, `compliance`, `equipment_info`, `document_lookup`, `relationship_exploration`, `root_cause_analysis`, `general` | Guides source selection & prompt framing |
 | **Query Intent** | `IntentType` (7) | `information`, `troubleshooting`, `procedure`, `status`, `history`, `comparison`, `analysis` | Detected by `QueryAnalyzer` (`5s` timeout) |
 | **Query Expansion** | `ExpansionStrategy` (5) | `synonyms`, `acronyms`, `aliases`, `related`, `hierarchical` | Max `10` expansion terms, min confidence `0.7` |
 | **Ranking & Dedup** | `RankingMethod` / `DeduplicationMethod` | Rank: `weighted_score`, `rrf`, `ltr`, `hybrid` · Dedup: `exact_match`, `similarity_threshold`, `semantic`, `hybrid` | Chunk dedup `0.90`, Entity/Rel dedup `0.95`, max `50` evidence items |
-| **LLM Providers** | `ProviderFactory` | `gemini` (`gemini-pro`), `openai` (`gpt-4`), `ollama` (`llama2`), `mock` (`mock-model-v1`) | Context `4,000` tokens, Response `2,000` tokens, `temperature=0.7`, `top_p=0.9`, Hallucination threshold `0.7` |
+| **LLM Providers** | `ProviderFactory` | `gemini` (`gemini-3.1-flash-lite`), `openai` (`gpt-4.1-mini`), `ollama` (`llama2`), `mock` (`mock-model-v1`) | Context `4,000` tokens, Response `2,000` tokens, `temperature=0.7`, `top_p=0.9`, Hallucination threshold `0.7` |
 
 ---
 
@@ -420,76 +415,31 @@ xychart-beta
 
 ---
 
-## 7. Implementation Status and Audit
+## 7. Workspace workflows
 
-### Codebase Depth: Automated Tests vs. API Endpoints
-
-Verified directly against `backend/app/` (**100 API endpoints** across 11 routers and **330 test functions** across 25 test files):
-
-```mermaid
-xychart-beta
-    title "Backend Module Depth: Automated Tests (Bar) vs. API Endpoints (Line)"
-    x-axis ["Embeddings", "Knowledge Graph", "Hybrid Retrieval", "Extraction", "RAG Engine", "Core & Docs"]
-    y-axis "Count" 0 --> 95
-    bar [90, 63, 58, 53, 52, 14]
-    line [19, 23, 9, 8, 12, 29]
-```
-
-### Backend Module Status Matrix
-
-| Functional Module | Router Prefix | Endpoints | Test Files / Tests | `main.py` Status | Implementation Notes |
-|---|---|---|---|---|---|
-| **System & Health** | `/` | `2` | — | **Active** | Root info + health check (`/docs`, `/redoc`) |
-| **Authentication** | `/api/v1/auth` | `3` | *(covered in RBAC)* | **Active** | JWT login, registration (auto `Contributor`), `/me` |
-| **RBAC & Admin** | `/api/v1` | `11` | `1` file / `9` tests | **Active** | Users, role assignments, permissions, audit logs |
-| **Document Management** | `/api/v1/documents` | `8` | `1` file / `5` tests | **Active** | Upload, batch upload, filter/search, ownership-guarded CRUD |
-| **Document Processing** | `/api/v1/document-processing` | `5` | `—` *(parsers & queue built)* | **Active** | 6 format parsers, layout analyzer, normalizer, stats |
-| **Knowledge Extraction** | `/api/v1/knowledge-extraction` | `8` | `3` files / `53` tests | **Commented Out** | 21 entity + 11 relationship extractors, parallel orchestrators |
-| **Knowledge Graph** | `/api/v1/graph` | `23` | `4` files / `63` tests | **Commented Out** | Neo4j builder, incremental/full sync, shortest path & subgraphs |
-| **Embedding Pipeline** | `/api/v1/embeddings` | `19` | `5` files / `90` tests |  **Commented Out** | 4 chunkers, `bge-small-en-v1.5`, Qdrant collections & search |
-| **Hybrid Retrieval** | `/api/v1/retrieval` | `9` | `4` files / `58` tests | **Commented Out** | Query analyzer/expander + 4-source parallel ranker |
-| **RAG Engine** | `/api/v1/rag` | `12` | `7` files / `52` tests | **Commented Out** | Streaming SSE, multi-LLM factory, hallucination guard, memory |
-| **Total** | **11 Routers** | **100** | **25 files / 330 tests** | **29 Active / 71 Standby** | Activate standby routers in `backend/main.py` under Python 3.11 |
-
-### Frontend Pages & Navigation Matrix
-
-| Route Path | Component File | Permission Gate | UI Status | Description |
-|---|---|---|---|---|
-| `/` | `Landing.tsx` | Public | **Implemented** | Product overview and entry CTAs |
-| `/signin`, `/signup` | `SignIn.tsx`, `SignUp.tsx` | Public | **Implemented** | JWT authentication forms |
-| `/dashboard` | `Dashboard.tsx` | Authenticated | **Implemented** | Role-tailored KPI widgets across all 6 roles |
-| `/documents` | `Documents.tsx` | `document.view` | **Implemented** | Upload modal, search/filter, processing modal, stats modal, download/delete |
-| `/documents/:documentId` | `DocumentDetails.tsx` | `document.view` | **Implemented** | Entities (21 types), Relationships, and Extraction Statistics tabs |
-| `/profile` | `Profile.tsx` | `profile.view` | **Implemented** | User profile and account details |
-| `/admin/users` | `admin/Users.tsx` | `user.view` | **Implemented** | User list, search, status toggle, role assignment |
-| `/admin/roles` | `admin/Roles.tsx` | `role.view` | **Implemented** | Role inspector and permission matrix editor |
-| `/admin/permissions` | `admin/Permissions.tsx` | `permission.view` | **Implemented** | Filterable permission catalog |
-| `/admin/audit-logs` | `admin/AuditLogs.tsx` | `audit.view` | **Implemented** | Security and authorization event viewer |
-| `/forbidden` | `Forbidden.tsx` | Authenticated | **Implemented** | Unauthorized access fallback page |
-| `/knowledge-graph` | `KnowledgeGraph.tsx` | `graph.view` | **Placeholder** | Heading stub — needs interactive graph canvas connected to `/api/v1/graph/*` |
-| `/ai-copilot` | `AICopilot.tsx` | `ai.chat` | **Placeholder** | Heading stub — needs streaming RAG chat UI connected to `/api/v1/rag/generate/stream` |
-| `/maintenance` | `Maintenance.tsx` | `analytics.view` | **Placeholder** | Heading stub — needs equipment maintenance & failure timeline UI |
-| `/compliance` | `Compliance.tsx` | `analytics.view` | **Placeholder** | Heading stub — needs regulatory standards compliance matrix |
-| `/settings` | `Settings.tsx` | `settings.view` | **Placeholder** | Heading stub — needs LLM provider, chunking, and sync controls |
-
-> **Note:** `Layout.tsx` also includes sidebar links for `/knowledge-extraction`, `/search/semantic`, `/search/hybrid`, `/analytics`, and `/system-health`, which do not yet have corresponding `<Route>` entries in `App.tsx`.
-
----
+- Upload documents and follow processing, extraction, indexing and graph synchronization from the library. Each step depends on permissions and configured services.
+- Search by meaning or combine text, vector, metadata and graph evidence. Open the original document to verify a match.
+- Ask the Copilot questions, follow streamed responses and reopen your own conversations. Live answers require a configured provider.
+- Explore extracted relationships in the graph. Maintenance and compliance views group evidence from uploaded sources. Analytics summarizes activity in the workspace.
+- Manage profile details and passwords, roles, accounts and workspace preferences. Use system health to check dependencies.
 
 ## 8. API Reference
 
-Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `http://localhost:8000/redoc`. Expand any domain below to inspect the exact endpoints implemented in the backend routers.
+Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `http://localhost:8000/redoc`. Use the generated OpenAPI schema for the current request and response fields. The workspace API under `/api/v1/workspace` exposes registration status, preparation, analytics, records, graph data, health and preferences.
 
 <details>
-<summary><b> Active Endpoints — System, Authentication & RBAC (16 Endpoints)</b></summary>
+<summary><b> Active Endpoints — System, Authentication & RBAC</b></summary>
 
 | Domain | Method | Endpoint | Permission / Auth | Purpose |
 |---|---|---|---|---|
-| **System** | `GET` | `/` | Public | Service info and documentation link |
+| **System** | `GET` | `/` | Public | Web app when configured, otherwise service info |
 | **System** | `GET` | `/health` | Public | Application health check |
-| **Auth** | `POST` | `/api/v1/auth/register` | Public | Register user (assigns default `Contributor` role) |
+| **Auth** | `POST` | `/api/v1/auth/register` | If enabled | Register user (assigns default `Contributor` role) |
 | **Auth** | `POST` | `/api/v1/auth/login` | Public | OAuth2 password login returning JWT bearer token |
 | **Auth** | `GET` | `/api/v1/auth/me` | Bearer JWT | Current user profile, roles, and permissions |
+| **Auth** | `PATCH` | `/api/v1/auth/me` | `profile.update` | Update your display name |
+| **Auth** | `POST` | `/api/v1/auth/me/password` | `profile.change_password` | Change your password and revoke existing tokens |
+| **RBAC** | `POST` | `/api/v1/users` | `user.create` | Add a user |
 | **RBAC** | `GET` | `/api/v1/users` | `user.view` | List users with search, role, and active filters |
 | **RBAC** | `GET` | `/api/v1/users/{user_id}` | `user.view` | Get user details with resolved roles & permissions |
 | **RBAC** | `POST` | `/api/v1/users/{user_id}/roles` | `role.assign` | Replace role assignments for a user |
@@ -505,7 +455,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 </details>
 
 <details>
-<summary><b> Active Endpoints — Document Management & Processing (13 Endpoints)</b></summary>
+<summary><b> Active Endpoints — Document Management & Processing</b></summary>
 
 | Domain | Method | Endpoint | Permission / Ownership | Purpose |
 |---|---|---|---|---|
@@ -526,7 +476,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 </details>
 
 <details>
-<summary><b> Standby Endpoints — Knowledge Extraction & Knowledge Graph (31 Endpoints)</b></summary>
+<summary><b> Active Endpoints — Knowledge Extraction & Knowledge Graph</b></summary>
 
 | Domain | Method | Endpoint | Purpose |
 |---|---|---|---|
@@ -565,7 +515,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 </details>
 
 <details>
-<summary><b> Standby Endpoints — Embeddings, Hybrid Retrieval & RAG Engine (40 Endpoints)</b></summary>
+<summary><b> Active Endpoints — Embeddings, Hybrid Retrieval & RAG Engine</b></summary>
 
 | Domain | Method | Endpoint | Purpose |
 |---|---|---|---|
@@ -601,6 +551,8 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 | **RAG Engine** | `POST` | `/api/v1/rag/generate/stream` | Server-Sent Events (SSE) streaming answer |
 | **RAG Engine** | `POST` | `/api/v1/rag/summarize` | Summarize technical text |
 | **RAG Engine** | `POST` | `/api/v1/rag/structured` | Generate schema-constrained JSON output |
+| **RAG Engine** | `GET` | `/api/v1/rag/conversations` | List your conversations |
+| **RAG Engine** | `GET` | `/api/v1/rag/conversation/{conversation_id}/messages` | Fetch your messages |
 | **RAG Engine** | `POST` | `/api/v1/rag/conversation/start` | Initialize multi-turn conversation |
 | **RAG Engine** | `POST` | `/api/v1/rag/conversation/message` | Append turn message to conversation |
 | **RAG Engine** | `GET` | `/api/v1/rag/conversation/{conversation_id}` | Fetch conversation history |
@@ -616,96 +568,7 @@ Interactive Swagger UI is served at `http://localhost:8000/docs` and ReDoc at `h
 
 ## 9. Getting Started and Operations
 
-### Prerequisites
-
-| Requirement | Minimum Version | Notes |
-|---|---|---|
-| **Docker & Docker Compose** | Docker Desktop (Compose v2) | Required for MySQL, Neo4j, Qdrant, MinIO, or full-stack deployment |
-| **Python** | `3.11` (`.python-version`) | Standardized across `docker/backend.Dockerfile` and `verify_python311_env.py` |
-| **Node.js & npm** | `18+` | Required for local Vite/React frontend development |
-
-### Option A: Full Stack with Docker Compose (Recommended)
-
-```bash
-# 1. Clone and configure environment
-git clone <repository-url>
-cd "AI-powered Industrial Knowledge Intelligence Platform"
-cp .env.example .env
-
-# 2. Build and launch all 6 services (MySQL, Neo4j, Qdrant, MinIO, Backend, Frontend)
-docker-compose up -d
-
-# 3. Verify running containers
-docker ps
-
-# 4. Stop all services when done
-docker-compose down
-```
-
-### Option B: Hybrid Local Development (Docker Databases + Local App Servers)
-
-```bash
-# 1. Start backing infrastructure services only
-docker-compose up -d mysql neo4j qdrant minio
-
-# 2. Setup Python 3.11 Backend
-cd backend
-python -m venv venv
-venv\Scripts\activate            # Linux/macOS: source venv/bin/activate
-pip install -r requirements.txt
-python ..\verify_python311_env.py # Verify critical imports
-alembic upgrade head              # Apply database migrations
-python -m app.seeds.rbac_seed     # Seed 6 roles & 42 permissions
-python main.py                    # Runs on http://localhost:8000
-
-# 3. Setup React Frontend (in a separate terminal)
-cd frontend
-npm install
-npm run dev                       # Runs on http://localhost:3000
-```
-
-<details>
-<summary><b>Interactive View: Environment Configuration & Default Credentials</b></summary>
-
-| Variable Group | Keys | Default (`.env.example` / `settings.py`) | Notes |
-|---|---|---|---|
-| **App & Server** | `APP_NAME`, `APP_VERSION`, `HOST`, `PORT`, `DEBUG` | `IndusMind AI`, `0.1.0`, `0.0.0.0`, `8000`, `False` | FastAPI & Uvicorn runtime |
-| **Security** | `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` | `HS256`, `30` min | Change `SECRET_KEY` in production |
-| **MySQL** | `MYSQL_URL`, `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE` | `localhost:3306/indusmind` | Also configured in `backend/alembic.ini` |
-| **Neo4j** | `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` | `bolt://localhost:7687`, `neo4j` / `indusmind123` (`settings.py`) | Set `NEO4J_PASSWORD=indusmind123` to match `docker-compose.yml` |
-| **Qdrant** | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION_NAME` | `http://localhost:6333`, `industrial_documents` | gRPC on port `6334` |
-| **AI & LLM** | `LLM_PROVIDER`, `GOOGLE_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_URL` | `gemini` (`gemini-pro`), `http://localhost:11434` | Supports `gemini`, `openai`, `ollama`, `mock` |
-| **Embeddings** | `EMBEDDING_MODEL_NAME`, `EMBEDDING_DEVICE`, `EMBEDDING_BATCH_SIZE` | `BAAI/bge-small-en-v1.5`, `cpu`, `32` | Uses `cpu` or `cuda` |
-| **MinIO** | `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET` | `localhost:9000`, `minioadmin`, `indusmind` | Console UI on port `9001` |
-
-</details>
-
-<details>
-<summary><b>Interactive View: Activating Intelligence Modules & Troubleshooting</b></summary>
-
-#### Activating Standby Intelligence Modules
-1. Confirm Python `3.11` environment passes `python verify_python311_env.py` and install the spaCy English pipeline if missing:
-   ```bash
-   python -m spacy download en_core_web_sm
-   ```
-2. Ensure `mysql`, `neo4j`, and `qdrant` containers are healthy.
-3. In `backend/main.py`:
-   - Uncomment module router imports (lines `11–15`)
-   - Uncomment `app.include_router(...)` mounts (lines `49–53`)
-   - Uncomment `init_neo4j()` / `init_qdrant()` startup hooks (lines `67–79`) and shutdown hooks (lines `86–98`).
-
-#### Common Troubleshooting
-
-| Symptom | Likely Cause | Resolution |
-|---|---|---|
-| **Neo4j Auth / Connection Failure** | `.env.example` & `docker-compose.yml` backend env set `NEO4J_PASSWORD=neo4j`, whereas the Neo4j container initializes `NEO4J_AUTH=neo4j/indusmind123` | Set `NEO4J_PASSWORD=indusmind123` in `.env` and `docker-compose.yml` |
-| **Dependency Import Errors (`torch`, `spacy`, `pdfplumber`)** | Running Python 3.13/3.14 locally instead of standardized Python 3.11 | Recreate `venv` with Python `3.11` and run `python verify_python311_env.py` |
-| **Qdrant Search / Index Timeout** | Qdrant container stopped or collection uninitialized | Verify `docker logs indusmind-qdrant` and `http://localhost:6333/dashboard` |
-| **RBAC Permission Errors on Fresh DB** | Migrations or RBAC seed not executed | Run `alembic upgrade head` then `python -m app.seeds.rbac_seed` |
-
-</details>
-
----
+Follow [DEPLOYMENT.md](DEPLOYMENT.md) for environment variables, local development, Docker Compose, paid Render resources, first login, backups and acceptance checks. Keep secrets out of Git. The root [.env.example](.env.example) is a template.
 
 ## 10. Project Structure and Database Schema
 
@@ -715,17 +578,18 @@ npm run dev                       # Runs on http://localhost:3000
 ```text
 AI-powered Industrial Knowledge Intelligence Platform/
 ├── .env.example                        # Environment configuration template
-├── .python-version                     # Standardized Python version (3.11)
+├── render.yaml                         # Render Blueprint
+├── DEPLOYMENT.md                       # Setup and verification
 ├── docker-compose.yml                  # 6-service orchestration (MySQL, Neo4j, Qdrant, MinIO, API, Web)
 ├── verify_python311_env.py             # Python 3.11 dependency verification script
 ├── README.md                           # Platform documentation
 ├── docker/
-│   ├── backend.Dockerfile              # Python 3.11-slim FastAPI image
-│   └── frontend.Dockerfile             # Node 18-alpine Vite image
+│   ├── backend.Dockerfile              # Python 3.12-slim FastAPI image
+│   └── frontend.Dockerfile             # Node 22-alpine Vite image
 ├── backend/
 │   ├── main.py                         # FastAPI application factory & router mounting
 │   ├── alembic.ini                     # Alembic migration config
-│   ├── requirements.txt                # Pinned Python 3.11 dependencies
+│   ├── requirements.txt                # Backend dependency ranges
 │   ├── reset_db.py                     # Database reset helper
 │   ├── docs/                           # RBAC migration plans & execution docs
 │   ├── migrations/versions/            # 001 (RBAC), 002 (Doc Processing), 003 (RBAC migration)
@@ -785,30 +649,9 @@ AI-powered Industrial Knowledge Intelligence Platform/
 
 ---
 
-## 11. Roadmap & Development Standards
+## 11. Verification
 
-### Delivery Roadmap
-
-| Phase | Initiative | Backend Status | Frontend Status | Next Action |
-|---|---|---|---|---|
-| **Phase 1** | Core Auth, RBAC & Document Processing | **Active** | **Complete** | Production hardening & MinIO streaming |
-| **Phase 2** | 21-Entity / 11-Relationship NLP Extraction | **Code Complete** | **Viewer Ready** (`DocumentDetails.tsx`) | Uncomment router in `backend/main.py` |
-| **Phase 3** | Neo4j Knowledge Graph Layer | **Code Complete** | **Placeholder** (`KnowledgeGraph.tsx`) | Activate router + integrate React Flow / Cytoscape |
-| **Phase 4** | Qdrant Semantic Vector Pipeline | **Code Complete** | **Route Pending** | Activate router + wire `/search/semantic` |
-| **Phase 5** | 4-Source Hybrid Retrieval Engine | **Code Complete** | **Route Pending** | Activate router + wire `/search/hybrid` |
-| **Phase 6** | Multi-Provider RAG Copilot & Streaming | **Code Complete** | **Placeholder** (`AICopilot.tsx`) | Activate router + build SSE chat & citation drawer |
-| **Phase 7** | Maintenance, Compliance, Settings & P&ID OCR | **Planned** | **Placeholders** | Domain analytics views, OCR integration, WebSockets |
-
-### Engineering Standards
-
-| Track | Standards & Practices |
-|---|---|
-| **Architecture** | Clean modular architecture, Repository pattern, Strategy & Factory patterns (`ParserFactory`, `ProviderFactory`), FastAPI DI |
-| **Code Quality** | PEP 8 for Python, ESLint + Prettier + strict TypeScript for React |
-| **Testing** | Run module suites via `pytest` inside `backend/` (25 test files / 330 tests) |
-| **Security** | Environment-driven secrets (`.env`), bcrypt hashing, HS256 JWT, RBAC guards + ownership verification, audit logs |
-
----
+[CI](.github/workflows/verify.yml) runs frontend lint and production build, the isolated backend tests and a Render image build. [Local verification](DEPLOYMENT.md#verification) also covers the optional real-model test. Validate remote dependencies against your accounts before admitting users.
 
 ## 12. License
 

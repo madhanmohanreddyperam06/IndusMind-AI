@@ -48,12 +48,20 @@ class GraphBuilder:
             relationships = self.mysql_repo.get_relationships_by_document(document_id)
             logger.info(f"Found {len(relationships)} relationships in MySQL")
             
+            from app.modules.document.models import Document
+            document = self.mysql_db.get(Document, document_id)
+            if document and document.is_deleted is True:
+                raise ValueError("Cannot synchronize a deleted document")
+            if document and isinstance(document.document_name, str):
+                self.create_document_node(document_id, document.document_name)
+
             entity_name_to_id = {e.normalized_name.lower(): e.entity_id for e in entities}
             
             nodes_created = 0
             nodes_updated = 0
             for entity in entities:
                 node_data = self._entity_to_node_create(entity)
+                node_data.source_document_id = document_id
                 existing_node = self.graph_repo.get_node_by_id(entity.entity_id)
                 
                 if existing_node:
@@ -65,6 +73,9 @@ class GraphBuilder:
             
             logger.info(f"Created {nodes_created} nodes, updated {nodes_updated} nodes")
             
+            if document and isinstance(document.document_name, str):
+                self.link_entities_to_document(document_id, [e.entity_id for e in entities])
+
             relationships_created = 0
             relationships_skipped = 0
             for relationship in relationships:
@@ -108,10 +119,11 @@ class GraphBuilder:
             
             from app.modules.knowledge_extraction.models import Entity
             from sqlalchemy import distinct
+            from app.modules.document.models import Document
             
             document_ids = self.mysql_db.query(
                 distinct(Entity.source_document_id)
-            ).all()
+            ).join(Document, Entity.source_document_id == Document.id).filter(Document.is_deleted.is_(False)).all()
             
             document_ids = [doc_id[0] for doc_id in document_ids]
             logger.info(f"Found {len(document_ids)} documents to process")
@@ -251,6 +263,7 @@ class GraphBuilder:
             original_name=document_name,
             confidence_score=1.0,
             extraction_method="SYSTEM",
+            source_document_id=document_id,
             metadata={"type": "document"}
         )
         
@@ -272,6 +285,7 @@ class GraphBuilder:
                 target_entity_id=entity_id,
                 relationship_type=GraphRelationshipType.RECORDED_IN,
                 confidence_score=1.0,
+                relationship_id=f"document-{entity_id}",
                 evidence="Document source"
             )
             self.graph_repo.create_relationship(rel_data)

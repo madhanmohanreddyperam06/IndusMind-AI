@@ -3,8 +3,12 @@ import uuid
 from datetime import datetime, timezone
 from sqlalchemy import Column, String, Integer, Float, JSON, DateTime, ForeignKey, Text, Boolean
 from sqlalchemy.orm import relationship
+from sqlalchemy.dialects.mysql import LONGTEXT
 from app.config.database import Base
 from app.modules.document_processing.enums import ProcessingStage, DocumentLanguage, FileType
+
+
+DOCUMENT_TEXT = Text().with_variant(LONGTEXT(), "mysql")
 
 
 class ProcessedDocument(Base):
@@ -26,8 +30,8 @@ class ProcessedDocument(Base):
     image_count = Column(Integer, nullable=True)
     section_count = Column(Integer, nullable=True)
     
-    raw_text = Column(Text, nullable=True)
-    normalized_text = Column(Text, nullable=True)
+    raw_text = Column(DOCUMENT_TEXT, nullable=True)
+    normalized_text = Column(DOCUMENT_TEXT, nullable=True)
     
     processing_stage = Column(String(50), default=ProcessingStage.UPLOADED)
     processing_started_at = Column(DateTime, nullable=True)
@@ -49,7 +53,19 @@ class ProcessedDocument(Base):
     images = relationship("DocumentImage", back_populates="document", cascade="all, delete-orphan")
     doc_metadata = relationship("DocumentMetadata", back_populates="document", uselist=False, cascade="all, delete-orphan")
     
+    @property
+    def text_content(self):
+        return self.normalized_text or self.raw_text or ""
+
+    @property
+    def document_type(self):
+        return self.file_type
+
     def to_dict(self):
+        pages = {}
+        for para in sorted(self.paragraphs or [], key=lambda p: p.order_index or 0):
+            if para.page_number is not None:
+                pages.setdefault(para.page_number, []).append(para.text)
         return {
             "id": self.id,
             "document_id": self.document_id,
@@ -62,8 +78,7 @@ class ProcessedDocument(Base):
             "raw_text": self.raw_text,
             "normalized_text": self.normalized_text,
             "pages": [
-                {"page_number": p}
-                for p in sorted({para.page_number for para in (self.paragraphs or []) if para.page_number is not None})
+                {"page_number": p, "text": "\n".join(pages[p])} for p in sorted(pages)
             ],
             "word_count": self.word_count,
             "character_count": self.character_count,
@@ -98,7 +113,7 @@ class DocumentSection(Base):
     title = Column(String(500), nullable=True)
     level = Column(Integer, nullable=True)
     page_number = Column(Integer, nullable=True)
-    content = Column(Text, nullable=True)
+    content = Column(DOCUMENT_TEXT, nullable=True)
     order_index = Column(Integer, nullable=True)
     
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -117,7 +132,7 @@ class DocumentParagraph(Base):
     processed_document_id = Column(String(36), ForeignKey("processed_documents.id"), nullable=False)
     section_id = Column(String(36), ForeignKey("document_sections.id"), nullable=True)
     
-    text = Column(Text, nullable=False)
+    text = Column(DOCUMENT_TEXT, nullable=False)
     page_number = Column(Integer, nullable=True)
     
     bbox_x0 = Column(Float, nullable=True)
@@ -153,8 +168,8 @@ class DocumentTable(Base):
     
     headers = Column(JSON, nullable=True)
     rows = Column(JSON, nullable=True)
-    raw_html = Column(Text, nullable=True)
-    csv_representation = Column(Text, nullable=True)
+    raw_html = Column(DOCUMENT_TEXT, nullable=True)
+    csv_representation = Column(DOCUMENT_TEXT, nullable=True)
     
     bbox_x0 = Column(Float, nullable=True)
     bbox_y0 = Column(Float, nullable=True)

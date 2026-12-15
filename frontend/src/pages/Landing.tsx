@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 function Landing() {
   return (
@@ -9,7 +10,8 @@ function Landing() {
             <div className="flex items-center">
               <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">IndusMind AI</h1>
             </div>
-            <div className="flex items-center space-x-6">
+            <div className="flex items-center space-x-4 sm:space-x-6">
+              <ThemeToggle compact />
               <Link
                 to="/signin"
                 className="text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors"

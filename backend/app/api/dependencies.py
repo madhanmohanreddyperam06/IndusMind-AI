@@ -1,10 +1,11 @@
+import hmac
 from typing import Callable, Optional
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from app.config.database import get_db
-from app.repositories.user import get_user_by_email, get_user_by_username
-from app.services.auth import decode_token
+from app.repositories.user import get_user_by_email
+from app.services.auth import decode_token, session_version
 from app.services.authorization import AuthorizationService
 from app.models.user import User
 
@@ -22,16 +23,13 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    identifier = decode_token(token)
-    if identifier is None:
+    claims = decode_token(token)
+    if not claims or not isinstance(claims.get("ver"), str):
         raise credentials_exception
 
-    user = get_user_by_email(db, email=identifier)
-    if user is None:
-        user = get_user_by_username(db, username=identifier)
-    if user is None:
+    user = get_user_by_email(db, email=claims["sub"])
+    if user is None or not hmac.compare_digest(claims["ver"], session_version(user.hashed_password)):
         raise credentials_exception
-
     return user
 
 

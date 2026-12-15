@@ -134,8 +134,9 @@ class SemanticSearchEngine:
             )
         
         if request.confidence_min is not None:
-            pass
-        
+            from qdrant_client.models import Range
+            conditions.append(FieldCondition(key="confidence", range=Range(gte=request.confidence_min)))
+
         if conditions:
             return Filter(must=conditions)
         
@@ -202,14 +203,14 @@ class SemanticSearchEngine:
         """
         score = 0.0
         
-        section_title = payload.get("section_title", "").lower()
+        section_title = (payload.get("section_title") or "").lower()
         query_terms = set(query.lower().split())
         
         if section_title:
             matching_terms = len(query_terms.intersection(set(section_title.split())))
             score += (matching_terms / len(query_terms)) if query_terms else 0
         
-        document_type = payload.get("document_type", "")
+        document_type = payload.get("document_type") or ""
         if document_type and "manual" in document_type.lower():
             score += 0.2
         

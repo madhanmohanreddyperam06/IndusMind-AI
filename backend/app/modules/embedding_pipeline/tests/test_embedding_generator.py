@@ -3,6 +3,7 @@
 import pytest
 from unittest.mock import Mock, patch, MagicMock
 import numpy as np
+from app.modules.embedding_pipeline import embedding_generator
 from app.modules.embedding_pipeline.embedding_generator import EmbeddingGenerator, get_embedding_generator
 from app.modules.embedding_pipeline.exceptions import (
     EmbeddingGenerationError,
@@ -24,11 +25,13 @@ def mock_sentence_transformer():
 @pytest.fixture(autouse=True)
 def reset_embedding_generator_singleton():
     """Reset singleton state between tests."""
+    embedding_generator._embedding_generator = None
     EmbeddingGenerator._instance = None
     EmbeddingGenerator._model = None
     EmbeddingGenerator._model_name = None
     EmbeddingGenerator._device = None
     yield
+    embedding_generator._embedding_generator = None
     EmbeddingGenerator._instance = None
     EmbeddingGenerator._model = None
     EmbeddingGenerator._model_name = None

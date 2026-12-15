@@ -1,43 +1,6 @@
-# IndusMind AI - Backend
+# IndusMind AI backend
 
-![FastAPI](https://img.shields.io/badge/FastAPI-0.136.0-009688?style=flat-square&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-336791?style=flat-square&logo=sqlalchemy)
-![Pydantic](https://img.shields.io/badge/Pydantic-2.13-5C3EE7?style=flat-square&logo=pydantic)
-![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql)
-![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
-
-FastAPI backend for the Industrial Knowledge Intelligence Platform.
-
-## Tech Stack
-
-### Core Framework
-- **Framework**: FastAPI 0.136.0
-- **Server**: Uvicorn 0.45.0
-- **Validation**: Pydantic v2.13.3
-- **ORM**: SQLAlchemy 2.0
-
-### Database
-- **Primary Database**: MySQL 8.0
-- **Graph Database**: Neo4j (planned)
-- **Vector Database**: Qdrant (planned)
-
-### Document Processing
-- **PDF Parsing**: pdfplumber 0.11.9
-- **DOCX Parsing**: python-docx 1.2.0
-- **Excel/CSV**: pandas 3.0.3, openpyxl 3.1.5
-- **OCR**: PaddleOCR 3.7.0 (primary), pytesseract 0.3.13 (fallback)
-- **Image Processing**: Pillow 12.1.1
-
-### Security & Authentication
-- **Password Hashing**: passlib 1.7.4
-- **JWT**: python-jose 3.5.0
-- **Cryptography**: cryptography 46.0.7
-
-### Other Dependencies
-- **Database Driver**: PyMySQL 1.1.0
-- **Environment**: python-dotenv 1.2.2
-- **HTTP Client**: httpx 0.28.1
+FastAPI serves the document, extraction, graph, embedding, retrieval, Copilot and RBAC APIs. Refer to [the setup and deployment guide](../DEPLOYMENT.md) for the database, models, credentials and production image. Dependency ranges are in [requirements.txt](requirements.txt).
 
 ## Project Structure
 
@@ -67,7 +30,7 @@ backend/
 │   │   │   └── routes.py         # API routes
 │   │   └── document_processing/  # Document Intelligence Pipeline
 │   │       ├── processors/       # File parsers (PDF, DOCX, TXT, CSV, Excel, Image)
-│   │       ├── ocr/              # OCR engine (PaddleOCR, Tesseract)
+│   │       ├── ocr/              # OCR engine (Tesseract)
 │   │       ├── layout/           # Layout analyzer
 │   │       ├── extractors/       # Text, table, image, metadata extractors
 │   │       ├── normalizer/       # Document normalizer
@@ -92,28 +55,7 @@ backend/
 
 ## Setup
 
-1. Create a virtual environment:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-2. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-3. Create a `.env` file in the backend directory:
-```bash
-cp ../.env.example .env
-```
-
-4. Run the application:
-```bash
-python main.py
-```
-
-The API will be available at `http://localhost:8000`
+Use a fresh virtual environment and the repository root environment file. Follow [local development](../DEPLOYMENT.md#local-development). Start the API in this directory with `python -m uvicorn main:app --host 127.0.0.1 --port 8000`.
 
 ## API Documentation
 
@@ -155,47 +97,9 @@ To run in development mode with auto-reload:
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-## Database Migrations
+## Database initialization
 
-Alembic is configured for database migrations. To use:
-
-```bash
-# Initialize migrations (first time only)
-alembic init alembic
-
-# Create a new migration
-alembic revision --autogenerate -m "description"
-
-# Apply migrations
-alembic upgrade head
-
-# Rollback migration
-alembic downgrade -1
-```
-
-## Future Development
-
-### Completed ✅
-- Document ingestion and processing
-- OCR and document parsing (PDF, DOCX, TXT, CSV, Excel, Images)
-- Document Intelligence Pipeline with canonical document model
-- Layout analysis and content extraction (text, tables, images, metadata)
-- Async processing queue and worker
-- User authentication and authorization
-- File storage with local storage provider
-- RESTful API with comprehensive endpoints
-
-### Planned 🚧
-- Knowledge graph construction (Neo4j)
-- Vector embeddings and similarity search (Qdrant)
-- AI-powered search and retrieval
-- RAG (Retrieval-Augmented Generation) pipelines
-- Entity extraction
-- Relationship extraction
-- AI agents
-- Compliance engine
-- Maintenance intelligence
-- MinIO storage provider integration
+Startup creates tables, seeds permissions and initializes the first administrator if configured. Back up existing installations before changing schema. Legacy MySQL migrations require a compatible source database. See [storage and updates](../DEPLOYMENT.md#storage-and-updates).
 
 ## Architecture
 
@@ -216,7 +120,6 @@ The document processing module transforms uploaded documents into structured, no
 - Knowledge Graph Builder
 - Embedding Pipeline
 - RAG Pipeline
-- AI Agents
 
 ### Supported File Types
 - PDF (.pdf)

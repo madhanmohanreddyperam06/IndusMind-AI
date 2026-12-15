@@ -100,6 +100,7 @@ class EmbeddingModelInfo(BaseModel):
 
 
 class VectorPayload(BaseModel):
+    chunk_text: str = ""
     """Schema for vector payload metadata."""
     
     document_id: str = Field(..., description="Document ID")

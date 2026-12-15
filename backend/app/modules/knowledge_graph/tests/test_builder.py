@@ -145,7 +145,7 @@ class TestGraphBuilder:
     
     def test_build_from_all_documents(self, builder, mock_mysql_repo, mock_graph_repo):
         mock_mysql_db = MagicMock()
-        mock_mysql_db.query.return_value.all.return_value = [
+        mock_mysql_db.query.return_value.join.return_value.filter.return_value.all.return_value = [
             ("doc-123",), ("doc-456",)
         ]
         

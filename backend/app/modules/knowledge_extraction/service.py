@@ -127,7 +127,7 @@ class KnowledgeExtractionService:
         for extracted in extracted_entities:
             existing = self.repository.get_entity_by_name_and_type(
                 extracted.normalized_name,
-                extracted.entity_type
+                extracted.entity_type, document_id
             )
             
             if existing:
@@ -264,6 +264,8 @@ class KnowledgeExtractionService:
 
         extracted_entities = self.entity_orchestrator.extract(context, extractor_names=extractors)
 
+        if force_reextract:
+            self.delete_extraction(document_id)
         entity_ids = self._persist_entities(document_id, extracted_entities)
 
         extraction_time = time.time() - start_time
@@ -324,10 +326,8 @@ class KnowledgeExtractionService:
 
         entities = self.repository.get_entities_by_document(document_id)
         if not entities:
-            raise KnowledgeExtractionException(
-                f"No entities found for document {document_id}. "
-                "Please extract entities first."
-            )
+            return RelationshipExtractionResult(document_id=document_id, relationships=[], total_count=0,
+                                                extraction_time_seconds=0.0, extractors_used=[])
 
         if not force_reextract:
             existing_relationships = self.repository.get_relationships_by_document(document_id)
@@ -361,6 +361,8 @@ class KnowledgeExtractionService:
             entity_name_to_id[e.normalized_name.lower()] = e.entity_id
             entity_name_to_id[e.name.lower()] = e.entity_id
 
+        if force_reextract:
+            self.repository.delete_relationships_by_document(document_id)
         relationship_ids = self._persist_relationships(
             document_id,
             extracted_relationships,
@@ -384,7 +386,7 @@ class KnowledgeExtractionService:
                 rel_id = relationship_ids[persisted_idx]
                 persisted_idx += 1
             else:
-                rel_id = str(uuid.uuid4())
+                continue
             relationship_schema = RelationshipSchema(
                 relationship_id=rel_id,
                 source_entity_id=source_id,
@@ -402,7 +404,7 @@ class KnowledgeExtractionService:
         return RelationshipExtractionResult(
             document_id=document_id,
             relationships=relationship_schemas,
-            total_count=len(extracted_relationships),
+            total_count=len(relationship_schemas),
             extraction_time_seconds=extraction_time,
             extractors_used=[e.extractor_name for e in self.relationship_orchestrator.get_all_extractors()]
         )

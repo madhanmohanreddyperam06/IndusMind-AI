@@ -154,12 +154,14 @@ class BM25Retriever:
             
             documents = []
             for doc in processed_docs:
-                documents.append({
-                    'document_id': doc.document_id,
-                    'text_content': doc.text_content,
-                    'document_type': doc.document_type,
-                    'processed_document_id': doc.id
-                })
+                # Bound each result and keep stable, distinct citation IDs for long documents.
+                for start in range(0, len(doc.text_content), 1800):
+                    documents.append({
+                        "document_id": doc.document_id,
+                        "text_content": doc.text_content[start:start + 2000],
+                        "document_type": doc.document_type,
+                        "processed_document_id": f"{doc.id}-{start}"
+                    })
             
             self.build_index(documents)
             
@@ -197,7 +199,7 @@ class BM25Retriever:
             return 0
         
         idf = math.log((self.doc_count - doc_freq + 0.5) / (doc_freq + 0.5) + 1.0)
-        return idf
+        return max(idf, 0.5)
     
     def _calculate_bm25_score(self, query_tokens: List[str], doc_tokens: List[str], doc_length: int) -> float:
         """Calculate BM25 score for a document.
@@ -230,29 +232,6 @@ class BM25Retriever:
         
         return score
     
-    def _search_with_timeout(
-        self,
-        query: str,
-        top_k: int,
-        score_threshold: float,
-        filters: Optional[Dict[str, Any]],
-        timeout: float
-    ) -> List[Dict[str, Any]]:
-        """Perform BM25 search with timeout.
-        
-        Args:
-            query: Search query
-            top_k: Number of results
-            score_threshold: Minimum score
-            filters: Metadata filters
-            timeout: Timeout in seconds
-            
-        Returns:
-            List of search results
-            
-        Raises:
-            SearchTimeoutException: If search times out
-        """
     def _search_with_timeout(
         self,
         query: str,
@@ -308,7 +287,8 @@ class BM25Retriever:
             
             score = self._calculate_bm25_score(query_tokens, doc['tokens'], doc['length'])
             
-            if score >= score_threshold:
+            score = score / (score + 0.35)
+            if score > 0 and score >= score_threshold:
                 results.append({
                     'document_id': doc['id'],
                     'score': score,
@@ -362,7 +342,7 @@ class BM25Retriever:
                 content=result['metadata'].get('text_content', ''),
                 chunk_text=result['metadata'].get('text_content', ''),
                 document_id=result['document_id'],
-                chunk_id=None,
+                chunk_id=result['metadata'].get("processed_document_id"),
                 entity_id=None,
                 relationship_id=None,
                 graph_node_id=None,

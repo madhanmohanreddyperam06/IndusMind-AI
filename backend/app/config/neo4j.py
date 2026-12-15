@@ -29,16 +29,19 @@ def init_neo4j():
     global driver
     
     try:
-        driver = GraphDatabase.driver(
+        if not settings.neo4j_uri:
+            raise GraphConnectionError("Neo4j is not configured")
+        connection = GraphDatabase.driver(
             settings.neo4j_uri,
             auth=(settings.neo4j_user, settings.neo4j_password),
             max_connection_lifetime=settings.neo4j_max_connection_lifetime,
             max_connection_pool_size=settings.neo4j_max_connection_pool_size,
             connection_acquisition_timeout=settings.neo4j_connection_acquisition_timeout,
-            encrypted=False
+            connection_timeout=5
         )
         
-        driver.verify_connectivity()
+        connection.verify_connectivity()
+        driver = connection
         
         logger.info(f"Neo4j connection established: {settings.neo4j_uri}")
         

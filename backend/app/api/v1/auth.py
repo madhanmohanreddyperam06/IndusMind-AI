@@ -1,15 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from app.config.database import get_db
-from app.schemas.auth import UserCreate, UserResponse, UserProfileUpdate, Token
+from app.schemas.auth import UserCreate, UserResponse, UserProfileUpdate, PasswordChange, Token
 from app.repositories.user import create_user, get_user_by_email, authenticate_user
-from app.services.auth import create_access_token, decode_token
+from app.services.auth import create_user_token, get_password_hash, verify_password
 from app.services.authorization import AuthorizationService
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_active_user, require_permission
+from app.config.settings import settings
 
 router = APIRouter()
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 def _build_user_response(db: Session, user) -> UserResponse:
@@ -36,6 +36,8 @@ def _build_user_response(db: Session, user) -> UserResponse:
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register a new user and assign default Contributor role."""
+    if not settings.allow_registration:
+        raise HTTPException(403, "Registration is disabled. Contact the workspace administrator.")
     db_user = get_user_by_email(db, email=user.email)
     if db_user:
         raise HTTPException(
@@ -88,7 +90,7 @@ def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db
             detail="User account is inactive"
         )
 
-    access_token = create_access_token(data={"sub": user.email})
+    access_token = create_user_token(user)
     
     AuthorizationService.log_audit_event(
         db=db,
@@ -109,7 +111,7 @@ def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db
 
 @router.get("/me", response_model=UserResponse)
 def get_current_user_info(
-    current_user = Depends(get_current_user),
+    current_user = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
     return _build_user_response(db, current_user)
@@ -119,7 +121,7 @@ def get_current_user_info(
 def update_current_user_profile(
     profile_update: UserProfileUpdate,
     request: Request,
-    current_user = Depends(get_current_user),
+    current_user = Depends(require_permission("profile.update")),
     db: Session = Depends(get_db)
 ):
     current_user.full_name = profile_update.full_name.strip()
@@ -136,3 +138,22 @@ def update_current_user_profile(
         request=request,
     )
     return _build_user_response(db, current_user)
+
+
+@router.post("/me/password", status_code=204)
+def change_password(
+    change: PasswordChange,
+    request: Request,
+    current_user=Depends(require_permission("profile.change_password")),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(change.current_password, current_user.hashed_password):
+        raise HTTPException(400, "Current password is incorrect")
+    if change.current_password == change.password:
+        raise HTTPException(400, "Choose a different password")
+    current_user.hashed_password = get_password_hash(change.password)
+    db.commit()
+    AuthorizationService.log_audit_event(
+        db=db, user_id=current_user.id, action="PASSWORD_CHANGED", result="SUCCESS",
+        reason="User changed their password", request=request,
+    )

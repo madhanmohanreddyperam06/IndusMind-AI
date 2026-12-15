@@ -50,8 +50,9 @@ dist-ssr/
 *~
 .DS_Store
 
-# Docker
-.dockerignore
+# Runtime data
+storage/
+.pytest_cache/
 
 # Database
 *.db

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiService, RegisterData } from '../services/api'
+import { ThemeToggle } from '../components/ThemeToggle'
 
 function SignUp() {
   const navigate = useNavigate()
@@ -14,6 +15,14 @@ function SignUp() {
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [allowRegistration, setAllowRegistration] = useState(true)
+
+  useEffect(() => {
+    apiService
+      .getAccessStatus()
+      .then((res) => setAllowRegistration(res.registration))
+      .catch(() => {})
+  }, [])
 
   const validatePassword = (password: string): string | null => {
     if (password.length < 10) {
@@ -64,7 +73,10 @@ function SignUp() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-4">
+    <div className="min-h-screen bg-white flex items-center justify-center px-4 relative">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle compact />
+      </div>
       <div className="w-full max-w-sm">
         <div className="text-center mb-10">
           <Link to="/" className="inline-block mb-8">
@@ -79,6 +91,14 @@ function SignUp() {
           </p>
         </div>
 
+        {!allowRegistration && (
+          <div className="mb-6 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm">
+            Self-registration is currently disabled. Contact your workspace administrator or{' '}
+            <Link to="/signin" className="font-semibold underline">
+              sign in
+            </Link>.
+          </div>
+        )}
         {error && (
           <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
             {error}

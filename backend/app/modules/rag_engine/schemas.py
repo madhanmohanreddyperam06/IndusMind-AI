@@ -17,12 +17,12 @@ class ProviderType(str, Enum):
 class GenerationRequest(BaseModel):
     """Request schema for RAG generation."""
     
-    question: str = Field(..., description="User question")
-    context_package: Dict[str, Any] = Field(..., description="Context package from hybrid retrieval")
+    question: str = Field(..., max_length=4000, description="User question")
+    context_package: Dict[str, Any] = Field(default_factory=dict, description="Leave empty to retrieve knowledge automatically")
     conversation_id: Optional[str] = Field(None, description="Conversation ID for multi-turn")
     provider: Optional[str] = Field(None, description="LLM provider to use")
-    temperature: Optional[float] = Field(0.7, ge=0.0, le=2.0, description="Temperature for generation")
-    max_tokens: Optional[int] = Field(2000, gt=0, description="Maximum tokens in response")
+    temperature: Optional[float] = Field(None, ge=0.0, le=2.0, description="Temperature for generation")
+    max_tokens: Optional[int] = Field(None, gt=0, le=8192, description="Maximum tokens in response")
     stream: Optional[bool] = Field(False, description="Enable streaming response")
     
     @field_validator('question')
@@ -103,7 +103,7 @@ class ConversationCreate(BaseModel):
     """Request schema for creating a conversation."""
     
     user_id: Optional[int] = Field(None, description="User ID")
-    title: Optional[str] = Field(None, description="Conversation title")
+    title: Optional[str] = Field(None, max_length=255, description="Conversation title")
     metadata: Optional[Dict[str, Any]] = Field(None, description="Additional metadata")
 
 
