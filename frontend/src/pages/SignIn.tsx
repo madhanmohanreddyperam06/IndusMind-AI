@@ -1,11 +1,16 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { apiService, LoginData } from '../services/api'
 import { useAuth } from '../context/useAuth'
 import { ThemeToggle } from '../components/ThemeToggle'
+import BrandLogo from '../components/BrandLogo'
+import { getPortalBySlug, getPrimaryPortalForUser } from '../config/rolePortals'
 
 function SignIn() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedPortalSlug = searchParams.get('portal')
+  const requestedPortal = getPortalBySlug(requestedPortalSlug)
   const { login } = useAuth()
   const [formData, setFormData] = useState<LoginData>({
     email: '',
@@ -30,8 +35,15 @@ function SignIn() {
 
     try {
       const response = await apiService.login(formData)
-      await login(response.access_token)
-      navigate('/dashboard')
+      const authedUser = await login(response.access_token, response.user)
+      const userRoleNames = authedUser?.roles?.map((r) => r.name) || []
+      const isSuper = Boolean(authedUser?.is_superuser) || userRoleNames.includes('Super Administrator')
+      if (requestedPortal && (isSuper || userRoleNames.includes(requestedPortal.roleName))) {
+        navigate(requestedPortal.portalPath)
+      } else {
+        const target = getPrimaryPortalForUser(userRoleNames, isSuper)
+        navigate(target.portalPath)
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
@@ -47,38 +59,38 @@ function SignIn() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-4 relative">
+    <div className="min-h-screen bg-white flex items-center justify-center px-4 py-4 relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle compact />
       </div>
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-10">
-          <Link to="/" className="inline-block mb-8">
+      <div className="w-full max-w-[376px]">
+        <div className="text-center mb-4">
+          <Link to="/" className="inline-flex items-center justify-center gap-2.5">
+            <BrandLogo className="w-8 h-8 text-gray-900 dark:text-white shrink-0" />
             <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">IndusMind AI</h1>
           </Link>
-          <h2 className="text-2xl font-semibold text-gray-900 tracking-tight mb-3">Welcome back</h2>
-          <p className="text-sm text-gray-600">
-            {allowRegistration ? (
-              <>
-                Don&apos;t have an account?{' '}
-                <Link to="/signup" className="font-medium text-gray-900 hover:text-gray-700 transition-colors">
-                  Sign up
-                </Link>
-              </>
-            ) : (
-              'Use an administrator-provisioned account to sign in.'
-            )}
-          </p>
         </div>
 
-        {error && (
-          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            {error}
+        <div className="bg-white border border-gray-200 rounded-xl px-5 py-4">
+          <div className="text-center mb-4">
+            <h2 className="text-2xl font-semibold text-gray-900 tracking-tight mb-1">SignIn your Account</h2>
+            {requestedPortal && (
+              <p className="text-xs font-medium text-gray-600">
+                Target Workspace: {requestedPortal.portalTitle}
+              </p>
+            )}
+            {!allowRegistration && (
+              <p className="text-sm text-gray-600">Use an administrator-provisioned account to sign in.</p>
+            )}
           </div>
-        )}
-        <form className="space-y-5" onSubmit={handleSubmit}>
+          {error && (
+            <div className="mb-3 bg-gray-100 border border-gray-400 text-gray-900 px-4 py-2 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
+          <form className="space-y-3" onSubmit={handleSubmit}>
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
               Email address
             </label>
             <input
@@ -89,15 +101,24 @@ function SignIn() {
               required
               value={formData.email}
               onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
+              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
               placeholder="you@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                state={{ email: formData.email }}
+                className="text-xs font-medium text-gray-600 hover:text-gray-900 transition-colors"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <input
                 id="password"
@@ -107,7 +128,7 @@ function SignIn() {
                 required
                 value={formData.password}
                 onChange={handleChange}
-                className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
+                className="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
                 placeholder="••••••••"
               />
               <button
@@ -132,13 +153,23 @@ function SignIn() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-gray-900 text-white py-3 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-gray-900 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? 'Signing in...' : 'Sign in'}
+            {loading ? 'Signing in...' : 'SignIn'}
           </button>
-        </form>
+          </form>
+        </div>
 
-        <div className="text-center mt-8">
+        {allowRegistration && (
+          <p className="text-center text-sm text-gray-600 mt-3">
+            Don&apos;t have an account?{' '}
+            <Link to="/signup" className="font-medium text-gray-900 hover:text-gray-700 transition-colors">
+              SignUp
+            </Link>
+          </p>
+        )}
+
+        <div className="text-center mt-3">
           <Link
             to="/"
             className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 transition-colors"

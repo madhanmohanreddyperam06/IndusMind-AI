@@ -24,7 +24,11 @@ async def get_current_user(
     )
 
     claims = decode_token(token)
-    if not claims or not isinstance(claims.get("ver"), str):
+    if (
+        not claims
+        or not isinstance(claims.get("ver"), str)
+        or claims.get("type", "access") != "access"
+    ):
         raise credentials_exception
 
     user = get_user_by_email(db, email=claims["sub"])

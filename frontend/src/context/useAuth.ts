@@ -10,7 +10,7 @@ export interface AuthContextType {
   hasAnyPermission: (permissions: string[]) => boolean;
   hasAllPermissions: (permissions: string[]) => boolean;
   hasRole: (roleName: string) => boolean;
-  login: (token: string, userData?: User) => Promise<void>;
+  login: (token: string, userData?: User) => Promise<User | null>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }

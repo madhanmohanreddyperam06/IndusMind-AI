@@ -41,12 +41,12 @@ const AdminAuditLogs: React.FC = () => {
           placeholder="Filter by action (e.g. LOGIN, ACCESS_DENIED)..."
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
         />
         <select
           value={resultFilter}
           onChange={(e) => setResultFilter(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
         >
           <option value="">All Results</option>
           <option value="ALLOW">ALLOW</option>
@@ -86,7 +86,7 @@ const AdminAuditLogs: React.FC = () => {
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200 font-mono text-xs">
+              <tbody className="bg-white divide-y divide-gray-200 text-xs">
                 {logs.map((log) => (
                   <tr key={log.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-3 whitespace-nowrap text-gray-500">
@@ -95,7 +95,7 @@ const AdminAuditLogs: React.FC = () => {
                     <td className="px-6 py-3 whitespace-nowrap font-semibold text-gray-800">
                       {log.user_id ? `User #${log.user_id}` : 'Anonymous'}
                     </td>
-                    <td className="px-6 py-3 whitespace-nowrap font-bold text-indigo-700">
+                    <td className="px-6 py-3 whitespace-nowrap font-semibold text-gray-900">
                       {log.action}
                     </td>
                     <td className="px-6 py-3 whitespace-nowrap text-gray-600">
@@ -103,10 +103,10 @@ const AdminAuditLogs: React.FC = () => {
                     </td>
                     <td className="px-6 py-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex px-2 py-0.5 text-[11px] font-bold rounded ${
+                        className={`inline-flex px-2 py-0.5 text-[11px] font-semibold rounded border ${
                           log.result === 'ALLOW' || log.result === 'SUCCESS'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
+                            ? 'bg-gray-900 text-white border-gray-900'
+                            : 'bg-gray-100 text-gray-900 border-gray-400'
                         }`}
                       >
                         {log.result}

@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { documentApiService, Document, DocumentFilters, DocumentUpdate } from '../services/documentApi';
 import { API_BASE_URL, apiService } from '../services/api';
+import { useAuth } from '../context/useAuth';
+import { getPrimaryPortalForUser } from '../config/rolePortals';
+import { PortalBreadcrumbs } from '../components/PortalBreadcrumbs';
 
 interface ProcessingStatus {
   document_id: string;
@@ -31,6 +34,20 @@ interface DocumentStatistics {
 function Documents() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user, roles, hasPermission } = useAuth();
+  const primaryPortal = getPrimaryPortalForUser(roles, Boolean(user?.is_superuser));
+
+  const canUpload = hasPermission('document.upload');
+  const canDownload = hasPermission('document.download');
+  const canProcessAll = hasPermission('document.process.all');
+  const canProcessOwn = hasPermission('document.process');
+  const canEditAll = hasPermission('document.edit');
+  const canEditOwn = hasPermission('document.edit_own');
+  const canDeleteAll = hasPermission('document.delete');
+  const canDeleteOwn = hasPermission('document.delete_own');
+  const initialMine = searchParams.get('scope') === 'mine';
+
+  const [onlyMine, setOnlyMine] = useState(initialMine);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -54,7 +71,11 @@ function Documents() {
     setLoading(true);
     setError('');
     try {
-      const response = await documentApiService.listDocuments(page, 20, appliedFilters);
+      const effectiveFilters: DocumentFilters = {
+        ...appliedFilters,
+        uploaded_by: onlyMine && user ? String(user.id) : appliedFilters.uploaded_by,
+      };
+      const response = await documentApiService.listDocuments(page, 20, effectiveFilters);
       setDocuments(response.documents);
       setTotalPages(response.total_pages);
     } catch (err) {
@@ -62,20 +83,21 @@ function Documents() {
     } finally {
       setLoading(false);
     }
-  }, [page, appliedFilters]);
+  }, [page, appliedFilters, onlyMine, user]);
 
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
 
   useEffect(() => {
-    if (searchParams.get('upload') === 'true') {
+    setOnlyMine(searchParams.get('scope') === 'mine');
+    if (searchParams.get('upload') === 'true' && canUpload) {
       setShowUploadModal(true);
       const next = new URLSearchParams(searchParams);
       next.delete('upload');
       setSearchParams(next, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, canUpload]);
 
   const handleUpload = async (files: File[]) => {
     try {
@@ -215,23 +237,54 @@ function Documents() {
   return (
     <div className="min-h-screen bg-white">
       <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex justify-between items-center">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-3">
+          <PortalBreadcrumbs
+            items={[
+              { label: primaryPortal.shortTitle, to: primaryPortal.portalPath },
+              { label: onlyMine ? 'My Uploaded Documents' : 'Documents', to: '/documents', current: true },
+            ]}
+          />
+          <div className="flex flex-wrap justify-between items-center gap-3">
             <div>
-              <h1 className="text-3xl font-semibold text-gray-900 tracking-tight">Documents</h1>
-              <p className="mt-1 text-gray-600">Manage your industrial documents</p>
+              <h1 className="text-3xl font-semibold text-gray-900 tracking-tight">
+                {onlyMine ? 'My Uploaded Documents' : 'Documents'}
+              </h1>
+              <p className="mt-1 text-gray-600">
+                {onlyMine
+                  ? 'Manage files you contributed and prepare them for AI indexing'
+                  : 'Browse and manage industrial documents according to your role permissions'}
+              </p>
             </div>
-            <button
-              onClick={() => setShowUploadModal(true)}
-              className="bg-gray-900 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors"
-            >
-              Upload Document
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !onlyMine;
+                  setOnlyMine(next);
+                  setPage(1);
+                }}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                  onlyMine
+                    ? 'bg-gray-900 text-white border-gray-900'
+                    : 'bg-white text-gray-800 border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                {onlyMine ? 'Showing: My Uploads' : 'Filter: My Uploads'}
+              </button>
+              {canUpload && (
+                <button
+                  onClick={() => setShowUploadModal(true)}
+                  className="bg-gray-900 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors"
+                >
+                  Upload Document
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="bg-white rounded-lg p-4 border border-gray-200">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <input
@@ -288,16 +341,16 @@ function Documents() {
       </div>
 
       {error && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="bg-gray-100 border border-gray-400 text-gray-900 px-4 py-3 rounded-lg text-sm">
             {error}
           </div>
         </div>
       )}
 
       {prepareNotice && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2">
-          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center justify-between gap-2">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-2">
+          <div className="bg-gray-100 border border-gray-300 text-gray-900 px-4 py-3 rounded-lg text-sm flex items-center justify-between gap-2">
             <span>{prepareNotice}</span>
             <button
               type="button"
@@ -310,7 +363,7 @@ function Documents() {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pb-12">
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           {loading ? (
             <div className="p-8 text-center text-gray-600">Loading documents...</div>
@@ -357,11 +410,11 @@ function Documents() {
                       {formatDate(doc.uploaded_at)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                        doc.processing_status === 'COMPLETED' ? 'bg-green-100 text-green-900' :
-                        doc.processing_status === 'PROCESSING' ? 'bg-yellow-100 text-yellow-900' :
-                        doc.processing_status === 'FAILED' ? 'bg-red-100 text-red-900' :
-                        'bg-gray-100 text-gray-900'
+                      <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full border ${
+                        doc.processing_status === 'COMPLETED' ? 'bg-gray-900 text-white border-gray-900' :
+                        doc.processing_status === 'PROCESSING' ? 'bg-gray-200 text-gray-900 border-gray-300' :
+                        doc.processing_status === 'FAILED' ? 'bg-white text-gray-900 border-gray-900' :
+                        'bg-gray-100 text-gray-900 border-gray-300'
                       }`}>
                         {doc.processing_status}
                       </span>
@@ -370,57 +423,77 @@ function Documents() {
                       v{doc.version}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button
-                        onClick={() => navigate(`/documents/${doc.id}`)}
-                        className="text-gray-700 hover:text-gray-900 mr-3"
-                      >
-                        Details
-                      </button>
-                      <button
-                        onClick={() => handlePrepareDocument(doc.id)}
-                        disabled={processingLoading || preparingId === doc.id}
-                        className="text-indigo-700 hover:text-indigo-900 font-semibold mr-3 disabled:opacity-50"
-                      >
-                        {preparingId === doc.id ? 'Preparing...' : 'Prepare AI'}
-                      </button>
-                      <button
-                        onClick={() => handleProcessDocument(doc.id)}
-                        disabled={processingLoading || preparingId === doc.id}
-                        className="text-gray-700 hover:text-gray-900 mr-3 disabled:opacity-50"
-                      >
-                        Process
-                      </button>
-                      <button
-                        onClick={() => handleGetStatistics(doc.id)}
-                        disabled={processingLoading}
-                        className="text-gray-700 hover:text-gray-900 mr-3 disabled:opacity-50"
-                      >
-                        Statistics
-                      </button>
-                      <button
-                        onClick={() => handleDownload(doc.id, doc.original_filename)}
-                        className="text-gray-700 hover:text-gray-900 mr-3"
-                      >
-                        Download
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedDocument(doc);
-                          setShowEditModal(true);
-                        }}
-                        className="text-gray-700 hover:text-gray-900 mr-3"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedDocument(doc);
-                          setShowDeleteDialog(true);
-                        }}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        Delete
-                      </button>
+                      {(() => {
+                        const isOwner = Boolean(user && String(doc.uploaded_by) === String(user.id));
+                        const allowProcess = canProcessAll || (canProcessOwn && isOwner);
+                        const allowEdit = canEditAll || (canEditOwn && isOwner);
+                        const allowDelete = canDeleteAll || (canDeleteOwn && isOwner);
+                        return (
+                          <>
+                            <button
+                              onClick={() => navigate(`/documents/${doc.id}`)}
+                              className="text-gray-700 hover:text-gray-900 mr-3"
+                            >
+                              Details
+                            </button>
+                            {allowProcess && (
+                              <>
+                                <button
+                                  onClick={() => handlePrepareDocument(doc.id)}
+                                  disabled={processingLoading || preparingId === doc.id}
+                                  className="text-gray-900 hover:underline font-semibold mr-3 disabled:opacity-50"
+                                >
+                                  {preparingId === doc.id ? 'Preparing...' : 'Prepare AI'}
+                                </button>
+                                <button
+                                  onClick={() => handleProcessDocument(doc.id)}
+                                  disabled={processingLoading || preparingId === doc.id}
+                                  className="text-gray-700 hover:text-gray-900 mr-3 disabled:opacity-50"
+                                >
+                                  Process
+                                </button>
+                              </>
+                            )}
+                            <button
+                              onClick={() => handleGetStatistics(doc.id)}
+                              disabled={processingLoading}
+                              className="text-gray-700 hover:text-gray-900 mr-3 disabled:opacity-50"
+                            >
+                              Statistics
+                            </button>
+                            {canDownload && (
+                              <button
+                                onClick={() => handleDownload(doc.id, doc.original_filename)}
+                                className="text-gray-700 hover:text-gray-900 mr-3"
+                              >
+                                Download
+                              </button>
+                            )}
+                            {allowEdit && (
+                              <button
+                                onClick={() => {
+                                  setSelectedDocument(doc);
+                                  setShowEditModal(true);
+                                }}
+                                className="text-gray-700 hover:text-gray-900 mr-3"
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {allowDelete && (
+                              <button
+                                onClick={() => {
+                                  setSelectedDocument(doc);
+                                  setShowDeleteDialog(true);
+                                }}
+                                className="text-gray-900 hover:underline font-semibold"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}
@@ -568,7 +641,7 @@ function Documents() {
               </button>
               <button
                 onClick={() => handleDelete(selectedDocument.id)}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700"
+                className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm hover:bg-gray-800"
               >
                 Delete
               </button>
@@ -605,8 +678,8 @@ function Documents() {
                 </div>
               )}
               {processingStatus.error_message && (
-                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-sm text-red-700">{processingStatus.error_message}</p>
+                <div className="mt-4 p-3 bg-gray-100 border border-gray-400 rounded-lg">
+                  <p className="text-sm text-gray-900">{processingStatus.error_message}</p>
                 </div>
               )}
             </div>

@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { API_BASE_URL, apiService } from '../services/api';
+import { documentApiService, Document } from '../services/documentApi';
+import { useAuth } from '../context/useAuth';
+import { getPrimaryPortalForUser } from '../config/rolePortals';
+import { PortalBreadcrumbs } from '../components/PortalBreadcrumbs';
 
 interface Entity {
   entity_id: string;
@@ -43,7 +47,17 @@ interface KnowledgeStatistics {
 function DocumentDetails() {
   const { documentId } = useParams<{ documentId: string }>();
   const navigate = useNavigate();
-  
+  const { user, roles, hasPermission } = useAuth();
+  const primaryPortal = getPrimaryPortalForUser(roles, Boolean(user?.is_superuser));
+
+  const canViewExtraction = hasPermission('extraction.view');
+  const canRunExtraction = hasPermission('extraction.run');
+  const canEditExtraction = hasPermission('extraction.edit');
+  const canProcessAll = hasPermission('document.process.all');
+  const canProcessOwn = hasPermission('document.process');
+  const canDownload = hasPermission('document.download');
+
+  const [documentMeta, setDocumentMeta] = useState<Document | null>(null);
   const [activeTab, setActiveTab] = useState<'entities' | 'relationships' | 'statistics'>('entities');
   const [entities, setEntities] = useState<Entity[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
@@ -54,42 +68,51 @@ function DocumentDetails() {
   const [preparing, setPreparing] = useState(false);
   const [notice, setNotice] = useState('');
 
+  const isOwner = Boolean(documentMeta && user && String(documentMeta.uploaded_by) === String(user.id));
+  const allowPrepare = canProcessAll || (canProcessOwn && isOwner);
+
   const loadExtractionData = useCallback(async () => {
+    if (!documentId) return;
     setLoading(true);
     setError('');
     try {
       const token = localStorage.getItem('token');
       const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-      const entitiesResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/entities/${documentId}`, {
-        headers: authHeaders,
-      });
-      if (entitiesResponse.ok) {
-        const entitiesData = await entitiesResponse.json();
-        setEntities(entitiesData.entities || []);
-      }
+      const docInfo = await documentApiService.getDocument(documentId).catch(() => null);
+      if (docInfo) setDocumentMeta(docInfo);
 
-      const relationshipsResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/relationships/${documentId}`, {
-        headers: authHeaders,
-      });
-      if (relationshipsResponse.ok) {
-        const relationshipsData = await relationshipsResponse.json();
-        setRelationships(relationshipsData.relationships || []);
-      }
+      if (canViewExtraction) {
+        const entitiesResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/entities/${documentId}`, {
+          headers: authHeaders,
+        });
+        if (entitiesResponse.ok) {
+          const entitiesData = await entitiesResponse.json();
+          setEntities(entitiesData.entities || []);
+        }
 
-      const statsResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/statistics/${documentId}`, {
-        headers: authHeaders,
-      });
-      if (statsResponse.ok) {
-        const statsData = await statsResponse.json();
-        setStatistics(statsData);
+        const relationshipsResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/relationships/${documentId}`, {
+          headers: authHeaders,
+        });
+        if (relationshipsResponse.ok) {
+          const relationshipsData = await relationshipsResponse.json();
+          setRelationships(relationshipsData.relationships || []);
+        }
+
+        const statsResponse = await fetch(`${API_BASE_URL}/knowledge-extraction/statistics/${documentId}`, {
+          headers: authHeaders,
+        });
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          setStatistics(statsData);
+        }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load extraction data');
+      setError(err instanceof Error ? err.message : 'Failed to load document details');
     } finally {
       setLoading(false);
     }
-  }, [documentId]);
+  }, [documentId, canViewExtraction]);
 
   useEffect(() => {
     if (documentId) {
@@ -141,100 +164,144 @@ function DocumentDetails() {
 
   const getEntityTypeColor = (type: string) => {
     const colors: Record<string, string> = {
-      EQUIPMENT: 'bg-blue-100 text-blue-900',
-      COMPONENT: 'bg-cyan-100 text-cyan-900',
-      FAILURE: 'bg-red-100 text-red-900',
-      CAUSE: 'bg-orange-100 text-orange-900',
-      MAINTENANCE_ACTIVITY: 'bg-green-100 text-green-900',
-      INSPECTION: 'bg-purple-100 text-purple-900',
-      WORK_ORDER: 'bg-yellow-100 text-yellow-900',
-      REGULATION: 'bg-indigo-100 text-indigo-900',
-      STANDARD: 'bg-pink-100 text-pink-900',
-      DOCUMENT_REFERENCE: 'bg-gray-100 text-gray-900',
-      PERSON: 'bg-teal-100 text-teal-900',
-      DEPARTMENT: 'bg-lime-100 text-lime-900',
-      ORGANIZATION: 'bg-amber-100 text-amber-900',
-      VENDOR: 'bg-rose-100 text-rose-900',
-      LOCATION: 'bg-emerald-100 text-emerald-900',
-      MEASUREMENT: 'bg-sky-100 text-sky-900',
-      DATE: 'bg-violet-100 text-violet-900',
-      PROCESS_PARAMETER: 'bg-fuchsia-100 text-fuchsia-900',
-      RISK: 'bg-red-200 text-red-900',
-      SAFETY: 'bg-green-200 text-green-900',
-      QUALITY: 'bg-blue-200 text-blue-900',
+      EQUIPMENT: 'bg-gray-900 text-white border border-gray-900',
+      COMPONENT: 'bg-gray-100 text-gray-900 border border-gray-300',
+      FAILURE: 'bg-white text-gray-900 border border-gray-900',
+      CAUSE: 'bg-gray-200 text-gray-900 border border-gray-300',
+      MAINTENANCE_ACTIVITY: 'bg-gray-100 text-gray-900 border border-gray-300',
+      INSPECTION: 'bg-gray-100 text-gray-900 border border-gray-300',
+      WORK_ORDER: 'bg-gray-100 text-gray-900 border border-gray-300',
+      REGULATION: 'bg-gray-200 text-gray-900 border border-gray-300',
+      STANDARD: 'bg-gray-100 text-gray-900 border border-gray-300',
+      DOCUMENT_REFERENCE: 'bg-gray-100 text-gray-900 border border-gray-300',
+      PERSON: 'bg-gray-100 text-gray-900 border border-gray-300',
+      DEPARTMENT: 'bg-gray-100 text-gray-900 border border-gray-300',
+      ORGANIZATION: 'bg-gray-100 text-gray-900 border border-gray-300',
+      VENDOR: 'bg-gray-100 text-gray-900 border border-gray-300',
+      LOCATION: 'bg-gray-100 text-gray-900 border border-gray-300',
+      MEASUREMENT: 'bg-gray-100 text-gray-900 border border-gray-300',
+      DATE: 'bg-gray-100 text-gray-900 border border-gray-300',
+      PROCESS_PARAMETER: 'bg-gray-100 text-gray-900 border border-gray-300',
+      RISK: 'bg-gray-200 text-gray-900 border border-gray-400',
+      SAFETY: 'bg-gray-100 text-gray-900 border border-gray-300',
+      QUALITY: 'bg-gray-100 text-gray-900 border border-gray-300',
     };
-    return colors[type] || 'bg-gray-100 text-gray-900';
+    return colors[type] || 'bg-gray-100 text-gray-900 border border-gray-300';
   };
 
   const getRelationshipTypeColor = (type: string) => {
     const colors: Record<string, string> = {
-      HAS_COMPONENT: 'bg-blue-100 text-blue-900',
-      FAILED_DUE_TO: 'bg-red-100 text-red-900',
-      CAUSED_BY: 'bg-orange-100 text-orange-900',
-      PERFORMED_ON: 'bg-green-100 text-green-900',
-      PERFORMED_BY: 'bg-purple-100 text-purple-900',
-      INSPECTS: 'bg-cyan-100 text-cyan-900',
-      REFERENCES: 'bg-yellow-100 text-yellow-900',
-      APPLIES_TO: 'bg-indigo-100 text-indigo-900',
-      LOCATED_IN: 'bg-emerald-100 text-emerald-900',
-      ASSIGNED_TO: 'bg-pink-100 text-pink-900',
-      RECORDED_IN: 'bg-gray-100 text-gray-900',
+      HAS_COMPONENT: 'bg-gray-100 text-gray-900 border border-gray-300',
+      FAILED_DUE_TO: 'bg-white text-gray-900 border border-gray-900',
+      CAUSED_BY: 'bg-gray-200 text-gray-900 border border-gray-300',
+      PERFORMED_ON: 'bg-gray-100 text-gray-900 border border-gray-300',
+      PERFORMED_BY: 'bg-gray-100 text-gray-900 border border-gray-300',
+      INSPECTS: 'bg-gray-100 text-gray-900 border border-gray-300',
+      REFERENCES: 'bg-gray-100 text-gray-900 border border-gray-300',
+      APPLIES_TO: 'bg-gray-100 text-gray-900 border border-gray-300',
+      LOCATED_IN: 'bg-gray-100 text-gray-900 border border-gray-300',
+      ASSIGNED_TO: 'bg-gray-100 text-gray-900 border border-gray-300',
+      RECORDED_IN: 'bg-gray-100 text-gray-900 border border-gray-300',
     };
-    return colors[type] || 'bg-gray-100 text-gray-900';
+    return colors[type] || 'bg-gray-100 text-gray-900 border border-gray-300';
   };
 
   return (
     <div className="min-h-screen bg-white">
       <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex justify-between items-center">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-3">
+          <PortalBreadcrumbs
+            items={[
+              { label: primaryPortal.shortTitle, to: primaryPortal.portalPath },
+              { label: 'Documents', to: '/documents' },
+              { label: documentMeta?.document_name || documentId || 'Details', to: `/documents/${documentId}`, current: true },
+            ]}
+          />
+          <div className="flex flex-wrap justify-between items-center gap-4">
             <div>
               <button
                 onClick={() => navigate('/documents')}
-                className="text-gray-600 hover:text-gray-900 mb-2 text-sm"
+                className="text-gray-600 hover:text-gray-900 mb-1 text-xs font-medium"
               >
                 ← Back to Documents
               </button>
-              <h1 className="text-3xl font-semibold text-gray-900 tracking-tight">Document Details</h1>
-              <p className="mt-1 text-gray-600">Knowledge extraction for document {documentId}</p>
+              <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 tracking-tight">
+                {documentMeta?.document_name || 'Document Details'}
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-gray-600">
+                {documentMeta
+                  ? `${documentMeta.document_category.replace(/_/g, ' ')} · Status: ${documentMeta.processing_status} · ${documentMeta.original_filename}`
+                  : `Document ${documentId}`}
+              </p>
             </div>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={handlePrepareAll}
-                disabled={preparing || extracting}
-                className="border border-gray-300 text-gray-800 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
-              >
-                {preparing ? 'Preparing AI...' : 'Prepare AI'}
-              </button>
-              <button
-                onClick={handleExtractKnowledge}
-                disabled={extracting || preparing}
-                className="bg-gray-900 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50"
-              >
-                {extracting ? 'Extracting...' : 'Extract Knowledge'}
-              </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {canDownload && documentMeta && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const blob = await documentApiService.downloadDocument(documentMeta.id);
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = documentMeta.original_filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                  }}
+                  className="border border-gray-300 text-gray-800 px-3.5 py-2 rounded-lg text-xs font-medium hover:bg-gray-50"
+                >
+                  Download Source
+                </button>
+              )}
+              {canEditExtraction && (
+                <Link
+                  to="/knowledge-curation"
+                  className="border border-gray-300 text-gray-800 px-3.5 py-2 rounded-lg text-xs font-medium hover:bg-gray-50"
+                >
+                  Curate Entities
+                </Link>
+              )}
+              {allowPrepare && (
+                <button
+                  onClick={handlePrepareAll}
+                  disabled={preparing || extracting}
+                  className="border border-gray-300 text-gray-800 px-4 py-2 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-50"
+                >
+                  {preparing ? 'Preparing AI...' : 'Prepare AI'}
+                </button>
+              )}
+              {canRunExtraction && (
+                <button
+                  onClick={handleExtractKnowledge}
+                  disabled={extracting || preparing}
+                  className="bg-gray-900 text-white px-5 py-2 rounded-lg text-xs font-semibold hover:bg-gray-800 transition-colors disabled:opacity-50"
+                >
+                  {extracting ? 'Extracting...' : 'Extract Knowledge'}
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
 
       {notice && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="bg-gray-100 border border-gray-300 text-gray-900 px-4 py-3 rounded-lg text-sm">
             {notice}
           </div>
         </div>
       )}
 
       {error && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="bg-gray-100 border border-gray-400 text-gray-900 px-4 py-3 rounded-lg text-sm">
             {error}
           </div>
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="border-b border-gray-200">
           <nav className="-mb-px flex space-x-8">
             <button
@@ -271,8 +338,31 @@ function DocumentDetails() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {loading ? (
+      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {!canViewExtraction ? (
+          <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-3 shadow-sm">
+            <h2 className="text-sm font-semibold text-gray-900">Document Metadata Summary</h2>
+            <p className="text-xs text-gray-600">
+              Detailed entity &amp; relationship extraction tables belong to the Knowledge Manager and Administrator curation scope (`extraction.view`). You can still read/download this file, query it via AI Copilot, or explore Knowledge Graph summaries if permitted.
+            </p>
+            {documentMeta && (
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2">
+                <div className="rounded-lg bg-gray-50 p-3 border border-gray-200">
+                  <dt className="text-gray-500">Category</dt>
+                  <dd className="font-semibold text-gray-900 mt-0.5">{documentMeta.document_category.replace(/_/g, ' ')}</dd>
+                </div>
+                <div className="rounded-lg bg-gray-50 p-3 border border-gray-200">
+                  <dt className="text-gray-500">Processing Status</dt>
+                  <dd className="font-semibold text-gray-900 mt-0.5">{documentMeta.processing_status}</dd>
+                </div>
+                <div className="rounded-lg bg-gray-50 p-3 border border-gray-200">
+                  <dt className="text-gray-500">Version</dt>
+                  <dd className="font-semibold text-gray-900 mt-0.5">v{documentMeta.version}</dd>
+                </div>
+              </dl>
+            )}
+          </div>
+        ) : loading ? (
           <div className="text-center text-gray-600 py-12">Loading...</div>
         ) : (
           <>
@@ -308,7 +398,7 @@ function DocumentDetails() {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="w-full bg-gray-200 rounded-full h-2">
                               <div
-                                className="bg-gray-900 h-2 rounded-full"
+                                className="bg-gray-900 dark:bg-white h-2 rounded-full"
                                 style={{ width: `${entity.confidence_score * 100}%` }}
                               ></div>
                             </div>
@@ -362,7 +452,7 @@ function DocumentDetails() {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="w-full bg-gray-200 rounded-full h-2">
                               <div
-                                className="bg-gray-900 h-2 rounded-full"
+                                className="bg-gray-900 dark:bg-white h-2 rounded-full"
                                 style={{ width: `${rel.confidence_score * 100}%` }}
                               ></div>
                             </div>

@@ -2,6 +2,7 @@ from pydantic import field_validator, BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from app.schemas.rbac import RoleSimpleResponse
+from app.core.permissions import PRIMARY_ROLES, ROLE_CONTRIBUTOR
 
 
 class UserBase(BaseModel):
@@ -23,10 +24,35 @@ class NewPassword(BaseModel):
 
 class UserCreate(UserBase, NewPassword):
     """Schema for user registration."""
+    role_name: str = Field(default=ROLE_CONTRIBUTOR, description="Selected primary RBAC role")
+
+    @field_validator("role_name")
+    @classmethod
+    def validate_role_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if normalized not in PRIMARY_ROLES:
+            raise ValueError(f"Unsupported role '{value}'. Must be one of: {', '.join(PRIMARY_ROLES)}")
+        return normalized
 
 
 class PasswordChange(NewPassword):
     current_password: str = Field(min_length=1, max_length=100)
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Schema for initiating a password reset."""
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Generic password reset response without disclosing account existence."""
+    message: str
+    delivery: str
+
+
+class ResetPasswordConfirm(NewPassword):
+    """Schema for completing a password reset with a signed token."""
+    token: str = Field(..., min_length=1, max_length=2048)
 
 
 class UserLogin(BaseModel):

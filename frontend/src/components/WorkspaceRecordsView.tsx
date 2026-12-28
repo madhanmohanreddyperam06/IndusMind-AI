@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, RefreshCw, Search } from 'lucide-react';
+import { Download, ExternalLink, RefreshCw, Search } from 'lucide-react';
 import { apiService } from '../services/api';
+import { useAuth } from '../context/useAuth';
+import { getPrimaryPortalForUser } from '../config/rolePortals';
+import { exportRecordsAsCsv, exportRecordsAsJson } from '../utils/exportRecords';
+import { PortalBreadcrumbs } from './PortalBreadcrumbs';
 
 interface RecordItem {
   id: string;
@@ -27,6 +31,9 @@ export const WorkspaceRecordsView: React.FC<WorkspaceRecordsViewProps> = ({
   subtitle,
   emptyHint,
 }) => {
+  const { user, roles, hasPermission } = useAuth();
+  const primaryPortal = getPrimaryPortalForUser(roles, Boolean(user?.is_superuser));
+  const canExport = hasPermission('analytics.export');
   const [query, setQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -67,15 +74,41 @@ export const WorkspaceRecordsView: React.FC<WorkspaceRecordsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <PortalBreadcrumbs
+        items={[
+          { label: primaryPortal.shortTitle, to: primaryPortal.portalPath },
+          { label: title, to: `/${report}`, current: true },
+        ]}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{title}</h1>
           <p className="text-sm text-gray-600 mt-1">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:border-indigo-800">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-900 border border-gray-300">
             {total} {total === 1 ? 'record' : 'records'}
           </span>
+          {canExport && items.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => exportRecordsAsCsv(`${report}-records.csv`, items)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-900 hover:bg-gray-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => exportRecordsAsJson(`${report}-records.json`, items)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-900 hover:bg-gray-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Export JSON
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={fetchRecords}
@@ -97,7 +130,7 @@ export const WorkspaceRecordsView: React.FC<WorkspaceRecordsViewProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={`Search ${report} records or source document...`}
             aria-label={`Search ${report} records`}
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
           />
         </div>
         <div className="flex gap-2">
@@ -124,7 +157,7 @@ export const WorkspaceRecordsView: React.FC<WorkspaceRecordsViewProps> = ({
       </form>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-gray-100 border border-gray-400 text-gray-900 px-4 py-3 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -161,14 +194,14 @@ export const WorkspaceRecordsView: React.FC<WorkspaceRecordsViewProps> = ({
                   <tr key={item.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-5 py-3.5 font-medium text-gray-900">{item.name}</td>
                     <td className="px-5 py-3.5">
-                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-900 border border-gray-300">
                         {item.type.replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
                       <Link
                         to={`/documents/${item.document_id}`}
-                        className="inline-flex items-center gap-1 text-indigo-600 hover:underline font-medium"
+                        className="inline-flex items-center gap-1 text-gray-900 hover:underline font-medium"
                       >
                         <span>{item.document}</span>
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -177,12 +210,12 @@ export const WorkspaceRecordsView: React.FC<WorkspaceRecordsViewProps> = ({
                     <td className="px-5 py-3.5 text-gray-600">{item.page ?? '—'}</td>
                     <td className="px-5 py-3.5">
                       <span
-                        className={`px-2 py-0.5 rounded text-xs font-semibold ${
+                        className={`px-2 py-0.5 rounded text-xs font-semibold border ${
                           item.confidence >= 0.8
-                            ? 'bg-green-50 text-green-700'
+                            ? 'bg-gray-900 text-white border-gray-900'
                             : item.confidence >= 0.6
-                            ? 'bg-yellow-50 text-yellow-700'
-                            : 'bg-gray-100 text-gray-700'
+                            ? 'bg-gray-200 text-gray-900 border-gray-300'
+                            : 'bg-gray-100 text-gray-700 border-gray-300'
                         }`}
                       >
                         {Math.round(item.confidence * 100)}%

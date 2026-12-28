@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { GitBranch, RefreshCw, Search } from 'lucide-react';
+import { PortalBreadcrumbs } from '../components/PortalBreadcrumbs';
+import { getPrimaryPortalForUser } from '../config/rolePortals';
 import { apiService } from '../services/api';
 import { useAuth } from '../context/useAuth';
 
@@ -17,24 +20,28 @@ interface GraphEdge {
   evidence: string | null;
 }
 
-const NODE_COLORS: Record<string, string> = {
-  EQUIPMENT: '#4f46e5',
-  COMPONENT: '#0891b2',
-  FAILURE: '#dc2626',
-  CAUSE: '#ea580c',
-  MAINTENANCE_ACTIVITY: '#16a34a',
-  INSPECTION: '#9333ea',
-  STANDARD: '#db2777',
-  REGULATION: '#2563eb',
-  LOCATION: '#059669',
+const NODE_FILL_CLASSES: Record<string, string> = {
+  EQUIPMENT: 'fill-gray-900 dark:fill-white',
+  COMPONENT: 'fill-gray-800 dark:fill-gray-200',
+  FAILURE: 'fill-gray-700 dark:fill-gray-300',
+  CAUSE: 'fill-gray-600 dark:fill-gray-400',
+  MAINTENANCE_ACTIVITY: 'fill-neutral-900 dark:fill-neutral-100',
+  INSPECTION: 'fill-neutral-700 dark:fill-neutral-300',
+  STANDARD: 'fill-neutral-600 dark:fill-neutral-400',
+  REGULATION: 'fill-neutral-800 dark:fill-neutral-200',
+  LOCATION: 'fill-gray-500 dark:fill-gray-500',
 };
 
 const KnowledgeGraph: React.FC = () => {
-  const { hasPermission } = useAuth();
-  const canManageGraph = hasPermission('graph.manage');
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
+  const { user, roles, hasPermission } = useAuth();
+  const primaryPortal = getPrimaryPortalForUser(roles, Boolean(user?.is_superuser));
+  const canManageGraph = hasPermission('graph.sync');
+  const canCurate = hasPermission('extraction.edit');
 
-  const [query, setQuery] = useState('');
-  const [appliedQuery, setAppliedQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
+  const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [typeFilter, setTypeFilter] = useState('');
   const [nodes, setNodes] = useState<GraphNode[]>([]);
   const [edges, setEdges] = useState<GraphEdge[]>([]);
@@ -119,7 +126,7 @@ const KnowledgeGraph: React.FC = () => {
         ...node,
         x: cx + radius * Math.cos(angle),
         y: cy + radius * Math.sin(angle),
-        color: NODE_COLORS[node.type] || '#4b5563',
+        fillClass: NODE_FILL_CLASSES[node.type] || 'fill-gray-600 dark:fill-gray-400',
       };
     });
   }, [visibleNodes]);
@@ -148,6 +155,12 @@ const KnowledgeGraph: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <PortalBreadcrumbs
+        items={[
+          { label: primaryPortal.shortTitle, to: primaryPortal.portalPath },
+          { label: 'Knowledge Graph', to: '/knowledge-graph', current: true },
+        ]}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Knowledge Graph</h1>
@@ -155,7 +168,15 @@ const KnowledgeGraph: React.FC = () => {
             Explore connected equipment, components, failure causes, and compliance links across your documents.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canCurate && (
+            <Link
+              to="/knowledge-curation"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Curate Entities
+            </Link>
+          )}
           {canManageGraph && (
             <button
               type="button"
@@ -194,14 +215,14 @@ const KnowledgeGraph: React.FC = () => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter entities by name or document..."
             aria-label="Filter knowledge graph entities"
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
           />
         </div>
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           aria-label="Filter by entity type"
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
         >
           <option value="">All Entity Types ({nodes.length})</option>
           {entityTypes.map((t) => (
@@ -219,12 +240,12 @@ const KnowledgeGraph: React.FC = () => {
       </form>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-gray-100 border border-gray-400 text-gray-900 px-4 py-3 rounded-lg text-sm">
           {error}
         </div>
       )}
       {syncNotice && (
-        <div className="bg-indigo-50 border border-indigo-200 text-indigo-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-gray-100 border border-gray-300 text-gray-900 px-4 py-3 rounded-lg text-sm">
           {syncNotice}
         </div>
       )}
@@ -269,9 +290,10 @@ const KnowledgeGraph: React.FC = () => {
                       y1={src.y}
                       x2={dst.x}
                       y2={dst.y}
-                      stroke={isHighlighted ? '#4f46e5' : '#94a3b8'}
-                      strokeOpacity={isHighlighted ? 0.9 : 0.35}
+                      stroke="currentColor"
+                      strokeOpacity={isHighlighted ? 0.9 : 0.4}
                       strokeWidth={isHighlighted ? 2.2 : 1.2}
+                      className={isHighlighted ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-500'}
                     />
                   </g>
                 );
@@ -299,9 +321,10 @@ const KnowledgeGraph: React.FC = () => {
                       cx={node.x}
                       cy={node.y}
                       r={isSelected ? 17 : 12}
-                      fill={node.color}
-                      stroke={isSelected ? '#111827' : '#ffffff'}
                       strokeWidth={isSelected ? 3 : 2}
+                      className={`${node.fillClass} ${
+                        isSelected ? 'stroke-black dark:stroke-white' : 'stroke-white dark:stroke-black'
+                      }`}
                     />
                     <text
                       x={node.x}
@@ -333,7 +356,7 @@ const KnowledgeGraph: React.FC = () => {
               <div>
                 <div className="text-base font-semibold text-gray-900">{selectedNode.name}</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-900 border border-gray-300">
                     {selectedNode.type.replace(/_/g, ' ')}
                   </span>
                 </div>
@@ -356,13 +379,13 @@ const KnowledgeGraph: React.FC = () => {
                       const peerName = nodeNameById.get(peerId) || peerId;
                       return (
                         <div key={`${edge.from}-${edge.to}-${idx}`} className="p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-xs space-y-1">
-                          <div className="font-semibold text-indigo-700">
+                          <div className="font-semibold text-gray-900">
                             {isOutgoing ? `→ ${edge.type.replace(/_/g, ' ')}` : `← ${edge.type.replace(/_/g, ' ')}`}
                           </div>
                           <button
                             type="button"
                             onClick={() => setSelectedNodeId(peerId)}
-                            className="font-medium text-gray-900 hover:text-indigo-600 hover:underline text-left"
+                            className="font-medium text-gray-900 hover:underline text-left"
                           >
                             {peerName}
                           </button>

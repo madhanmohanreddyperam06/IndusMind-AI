@@ -467,7 +467,7 @@ def add_user(payload: UserCreate, request: Request, actor=Depends(require_permis
              db: Session = Depends(get_db)):
     if get_user_by_email(db, payload.email):
         raise HTTPException(409, "Email already registered")
-    user = create_user(db, payload)
+    user = create_user(db, payload, default_role_name=payload.role_name)
     AuthorizationService.log_audit_event(db=db, user_id=actor.id, action="USER_CREATED",
         resource_type="user", resource_id=str(user.id), result="SUCCESS", request=request)
     return _user_to_response(db, user)

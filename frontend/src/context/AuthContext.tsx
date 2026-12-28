@@ -6,21 +6,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchUser = async () => {
+  const fetchUser = async (): Promise<User | null> => {
     const token = localStorage.getItem('token');
     if (!token) {
       setUser(null);
       setLoading(false);
-      return;
+      return null;
     }
 
     try {
       const currentUser = await apiService.getCurrentUser(token);
       setUser(currentUser);
+      return currentUser;
     } catch (err) {
       console.error('Failed to load authenticated user:', err);
       localStorage.removeItem('token');
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -63,13 +65,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return roles.includes(roleName);
   };
 
-  const login = async (token: string, userData?: User) => {
+  const login = async (token: string, userData?: User): Promise<User | null> => {
     localStorage.setItem('token', token);
     if (userData) {
       setUser(userData);
-    } else {
-      await fetchUser();
+      setLoading(false);
+      return userData;
     }
+    return await fetchUser();
+  };
+
+  const refreshUser = async (): Promise<void> => {
+    await fetchUser();
   };
 
   const logout = () => {
@@ -90,7 +97,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         hasRole,
         login,
         logout,
-        refreshUser: fetchUser,
+        refreshUser,
       }}
     >
       {children}

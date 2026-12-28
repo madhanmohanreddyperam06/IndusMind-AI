@@ -36,6 +36,12 @@ export interface RegisterData {
   email: string;
   full_name: string;
   password: string;
+  role_name?: string;
+}
+
+export interface SelectableRole {
+  name: string;
+  description: string;
 }
 
 export interface LoginData {
@@ -202,8 +208,22 @@ class ApiService {
     });
   }
 
-  async getAccessStatus(): Promise<{ registration: boolean }> {
-    return this.request<{ registration: boolean }>('/workspace/access');
+  async forgotPassword(email: string): Promise<{ message: string; delivery: 'email' | 'local' }> {
+    return this.request<{ message: string; delivery: 'email' | 'local' }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    await this.request<void>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    });
+  }
+
+  async getAccessStatus(): Promise<{ registration: boolean; roles?: SelectableRole[] }> {
+    return this.request<{ registration: boolean; roles?: SelectableRole[] }>('/workspace/access');
   }
 
   async prepareDocument(documentId: string, force = false): Promise<{
@@ -372,6 +392,134 @@ class ApiService {
     });
   }
 
+  async createUser(data: RegisterData): Promise<User> {
+    return this.request<User>('/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getPortals(): Promise<{
+    primary_portal_path: string;
+    primary_role: string;
+    portals: PortalDescriptor[];
+  }> {
+    return this.request('/workspace/portals');
+  }
+
+  async getPortalSummary(): Promise<PortalSummaryResponse> {
+    return this.request('/workspace/portal-summary');
+  }
+
+  async getCurationQueue(params?: {
+    document_id?: string;
+    only_needs_review?: boolean;
+    limit?: number;
+  }): Promise<{
+    documents: CurationQueueDocument[];
+    entities: CurationEntityItem[];
+  }> {
+    const query = new URLSearchParams();
+    if (params?.document_id) query.append('document_id', params.document_id);
+    if (params?.only_needs_review) query.append('only_needs_review', 'true');
+    if (params?.limit) query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return this.request(`/workspace/curation/queue${qs ? `?${qs}` : ''}`);
+  }
+
+  async updateCuratedEntity(
+    entityId: string,
+    payload: { name?: string; entity_type?: string; confidence_score?: number }
+  ): Promise<CurationEntityItem> {
+    return this.request(`/workspace/curation/entities/${entityId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async approveCuratedEntity(entityId: string): Promise<CurationEntityItem> {
+    return this.request(`/workspace/curation/entities/${entityId}/approve`, {
+      method: 'POST',
+    });
+  }
+
+  async deleteCuratedEntity(entityId: string): Promise<{ deleted: string }> {
+    return this.request(`/workspace/curation/entities/${entityId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async queryHybridRetrieval(payload: {
+    query: string;
+    top_k?: number;
+    skip_expansion?: boolean;
+  }): Promise<HybridRetrievalResponse> {
+    return this.request('/retrieval/query', {
+      method: 'POST',
+      body: JSON.stringify({
+        query: payload.query,
+        skip_expansion: payload.skip_expansion ?? false,
+        config: {
+          vector_top_k: payload.top_k ?? 10,
+          keyword_top_k: payload.top_k ?? 10,
+          graph_node_limit: payload.top_k ?? 15,
+        },
+      }),
+    });
+  }
+
+  async analyzeRetrievalQuery(query: string): Promise<{
+    success: boolean;
+    analysis: {
+      original_query: string;
+      question_type: string;
+      intent: string;
+      confidence: number;
+      detected_entities: Array<{ entity_name: string; entity_type: string; confidence: number }>;
+      detected_equipment: string[];
+      keywords: string[];
+    };
+  }> {
+    return this.request('/retrieval/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    });
+  }
+
+  async semanticSearchVectors(payload: {
+    query: string;
+    limit?: number;
+  }): Promise<{
+    query: string;
+    total_results: number;
+    duration_seconds: number;
+    results: Array<{
+      chunk_id: string;
+      document_id: string;
+      chunk_text: string;
+      score: number;
+      page_number?: number;
+      section_title?: string;
+      document_type?: string;
+      metadata?: Record<string, unknown>;
+    }>;
+  }> {
+    return this.request('/embeddings/search', {
+      method: 'POST',
+      body: JSON.stringify({
+        query: payload.query,
+        limit: payload.limit ?? 10,
+      }),
+    });
+  }
+
+  async processAllDocuments(forceReprocess = false): Promise<Record<string, unknown>> {
+    return this.request('/document-processing/process-all', {
+      method: 'POST',
+      body: JSON.stringify({ force_reprocess: forceReprocess }),
+    });
+  }
+
   async streamRagAnswer(
     payload: {
       question: string;
@@ -447,6 +595,156 @@ class ApiService {
       }
     }
   }
+}
+
+export interface PortalDescriptor {
+  role_name: string;
+  description: string;
+  user_count: number;
+  permission_count: number;
+  permissions: string[];
+  assigned: boolean;
+  accessible: boolean;
+  code: string;
+  slug: string;
+  portal_path: string;
+  portal_title: string;
+  short_title: string;
+  lifecycle_stage: string;
+  upstream_roles: string[];
+  downstream_roles: string[];
+}
+
+export interface PortalSummaryResponse {
+  user: {
+    id: number;
+    full_name: string;
+    email: string;
+    is_superuser: boolean;
+  };
+  roles: string[];
+  permissions: string[];
+  primary_portal: PortalDescriptor;
+  accessible_portals: PortalDescriptor[];
+  documents?: {
+    total: number;
+    completed: number;
+    pending: number;
+    failed: number;
+    my_total: number;
+    my_completed: number;
+    my_pending: number;
+    categories: Record<string, number>;
+    statuses: Record<string, number>;
+    recent: Array<{
+      id: string;
+      name: string;
+      category: string;
+      status: string;
+      uploaded_by: string | null;
+      is_owner: boolean;
+      uploaded_at: string | null;
+    }>;
+  };
+  knowledge?: {
+    entities: number;
+    relationships: number;
+    low_confidence_entities: number;
+    approved_entities: number;
+    unextracted_documents: number;
+    maintenance_records: number;
+    compliance_records: number;
+    answers: number;
+    failed_answers: number;
+  };
+  administration?: {
+    users?: {
+      total: number;
+      active: number;
+      disabled: number;
+    };
+    roles?: Array<{
+      id: number;
+      name: string;
+      user_count: number;
+      permission_count: number;
+    }>;
+    permission_count?: number;
+    recent_audit_logs?: Array<{
+      id: number;
+      user_id?: number;
+      action: string;
+      permission?: string;
+      result: string;
+      reason?: string;
+      created_at?: string;
+    }>;
+    denied_audit_count?: number;
+    db_healthy?: boolean;
+  };
+}
+
+export interface CurationQueueDocument {
+  document_id: string;
+  document_name: string;
+  document_category: string;
+  processing_status: string;
+  uploaded_by: string | null;
+  uploaded_at: string | null;
+  entity_count: number;
+  relationship_count: number;
+  low_confidence_count: number;
+  approved_count: number;
+  needs_extraction: boolean;
+}
+
+export interface CurationEntityItem {
+  entity_id: string;
+  name: string;
+  normalized_name: string;
+  entity_type: string;
+  confidence_score: number;
+  document_id: string;
+  document_name: string;
+  page_number: number | null;
+  approved: boolean;
+  approved_at: string | null;
+  updated_at: string | null;
+}
+
+export interface HybridRetrievalItem {
+  evidence_id: string;
+  evidence_type: string;
+  source: string;
+  score: number;
+  confidence?: number;
+  content?: string;
+  chunk_text?: string;
+  document_id?: string;
+  chunk_id?: string;
+  entity_id?: string;
+  relationship_id?: string;
+  graph_node_id?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface HybridRetrievalResponse {
+  query: string;
+  status: string;
+  success: boolean;
+  error_message?: string;
+  total_retrieval_time_ms: number;
+  merged_evidence: HybridRetrievalItem[];
+  query_analysis?: {
+    intent: string;
+    question_type: string;
+    detected_entities: Array<{ entity_name: string; entity_type: string }>;
+    keywords: string[];
+  };
+  query_expansion?: {
+    expanded_query: string;
+    expanded_terms: Array<{ original_term: string; expanded_term: string }>;
+  };
 }
 
 export const apiService = new ApiService(API_BASE_URL);

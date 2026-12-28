@@ -5,26 +5,17 @@ from sqlalchemy.pool import StaticPool
 from app.config.settings import settings
 
 
-def normalize_database_url(raw_url: str) -> str:
-    if raw_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg2://")):
-        return "postgresql+psycopg://" + raw_url.split("://", 1)[1]
-    return raw_url
-
-
 def database_engine():
     url = settings.database_url or settings.mysql_url
     if not url:
         url = URL.create("mysql+pymysql", username=settings.mysql_user, password=settings.mysql_password,
                          host=settings.mysql_host, port=settings.mysql_port, database=settings.mysql_database)
-    else:
-        url = normalize_database_url(url)
-        if url.startswith("sqlite:"):
-            options = {"poolclass": StaticPool} if url.endswith((":memory:", "://")) else {}
-            return create_engine(url, connect_args={"check_same_thread": False}, **options)
-    engine_kwargs = {"pool_pre_ping": True, "echo": settings.debug}
-    if str(url).startswith("postgresql+psycopg://"):
-        engine_kwargs["pool_recycle"] = 300
-    return create_engine(url, **engine_kwargs)
+    elif url.startswith(("postgres://", "postgresql://")):
+        url = "postgresql+psycopg://" + url.split("://", 1)[1]
+    elif url.startswith("sqlite:"):
+        options = {"poolclass": StaticPool} if url.endswith((":memory:", "://")) else {}
+        return create_engine(url, connect_args={"check_same_thread": False}, **options)
+    return create_engine(url, pool_pre_ping=True, echo=settings.debug)
 
 
 engine = database_engine()

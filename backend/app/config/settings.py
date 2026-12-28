@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 from typing import Optional, Literal
 from pathlib import Path
+import os
 import secrets
 
 
@@ -17,6 +18,14 @@ class Settings(BaseSettings):
     secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(48), description="Secret key for JWT")
     algorithm: str = Field(default="HS256", description="JWT algorithm")
     access_token_expire_minutes: int = Field(default=30, description="Access token expiration time")
+    password_reset_expire_minutes: int = Field(default=15, description="Password reset token expiration time (minutes)")
+    frontend_url: str = Field(default="http://localhost:5173", description="Frontend base URL for password reset links")
+    smtp_host: Optional[str] = Field(default=None, description="SMTP server hostname")
+    smtp_port: int = Field(default=587, description="SMTP server port")
+    smtp_user: Optional[str] = Field(default=None, description="SMTP username")
+    smtp_password: Optional[str] = Field(default=None, description="SMTP password")
+    smtp_from_email: Optional[str] = Field(default=None, description="SMTP sender email address")
+    smtp_use_tls: bool = Field(default=True, description="Use STARTTLS for SMTP connections")
     
     database_url: Optional[str] = None
     mysql_url: Optional[str] = None
@@ -50,6 +59,7 @@ class Settings(BaseSettings):
     embedding_device: str = Field(default="cpu", description="Embedding model device (cpu/cuda)")
     embedding_batch_size: int = Field(default=32, description="Embedding batch size")
     embedding_cache_enabled: bool = Field(default=True, description="Enable embedding cache")
+    hf_hub_offline: bool = Field(default=False, description="Force offline HuggingFace Hub cache")
     
     default_chunking_strategy: str = Field(default="hierarchical", description="Default document chunking strategy")
     default_chunk_size: int = Field(default=500, description="Default chunk size (tokens)")
@@ -99,3 +109,5 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+if settings.hf_hub_offline:
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")

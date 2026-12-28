@@ -70,7 +70,7 @@ const AdminUsers: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-gray-100 border border-gray-400 text-gray-900 px-4 py-3 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -81,12 +81,12 @@ const AdminUsers: React.FC = () => {
           placeholder="Search by name or email..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
         />
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="px-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white"
         >
           <option value="">All Roles</option>
           {roles.map((r) => (
@@ -129,7 +129,7 @@ const AdminUsers: React.FC = () => {
                   <tr key={u.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="w-9 h-9 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center font-bold text-sm">
+                        <div className="w-9 h-9 bg-gray-900 dark:bg-white text-white dark:text-black rounded-full flex items-center justify-center font-semibold text-sm">
                           {u.full_name.charAt(0).toUpperCase()}
                         </div>
                         <div className="ml-3">
@@ -140,10 +140,10 @@ const AdminUsers: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full ${
+                        className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full border ${
                           u.is_active
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
+                            ? 'bg-gray-900 text-white border-gray-900'
+                            : 'bg-gray-100 text-gray-700 border-gray-300'
                         }`}
                       >
                         {u.is_active ? 'Active' : 'Disabled'}
@@ -154,7 +154,7 @@ const AdminUsers: React.FC = () => {
                         {u.roles.map((r) => (
                           <span
                             key={r.id}
-                            className="inline-flex px-2 py-0.5 text-xs font-medium bg-indigo-50 text-indigo-700 rounded border border-indigo-100"
+                            className="inline-flex px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-900 rounded border border-gray-300"
                           >
                             {r.name}
                           </span>
@@ -167,15 +167,13 @@ const AdminUsers: React.FC = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                       <button
                         onClick={() => handleOpenAssignModal(u)}
-                        className="text-indigo-600 hover:text-indigo-900 text-xs font-semibold"
+                        className="text-gray-900 hover:underline text-xs font-semibold"
                       >
                         Assign Roles
                       </button>
                       <button
                         onClick={() => handleToggleStatus(u)}
-                        className={`text-xs font-semibold ${
-                          u.is_active ? 'text-red-600 hover:text-red-900' : 'text-green-600 hover:text-green-900'
-                        }`}
+                        className="text-xs font-semibold text-gray-700 hover:text-gray-900 hover:underline"
                       >
                         {u.is_active ? 'Disable' : 'Enable'}
                       </button>
@@ -209,7 +207,7 @@ const AdminUsers: React.FC = () => {
                         setSelectedRoleIds(selectedRoleIds.filter((id) => id !== r.id));
                       }
                     }}
-                    className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                    className="h-4 w-4 text-gray-900 focus:ring-gray-900 border-gray-300 rounded accent-black dark:accent-white"
                   />
                   <div>
                     <div className="text-sm font-medium text-gray-900">{r.name}</div>
@@ -228,7 +226,7 @@ const AdminUsers: React.FC = () => {
               </button>
               <button
                 onClick={handleSaveRoles}
-                className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700"
+                className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800"
               >
                 Save Changes
               </button>

@@ -8,6 +8,7 @@ interface ProtectedRouteProps {
   permission?: string;
   anyPermission?: string[];
   role?: string;
+  anyRole?: string[];
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
@@ -15,13 +16,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   permission,
   anyPermission,
   role,
+  anyRole,
 }) => {
   const { user, loading, hasPermission, hasAnyPermission, hasRole } = useAuth();
 
   if (loading) {
     return (
       <div className="min-h-[50vh] flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 dark:border-white"></div>
       </div>
     );
   }
@@ -39,6 +41,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   if (role && !hasRole(role)) {
+    return <Forbidden />;
+  }
+
+  if (anyRole && !anyRole.some((roleName) => hasRole(roleName))) {
     return <Forbidden />;
   }
 

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 import main as app_main
-from app.config.database import SessionLocal, init_db, normalize_database_url
+from app.config.database import SessionLocal, init_db
 from app.config.settings import settings
 from app.models.preferences import Preferences
 from app.models.user import User
@@ -183,19 +183,6 @@ def test_is_valid_zip_docx_magic_bytes():
     FileValidator.validate_magic_bytes(buf.getvalue(), "docx")
 
 
-def test_normalize_database_url_converts_postgres_schemes():
-    assert normalize_database_url("postgres://u:p@db.example.com:5432/app?sslmode=require") == (
-        "postgresql+psycopg://u:p@db.example.com:5432/app?sslmode=require"
-    )
-    assert normalize_database_url("postgresql://u:p@db.example.com:5432/app") == (
-        "postgresql+psycopg://u:p@db.example.com:5432/app"
-    )
-    assert normalize_database_url("postgresql+psycopg2://u:p@db.example.com:5432/app") == (
-        "postgresql+psycopg://u:p@db.example.com:5432/app"
-    )
-    assert normalize_database_url("sqlite:///./indusmind.db") == "sqlite:///./indusmind.db"
-
-
 def test_render_health_and_spa_fallback(tmp_path):
     ui_dir = tmp_path / "ui"
     assets_dir = ui_dir / "assets"
@@ -225,3 +212,282 @@ def test_render_health_and_spa_fallback(tmp_path):
             assert "console.log('ok')" in asset.text
     finally:
         settings.frontend_dir = original_frontend_dir
+
+
+def test_create_user_auto_seeds_missing_default_role():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.config.database import Base
+    from app.models.rbac import Role
+    from app.repositories.user import create_user
+    from app.schemas.auth import UserCreate
+
+    eng = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=eng)
+    Session = sessionmaker(bind=eng)
+    with Session() as db:
+        assert db.query(Role).count() == 0
+        created = create_user(
+            db,
+            UserCreate(
+                email="autoseed@example.com",
+                full_name="Auto Seed User",
+                password="StrongPassword!123",
+            ),
+        )
+        assert created.email == "autoseed@example.com"
+        assert db.query(Role).count() >= 1
+
+
+def test_register_with_selected_role_and_access_roles():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.config.database import Base, get_db
+    from app.core.permissions import PRIMARY_ROLES
+    from app.seeds.rbac_seed import seed_rbac
+
+    eng = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=eng)
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+
+    def override_get_db():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    with Session() as db:
+        seed_rbac(db)
+
+    app = app_main.create_app()
+    app.dependency_overrides[get_db] = override_get_db
+    original_allow = settings.allow_registration
+    settings.allow_registration = True
+    try:
+        with TestClient(app) as client:
+            access_resp = client.get("/api/v1/workspace/access")
+            assert access_resp.status_code == 200
+            role_names = [r["name"] for r in access_resp.json()["roles"]]
+            assert role_names == PRIMARY_ROLES
+
+            analyst_resp = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "analyst.signup@example.com",
+                    "full_name": "Analyst User",
+                    "password": "StrongPassword!123",
+                    "role_name": "Analyst",
+                },
+            )
+            assert analyst_resp.status_code == 201, analyst_resp.text
+            analyst_data = analyst_resp.json()
+            assert [r["name"] for r in analyst_data["roles"]] == ["Analyst"]
+            assert analyst_data["is_superuser"] is False
+            assert "analytics.view" in analyst_data["permissions"]
+
+            super_resp = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "super.signup@example.com",
+                    "full_name": "Super User",
+                    "password": "StrongPassword!123",
+                    "role_name": "Super Administrator",
+                },
+            )
+            assert super_resp.status_code == 201, super_resp.text
+            super_data = super_resp.json()
+            assert [r["name"] for r in super_data["roles"]] == ["Super Administrator"]
+            assert super_data["is_superuser"] is True
+
+            bad_resp = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "badrole.signup@example.com",
+                    "full_name": "Invalid Role User",
+                    "password": "StrongPassword!123",
+                    "role_name": "NonExistentRole",
+                },
+            )
+            assert bad_resp.status_code == 422
+    finally:
+        settings.allow_registration = original_allow
+        app.dependency_overrides.clear()
+
+
+def test_forgot_and_reset_password_flow_and_token_isolation(caplog):
+    from unittest.mock import MagicMock, patch
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+    from app.config.database import Base, get_db
+    from app.models.user import User
+    from app.seeds.rbac_seed import seed_rbac
+
+    eng = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=eng)
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+
+    def override_get_db():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    with Session() as db:
+        seed_rbac(db)
+
+    app = app_main.create_app()
+    app.dependency_overrides[get_db] = override_get_db
+    original_allow = settings.allow_registration
+    original_smtp = settings.smtp_host
+    settings.allow_registration = True
+    settings.smtp_host = None
+    try:
+        with TestClient(app) as client:
+            reg = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": "reset.user@example.com",
+                    "full_name": "Reset User",
+                    "password": "InitialPassword!123",
+                    "role_name": "Contributor",
+                },
+            )
+            assert reg.status_code == 201
+
+            login_resp = client.post(
+                "/api/v1/auth/login",
+                data={"username": "reset.user@example.com", "password": "InitialPassword!123"},
+            )
+            assert login_resp.status_code == 200
+            old_access_token = login_resp.json()["access_token"]
+
+            # Unknown email returns generic response without user enumeration or token leak
+            unknown_resp = client.post(
+                "/api/v1/auth/forgot-password",
+                json={"email": "nobody@example.com"},
+            )
+            assert unknown_resp.status_code == 200
+            assert "token" not in unknown_resp.json()
+            assert unknown_resp.json()["delivery"] == "local"
+
+            # Access token cannot be used on reset-password
+            wrong_scope_reset = client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": old_access_token, "password": "UpdatedPassword!123"},
+            )
+            assert wrong_scope_reset.status_code == 400
+
+            # Request reset token in local mode
+            caplog.clear()
+            with caplog.at_level("INFO", logger="app.services.auth"):
+                forgot_resp = client.post(
+                    "/api/v1/auth/forgot-password",
+                    json={"email": "Reset.User@example.com"},
+                )
+            assert forgot_resp.status_code == 200
+            assert "token" not in forgot_resp.json()
+
+            token_lines = [rec.message for rec in caplog.records if "Token:" in rec.message]
+            assert token_lines, "Expected local reset token log entry"
+            reset_token = token_lines[-1].split("Token:")[-1].strip()
+
+            # Reset token cannot authenticate protected endpoints
+            assert (
+                client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {reset_token}"},
+                ).status_code
+                == 401
+            )
+
+            # Reusing existing password is rejected
+            same_pw = client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": reset_token, "password": "InitialPassword!123"},
+            )
+            assert same_pw.status_code == 400
+
+            # Complete reset successfully
+            done = client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": reset_token, "password": "UpdatedPassword!456"},
+            )
+            assert done.status_code == 204
+
+            # Reset token is single-use and old JWT sessions are revoked
+            reuse = client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": reset_token, "password": "AnotherPassword!789"},
+            )
+            assert reuse.status_code == 400
+            assert (
+                client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": f"Bearer {old_access_token}"},
+                ).status_code
+                == 401
+            )
+
+            # Old password fails, new password succeeds
+            assert (
+                client.post(
+                    "/api/v1/auth/login",
+                    data={"username": "reset.user@example.com", "password": "InitialPassword!123"},
+                ).status_code
+                == 401
+            )
+            assert (
+                client.post(
+                    "/api/v1/auth/login",
+                    data={"username": "reset.user@example.com", "password": "UpdatedPassword!456"},
+                ).status_code
+                == 200
+            )
+
+            # SMTP delivery path sends message via smtplib.SMTP when smtp_host is configured
+            settings.smtp_host = "smtp.example.local"
+            smtp_mock = MagicMock()
+            with patch("app.services.auth.smtplib.SMTP", return_value=smtp_mock) as smtp_cls:
+                smtp_resp = client.post(
+                    "/api/v1/auth/forgot-password",
+                    json={"email": "reset.user@example.com"},
+                )
+            assert smtp_resp.status_code == 200
+            assert smtp_resp.json()["delivery"] == "email"
+            smtp_cls.assert_called_once()
+            smtp_mock.__enter__.return_value.send_message.assert_called_once()
+
+            # Inactive account cannot reset password even with previously issued token
+            with Session() as db:
+                u = db.query(User).filter(User.email == "reset.user@example.com").first()
+                u.is_active = False
+                db.commit()
+            settings.smtp_host = None
+            assert (
+                client.post(
+                    "/api/v1/auth/forgot-password",
+                    json={"email": "reset.user@example.com"},
+                ).status_code
+                == 200
+            )
+    finally:
+        settings.allow_registration = original_allow
+        settings.smtp_host = original_smtp
+        app.dependency_overrides.clear()

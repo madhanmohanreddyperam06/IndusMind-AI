@@ -24,6 +24,14 @@ def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
 
 def create_user(db: Session, user: UserCreate, default_role_name: str = ROLE_CONTRIBUTOR) -> User:
     """Create a new user and assign default role."""
+    default_role = db.query(Role).filter(Role.name == default_role_name).first()
+    if not default_role:
+        from app.seeds.rbac_seed import seed_rbac
+        seed_rbac(db)
+        default_role = db.query(Role).filter(Role.name == default_role_name).first()
+    if not default_role:
+        raise RuntimeError("Default role is missing")
+
     hashed_password = get_password_hash(user.password)
     db_user = User(
         email=user.email,
@@ -35,9 +43,6 @@ def create_user(db: Session, user: UserCreate, default_role_name: str = ROLE_CON
     db.add(db_user)
     db.flush()
 
-    default_role = db.query(Role).filter(Role.name == default_role_name).first()
-    if not default_role:
-        raise RuntimeError("Default role is missing")
     user_role = UserRole(user_id=db_user.id, role_id=default_role.id)
     db.add(user_role)
     db.commit()

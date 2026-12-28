@@ -1,15 +1,47 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { apiService, RegisterData } from '../services/api'
+import { apiService, RegisterData, SelectableRole } from '../services/api'
 import { ThemeToggle } from '../components/ThemeToggle'
+import BrandLogo from '../components/BrandLogo'
+
+const DEFAULT_SIGNUP_ROLES: SelectableRole[] = [
+  {
+    name: 'Super Administrator',
+    description: 'Full platform governance, security settings, and RBAC control.',
+  },
+  {
+    name: 'Administrator',
+    description: 'Manage workspace users, documents, operations, and health.',
+  },
+  {
+    name: 'Knowledge Manager',
+    description: 'Manage entity extraction reviews, approvals, and graph sync.',
+  },
+  {
+    name: 'Analyst',
+    description: 'Explore analytics, semantic search, knowledge graph, and AI Copilot.',
+  },
+  {
+    name: 'Contributor',
+    description: 'Upload and process industrial documents and query AI Copilot.',
+  },
+  {
+    name: 'Viewer',
+    description: 'Read-only visibility across documents, knowledge graph, and AI insights.',
+  },
+]
 
 function SignUp() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const preselectedRole = searchParams.get('role')
   const [formData, setFormData] = useState<RegisterData>({
     email: '',
     full_name: '',
     password: '',
+    role_name: preselectedRole || 'Contributor',
   })
+  const [availableRoles, setAvailableRoles] = useState<SelectableRole[]>(DEFAULT_SIGNUP_ROLES)
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -20,7 +52,12 @@ function SignUp() {
   useEffect(() => {
     apiService
       .getAccessStatus()
-      .then((res) => setAllowRegistration(res.registration))
+      .then((res) => {
+        setAllowRegistration(res.registration)
+        if (res.roles && res.roles.length > 0) {
+          setAvailableRoles(res.roles)
+        }
+      })
       .catch(() => {})
   }, [])
 
@@ -65,7 +102,7 @@ function SignUp() {
     }
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
@@ -73,40 +110,38 @@ function SignUp() {
   }
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-4 relative">
+    <div className="min-h-screen bg-white flex items-center justify-center px-4 py-4 relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle compact />
       </div>
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-10">
-          <Link to="/" className="inline-block mb-8">
+      <div className="w-full max-w-[376px]">
+        <div className="text-center mb-3.5">
+          <Link to="/" className="inline-flex items-center justify-center gap-2.5">
+            <BrandLogo className="w-8 h-8 text-gray-900 dark:text-white shrink-0" />
             <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">IndusMind AI</h1>
           </Link>
-          <h2 className="text-2xl font-semibold text-gray-900 tracking-tight mb-3">Create your account</h2>
-          <p className="text-sm text-gray-600">
-            Already have an account?{' '}
-            <Link to="/signin" className="font-medium text-gray-900 hover:text-gray-700 transition-colors">
-              Sign in
-            </Link>
-          </p>
         </div>
 
-        {!allowRegistration && (
-          <div className="mb-6 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm">
-            Self-registration is currently disabled. Contact your workspace administrator or{' '}
-            <Link to="/signin" className="font-semibold underline">
-              sign in
-            </Link>.
+        <div className="bg-white border border-gray-200 rounded-xl px-5 py-4">
+          <div className="text-center mb-3.5">
+            <h2 className="text-2xl font-semibold text-gray-900 tracking-tight">Create your account</h2>
           </div>
-        )}
-        {error && (
-          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            {error}
-          </div>
-        )}
-        <form className="space-y-5" onSubmit={handleSubmit}>
+          {!allowRegistration && (
+            <div className="mb-3 bg-gray-100 border border-gray-300 text-gray-900 px-4 py-2 rounded-lg text-sm">
+              Self-registration is currently disabled. Contact your workspace administrator or{' '}
+              <Link to="/signin" className="font-semibold underline">
+                sign in
+              </Link>.
+            </div>
+          )}
+          {error && (
+            <div className="mb-3 bg-gray-100 border border-gray-400 text-gray-900 px-4 py-2 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
+          <form className="space-y-3" onSubmit={handleSubmit}>
           <div>
-            <label htmlFor="full_name" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="full_name" className="block text-sm font-medium text-gray-700 mb-1">
               Full name
             </label>
             <input
@@ -117,13 +152,13 @@ function SignUp() {
               required
               value={formData.full_name}
               onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
+              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
               placeholder="John Doe"
             />
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
               Email address
             </label>
             <input
@@ -134,13 +169,44 @@ function SignUp() {
               required
               value={formData.email}
               onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
+              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
               placeholder="you@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="role_name" className="block text-sm font-medium text-gray-700 mb-1">
+              Account Role
+            </label>
+            <div className="relative">
+              <select
+                id="role_name"
+                name="role_name"
+                required
+                value={formData.role_name}
+                onChange={handleChange}
+                className="w-full appearance-none px-4 py-2.5 pr-12 border border-gray-300 rounded-lg text-sm leading-5 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white focus:border-transparent transition-colors cursor-pointer"
+              >
+                {availableRoles.map((role) => (
+                  <option key={role.name} value={role.name}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
+              <svg
+                aria-hidden="true"
+                className="pointer-events-none w-5 h-5 text-gray-400 absolute right-4 top-1/2 -translate-y-1/2"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
               Password
             </label>
             <div className="relative">
@@ -152,7 +218,7 @@ function SignUp() {
                 required
                 value={formData.password}
                 onChange={handleChange}
-                className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
+                className="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
                 placeholder="••••••••"
               />
               <button
@@ -175,7 +241,7 @@ function SignUp() {
           </div>
 
           <div>
-            <label htmlFor="confirm_password" className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="confirm_password" className="block text-sm font-medium text-gray-700 mb-1">
               Confirm password
             </label>
             <div className="relative">
@@ -187,7 +253,7 @@ function SignUp() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
+                className="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent transition-colors"
                 placeholder="••••••••"
               />
               <button
@@ -212,13 +278,21 @@ function SignUp() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-gray-900 text-white py-3 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-gray-900 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? 'Creating account...' : 'Create account'}
+            {loading ? 'Creating account...' : 'Create Account'}
           </button>
-        </form>
+          </form>
+        </div>
 
-        <div className="text-center mt-8">
+        <p className="text-center text-sm text-gray-600 mt-3">
+          Already have an Account?{' '}
+          <Link to="/signin" className="font-medium text-gray-900 hover:text-gray-700 transition-colors">
+            SignIn
+          </Link>
+        </p>
+
+        <div className="text-center mt-3">
           <Link
             to="/"
             className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 transition-colors"

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Bot, MessageSquare, Plus, Send, Square, Trash2, User as UserIcon } from 'lucide-react';
 import { apiService } from '../services/api';
 import { useAuth } from '../context/useAuth';
@@ -27,15 +27,17 @@ const STARTER_PROMPTS = [
 ];
 
 const AICopilot: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const { hasPermission } = useAuth();
   const canViewHistory = hasPermission('ai.history');
+  const canViewSettings = hasPermission('settings.view');
 
   const [conversations, setConversations] = useState<
     Array<{ conversation_id: string; title: string | null; updated_at: string }>
   >([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState(searchParams.get('q') || '');
   const [streaming, setStreaming] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [error, setError] = useState('');
@@ -49,17 +51,26 @@ const AICopilot: React.FC = () => {
       const list = await apiService.getConversations();
       setConversations(list);
     } catch {
-      // Ignore optional sidebar load error.
+      return;
     }
   }, [canViewHistory]);
 
   useEffect(() => {
+    const prefill = searchParams.get('q');
+    if (prefill) {
+      setQuestion(prefill);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     loadConversations();
-    apiService
-      .getRagConfig()
-      .then((cfg) => setActiveProvider(cfg.llm_provider))
-      .catch(() => {});
-  }, [loadConversations]);
+    if (canViewSettings) {
+      apiService
+        .getRagConfig()
+        .then((cfg) => setActiveProvider(cfg.llm_provider))
+        .catch(() => {});
+    }
+  }, [loadConversations, canViewSettings]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -161,6 +172,9 @@ const AICopilot: React.FC = () => {
             });
           }
           if (event.is_final || event.done) {
+            if (event.provider) {
+              setActiveProvider(event.provider);
+            }
             const finalContent = event.answer || accumulated;
             setMessages((prev) => {
               const next = [...prev];
@@ -220,7 +234,7 @@ const AICopilot: React.FC = () => {
                 <div
                   key={conv.conversation_id}
                   className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors ${
-                    active ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50'
+                    active ? 'bg-gray-900 text-white font-semibold dark:bg-white dark:text-black' : 'text-gray-700 hover:bg-gray-100'
                   }`}
                 >
                   <button
@@ -235,7 +249,7 @@ const AICopilot: React.FC = () => {
                     type="button"
                     onClick={() => handleDeleteConversation(conv.conversation_id)}
                     aria-label="Delete conversation"
-                    className="opacity-70 hover:opacity-100 text-gray-400 hover:text-red-600 p-1"
+                    className={`opacity-70 hover:opacity-100 p-1 ${active ? 'text-white dark:text-black' : 'text-gray-500 hover:text-gray-900'}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -255,14 +269,14 @@ const AICopilot: React.FC = () => {
             </p>
           </div>
           {activeProvider && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+            <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-900 border border-gray-300">
               Provider: {activeProvider}
             </span>
           )}
         </header>
 
         {error && (
-          <div className="mx-5 mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-xs flex items-center justify-between gap-2">
+          <div className="mx-5 mt-4 bg-gray-100 border border-gray-400 text-gray-900 px-4 py-2.5 rounded-lg text-xs flex items-center justify-between gap-2">
             <span>{error}</span>
             <Link to="/documents" className="font-semibold underline shrink-0">
               Manage Documents
@@ -275,7 +289,7 @@ const AICopilot: React.FC = () => {
             <div className="text-center text-sm text-gray-500 py-10">Loading conversation history...</div>
           ) : messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-lg mx-auto space-y-4">
-              <div className="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <div className="w-11 h-11 rounded-full bg-gray-100 text-gray-900 border border-gray-300 flex items-center justify-center">
                 <Bot className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
@@ -304,7 +318,7 @@ const AICopilot: React.FC = () => {
                 className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {msg.role !== 'user' && (
-                  <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-900 border border-gray-300 flex items-center justify-center shrink-0 mt-0.5">
                     <Bot className="h-4 w-4" aria-hidden="true" />
                   </div>
                 )}
@@ -323,7 +337,7 @@ const AICopilot: React.FC = () => {
                     <div className="pt-2 border-t border-gray-200 space-y-2 text-xs">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
                         {msg.confidence !== undefined && (
-                          <span className="px-2 py-0.5 rounded bg-green-50 text-green-700 font-semibold">
+                          <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-900 border border-gray-300 font-semibold">
                             Confidence {Math.round(msg.confidence * 100)}%
                           </span>
                         )}
@@ -341,7 +355,7 @@ const AICopilot: React.FC = () => {
                               key={`${cit.chunk_id}-${cIdx}`}
                               className="p-2 rounded bg-white border border-gray-200 text-[11px] text-gray-600 space-y-0.5"
                             >
-                              <div className="flex items-center justify-between font-medium text-indigo-700">
+                              <div className="flex items-center justify-between font-medium text-gray-900">
                                 <Link to={`/documents/${cit.document_id}`} className="hover:underline">
                                   Document {cit.document_id.slice(0, 8)}...
                                 </Link>
@@ -356,7 +370,7 @@ const AICopilot: React.FC = () => {
                   )}
                 </div>
                 {msg.role === 'user' && (
-                  <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-full bg-gray-900 dark:bg-white text-white dark:text-black flex items-center justify-center shrink-0 mt-0.5">
                     <UserIcon className="h-4 w-4" aria-hidden="true" />
                   </div>
                 )}
@@ -380,13 +394,13 @@ const AICopilot: React.FC = () => {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask a question about your manuals, failures, or standards..."
             aria-label="Ask AI Copilot"
-            className="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+            className="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white disabled:opacity-60"
           />
           {streaming ? (
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-gray-800"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
               Stop

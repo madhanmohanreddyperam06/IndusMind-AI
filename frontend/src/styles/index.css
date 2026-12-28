@@ -1,6 +1,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@tailwind variants;
+
+@property --hero-spot-inner {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --hero-spot-outer {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 0px;
+}
 
 :root {
   color-scheme: light dark;
@@ -14,184 +27,757 @@
   }
 }
 
-body {
-  margin: 0;
+body,
+button,
+input,
+select,
+textarea {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f9fafb;
-  color: #111827;
+}
+
+body {
+  margin: 0;
+  background-color: #ffffff;
+  color: #111111;
 }
 
 .dark body {
-  background-color: #0b0f19;
-  color: #f3f4f6;
+  background-color: #000000;
+  color: #f5f5f5;
 }
 
 .dark :where(.bg-white) {
-  background-color: #111827;
+  background-color: #0a0a0a;
 }
 
-.dark :where(.bg-gray-50) {
-  background-color: #0b0f19;
+.dark :where(.bg-gray-50),
+.dark :where(.bg-neutral-50) {
+  background-color: #000000;
 }
 
-.dark :where(.bg-gray-100) {
-  background-color: #1f2937;
+.dark :where(.bg-gray-100),
+.dark :where(.bg-neutral-100) {
+  background-color: #171717;
 }
 
-.dark :where(.bg-gray-200) {
-  background-color: #374151;
+.dark :where(.bg-gray-200),
+.dark :where(.bg-neutral-200) {
+  background-color: #262626;
 }
 
-.dark :where(.hover\:bg-gray-50:hover) {
-  background-color: #1f2937;
+.dark :where(.hover\:bg-gray-50, .hover\:bg-neutral-50):hover {
+  background-color: #171717;
 }
 
-.dark :where(.hover\:bg-gray-100:hover) {
-  background-color: #374151;
+.dark :where(.hover\:bg-gray-100, .hover\:bg-neutral-100):hover {
+  background-color: #262626;
 }
 
-.dark :where(.text-gray-900) {
-  color: #f9fafb;
+.dark :where(.hover\:bg-gray-200, .hover\:bg-neutral-200):hover {
+  background-color: #333333;
 }
 
-.dark :where(.text-gray-800) {
-  color: #f3f4f6;
+.dark :where(.hover\:bg-gray-900):hover {
+  background-color: #ffffff;
+  color: #000000;
 }
 
-.dark :where(.text-gray-700) {
-  color: #e5e7eb;
+.dark :where(.hover\:text-gray-900, .hover\:text-neutral-900, .hover\:text-black):hover {
+  color: #ffffff;
 }
 
-.dark :where(.text-gray-600) {
-  color: #d1d5db;
+.dark :where(.hover\:text-gray-800, .hover\:text-neutral-800):hover {
+  color: #f5f5f5;
 }
 
-.dark :where(.text-gray-500) {
-  color: #9ca3af;
+.dark :where(.hover\:text-gray-700, .hover\:text-neutral-700):hover {
+  color: #e5e5e5;
+}
+
+.dark :where(.hover\:text-gray-600, .hover\:text-neutral-600):hover {
+  color: #d4d4d4;
+}
+
+.dark :where(.text-gray-900),
+.dark :where(.text-neutral-900),
+.dark :where(.text-black) {
+  color: #ffffff;
+}
+
+.dark :where(.text-gray-800),
+.dark :where(.text-neutral-800) {
+  color: #f5f5f5;
+}
+
+.dark :where(.text-gray-700),
+.dark :where(.text-neutral-700) {
+  color: #e5e5e5;
+}
+
+.dark :where(.text-gray-600),
+.dark :where(.text-neutral-600) {
+  color: #d4d4d4;
+}
+
+.dark :where(.text-gray-500),
+.dark :where(.text-neutral-500) {
+  color: #a3a3a3;
+}
+
+.dark :where(.text-gray-400),
+.dark :where(.text-neutral-400) {
+  color: #a3a3a3;
 }
 
 .dark :where(.border-gray-100),
-.dark :where(.border-gray-200) {
-  border-color: #1f2937;
+.dark :where(.border-gray-200),
+.dark :where(.border-neutral-100),
+.dark :where(.border-neutral-200) {
+  border-color: #262626;
 }
 
-.dark :where(.border-gray-300) {
-  border-color: #374151;
+.dark :where(.border-gray-300),
+.dark :where(.border-neutral-300) {
+  border-color: #404040;
+}
+
+.dark :where(.hover\:border-gray-300):hover {
+  border-color: #525252;
+}
+
+.dark :where(.hover\:border-gray-400):hover {
+  border-color: #a3a3a3;
+}
+
+.dark :where(.hover\:border-gray-900):hover {
+  border-color: #ffffff;
 }
 
 .dark :where(.divide-gray-200 > :not([hidden]) ~ :not([hidden])),
 .dark :where(.divide-gray-100 > :not([hidden]) ~ :not([hidden])) {
-  border-color: #1f2937;
-}
-
-.dark :where(.bg-indigo-50) {
-  background-color: rgba(79, 70, 229, 0.16);
-}
-
-.dark :where(.text-indigo-700),
-.dark :where(.text-indigo-600),
-.dark :where(.text-indigo-800),
-.dark :where(.text-indigo-900) {
-  color: #a5b4fc;
-}
-
-.dark :where(.bg-blue-50) {
-  background-color: rgba(37, 99, 235, 0.16);
-}
-
-.dark :where(.text-blue-700),
-.dark :where(.text-blue-800) {
-  color: #93c5fd;
-}
-
-.dark :where(.bg-green-50),
-.dark :where(.bg-emerald-50) {
-  background-color: rgba(16, 185, 129, 0.16);
-}
-
-.dark :where(.text-green-700),
-.dark :where(.text-green-800),
-.dark :where(.text-emerald-700) {
-  color: #6ee7b7;
-}
-
-.dark :where(.bg-red-50) {
-  background-color: rgba(239, 68, 68, 0.16);
-}
-
-.dark :where(.text-red-700),
-.dark :where(.text-red-800) {
-  color: #fca5a5;
-}
-
-.dark :where(.bg-yellow-50),
-.dark :where(.bg-amber-50) {
-  background-color: rgba(245, 158, 11, 0.16);
-}
-
-.dark :where(.text-yellow-700),
-.dark :where(.text-yellow-800),
-.dark :where(.text-amber-800) {
-  color: #fcd34d;
-}
-
-.dark :where(.bg-purple-50) {
-  background-color: rgba(147, 51, 234, 0.16);
-}
-
-.dark :where(.text-purple-700),
-.dark :where(.text-purple-800) {
-  color: #d8b4fe;
-}
-
-.dark :where(.from-gray-50) {
-  --tw-gradient-from: #0b0f19 var(--tw-gradient-from-position);
-  --tw-gradient-to: rgb(11 15 25 / 0) var(--tw-gradient-to-position);
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
-}
-
-.dark :where(.to-indigo-50) {
-  --tw-gradient-to: #111827 var(--tw-gradient-to-position);
+  border-color: #262626;
 }
 
 .dark input,
 .dark select,
 .dark textarea {
-  background-color: #1f2937;
-  color: #f9fafb;
-  border-color: #374151;
+  background-color: #111111;
+  color: #ffffff;
+  border-color: #404040;
+}
+
+.dark select option {
+  background-color: #111111;
+  color: #ffffff;
 }
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: #9ca3af;
+  color: #8c8c8c;
+}
+
+.dark :where(.focus\:ring-gray-900):focus,
+.dark :where(.focus-visible\:ring-gray-900):focus-visible {
+  --tw-ring-color: #ffffff;
+}
+
+.dark :where(.focus\:ring-gray-400):focus {
+  --tw-ring-color: #a3a3a3;
+}
+
+.dark ::selection {
+  background-color: #ffffff;
+  color: #000000;
 }
 
 .dark :where(button.bg-gray-900),
-.dark :where(a.bg-gray-900) {
-  background-color: #4f46e5;
-  color: #ffffff;
+.dark :where(a.bg-gray-900),
+.dark :where(button.bg-black),
+.dark :where(a.bg-black) {
+  background-color: #ffffff;
+  color: #000000;
 }
 
-.dark :where(button.bg-gray-900:hover),
-.dark :where(a.bg-gray-900:hover) {
-  background-color: #4338ca;
+.dark :where(button.bg-gray-900, a.bg-gray-900, button.bg-black, a.bg-black, .bg-gray-900.hover\:bg-gray-800):hover {
+  background-color: #e5e5e5;
+  color: #000000;
+}
+
+.dark :where(.bg-gray-900.text-white) {
+  background-color: #ffffff;
+  color: #000000;
 }
 
 .dark :where(footer.bg-gray-900) {
-  background-color: #030712;
-  border-top: 1px solid #1f2937;
+  background-color: #000000;
+  color: #f5f5f5;
+  border-top: 1px solid #262626;
 }
 
 .dark :where(.border-gray-900) {
-  border-color: #818cf8;
+  border-color: #ffffff;
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: inherit;
+}
+
+/* Landing page monochrome textures, transitions & compositor-friendly motion */
+.hero-spotlight-grid {
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.08) 1px, transparent 1px),
+    radial-gradient(circle, rgba(17, 17, 17, 0.16) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px, 16px 16px;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--hero-mouse-x, 72%) var(--hero-mouse-y, 48%),
+    black var(--hero-spot-inner, 0px),
+    transparent var(--hero-spot-outer, 0px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--hero-mouse-x, 72%) var(--hero-mouse-y, 48%),
+    black var(--hero-spot-inner, 0px),
+    transparent var(--hero-spot-outer, 0px)
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  transition: --hero-spot-inner 0.28s ease-out, --hero-spot-outer 0.28s ease-out;
+}
+
+.hero-interactive-host:hover .hero-spotlight-grid {
+  --hero-spot-inner: 90px;
+  --hero-spot-outer: 280px;
+}
+
+.dark .hero-spotlight-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.2) 1px, transparent 1px);
+}
+
+.landing-scroll-progress {
+  display: none;
+}
+
+.landing-section-fit {
+  min-height: calc(100vh - 3.5rem);
+  min-height: calc(100svh - 3.5rem);
+}
+
+@media (min-width: 640px) {
+  .landing-section-fit {
+    min-height: calc(100vh - 4rem);
+    min-height: calc(100svh - 4rem);
+  }
+}
+
+.hero-marquee-viewport {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 12%,
+    black 88%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 12%,
+    black 88%,
+    transparent
+  );
+}
+
+.hero-marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hero-marquee-scroll {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .hero-marquee-track {
+    animation: hero-marquee-scroll 38s linear infinite;
+    will-change: transform;
+  }
+
+  .hero-marquee-viewport:hover .hero-marquee-track,
+  .hero-marquee-viewport:focus-within .hero-marquee-track {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-marquee-viewport {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .hero-marquee-track {
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hero-marquee-clone {
+    display: none;
+  }
+}
+
+.welcome-splash {
+  transition: opacity 0.25s ease;
+}
+
+.welcome-splash[data-welcome-state='exiting'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flow-center-console {
+  translate: -50% -50%;
+}
+
+.flow-stage-node {
+  translate: -50% -50%;
+  scale: 1;
+  transition:
+    scale 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.flow-stage-node:hover,
+.flow-stage-node:focus-visible {
+  scale: 1.04;
+}
+
+.flow-stage-node[data-active='true'] {
+  scale: 1.06;
+}
+
+.landing-blueprint-dots {
+  background-color: #fafafa;
+  background-image: radial-gradient(circle, rgba(17, 17, 17, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dark .landing-blueprint-dots {
+  background-color: #050505;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+}
+
+.landing-dot-white {
+  background-color: #ffffff;
+}
+
+.landing-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s ease;
+}
+
+.landing-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(17, 17, 17, 0.055),
+    transparent 70%
+  );
+}
+
+.dark .landing-spotlight-card::before {
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.08),
+    transparent 70%
+  );
+}
+
+.landing-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Scroll reveal & entrance animations cleanly gated by reduced-motion preference */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes landing-fade-up {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 18px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes landing-scroll-drift {
+    from {
+      transform: translate3d(0, 0, 0) scale(1.02);
+    }
+    to {
+      transform: translate3d(0, 22px, 0) scale(1.04);
+    }
+  }
+
+  .landing-hero-enter {
+    animation: landing-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .landing-hero-enter-delay-1 {
+    animation: landing-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  }
+
+  .landing-hero-enter-delay-2 {
+    animation: landing-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+  }
+
+  .landing-hero-enter-delay-3 {
+    animation: landing-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+  }
+
+  .landing-spotlight-card:hover {
+    transform: translate3d(0, -4px, 0);
+  }
+
+  [data-reveal='hidden'] {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+
+  [data-reveal='visible'] {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes role-orbit-cw {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes role-orbit-ccw {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes role-scan-vertical {
+    0%,
+    100% {
+      transform: translate3d(0, -18px, 0);
+      opacity: 0.35;
+    }
+    50% {
+      transform: translate3d(0, 18px, 0);
+      opacity: 0.95;
+    }
+  }
+
+  @keyframes role-node-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.72;
+    }
+    50% {
+      transform: scale(1.12);
+      opacity: 1;
+    }
+  }
+
+  @keyframes role-pulse-shift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+      opacity: 0.65;
+    }
+    50% {
+      transform: translate3d(12px, 0, 0);
+      opacity: 1;
+    }
+  }
+
+  .role-slide-track {
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .role-bg-zoom {
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .role-card-active:hover .role-bg-zoom {
+    transform: scale(1.06);
+  }
+
+  .role-orbit-cw {
+    transform-origin: center;
+    animation: role-orbit-cw 28s linear infinite;
+  }
+
+  .role-orbit-ccw {
+    transform-origin: center;
+    animation: role-orbit-ccw 22s linear infinite;
+  }
+
+  .role-scan-beam {
+    animation: role-scan-vertical 4.5s ease-in-out infinite;
+  }
+
+  .role-node-breathe {
+    transform-origin: center;
+    animation: role-node-breathe 3.8s ease-in-out infinite;
+  }
+
+  .role-pulse-shift {
+    animation: role-pulse-shift 3.4s ease-in-out infinite;
+  }
+
+  [data-paused='true'] .role-orbit-cw,
+  [data-paused='true'] .role-orbit-ccw,
+  [data-paused='true'] .role-scan-beam,
+  [data-paused='true'] .role-node-breathe,
+  [data-paused='true'] .role-pulse-shift {
+    animation-play-state: paused;
+  }
+
+  @keyframes landing-hero-ambient {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1.04);
+    }
+    50% {
+      transform: translate3d(-0.6%, -0.6%, 0) scale(1.08);
+    }
+    100% {
+      transform: translate3d(0.6%, 0.4%, 0) scale(1.05);
+    }
+  }
+
+  @keyframes landing-signal-dash {
+    to {
+      stroke-dashoffset: -120;
+    }
+  }
+
+  @keyframes landing-scan-sweep {
+    0% {
+      transform: translate3d(-100%, 0, 0);
+      opacity: 0;
+    }
+    20%,
+    80% {
+      opacity: 0.45;
+    }
+    100% {
+      transform: translate3d(100%, 0, 0);
+      opacity: 0;
+    }
+  }
+
+  @keyframes landing-scroll-progress-bar {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .landing-hero-ambient {
+    transform-origin: center center;
+    animation: landing-hero-ambient 20s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  .landing-signal-dash {
+    stroke-dasharray: 8 16;
+    animation: landing-signal-dash 6s linear infinite;
+  }
+
+  .landing-scan-sweep {
+    animation: landing-scan-sweep 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  @keyframes flow-dash-reverse {
+    to {
+      stroke-dashoffset: 120;
+    }
+  }
+
+  .flow-rect-cw {
+    stroke-dasharray: 6 12;
+    animation: landing-signal-dash 9s linear infinite;
+  }
+
+  .flow-rect-ccw {
+    stroke-dasharray: 4 10;
+    animation: flow-dash-reverse 11s linear infinite;
+  }
+
+  .flow-arc-pulse {
+    stroke-dasharray: 10 14;
+    animation: landing-signal-dash 5s linear infinite;
+  }
+
+  @keyframes welcome-logo-enter {
+    0% {
+      opacity: 0;
+      transform: scale(0.84);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes welcome-halo-pulse {
+    0% {
+      opacity: 0;
+      transform: scale(0.76);
+    }
+    45% {
+      opacity: 0.2;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.48);
+    }
+  }
+
+  @keyframes welcome-wordmark-enter {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .welcome-logo-mark {
+    animation: welcome-logo-enter 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+
+  .welcome-logo-halo {
+    animation: welcome-halo-pulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+    will-change: transform, opacity;
+  }
+
+  .welcome-wordmark {
+    animation: welcome-wordmark-enter 1.7s cubic-bezier(0.22, 1, 0.36, 1) 2.0s both;
+    will-change: transform, opacity;
+  }
+
+  .welcome-splash {
+    transition:
+      opacity 1s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .welcome-splash[data-welcome-state='exiting'] {
+    transform: scale(1.03);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .landing-hero-parallax {
+      animation: landing-scroll-drift linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 700px;
+    }
+
+    .landing-scroll-progress {
+      display: block;
+      transform-origin: left center;
+      animation: landing-scroll-progress-bar linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(2px);
+}
+
+.portal-breadcrumb > ol > li + li::before {
+  content: "/" / "";
+  margin-inline: 0.5rem;
+  opacity: 0.45;
+}
+
+.portal-tab {
+  position: relative;
+}
+
+.portal-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2.5px solid currentColor;
+}
+
+.portal-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+@media (forced-colors: active) {
+  .portal-breadcrumb a[aria-current="page"],
+  [aria-current="page"] {
+    text-decoration: underline;
+    border: 1px solid ButtonText;
+  }
+
+  .portal-tab[aria-selected="true"]::after {
+    border-block-end-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-spotlight-grid {
+    transition: none !important;
+  }
 }

@@ -20,7 +20,7 @@ export const ThemeToggle: React.FC<{ compact?: boolean; className?: string }> = 
       role="group"
       aria-label="Color theme"
       className={cn(
-        'inline-flex items-center rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-100/80 dark:bg-slate-800/90 p-0.5',
+        'inline-flex items-center rounded-lg border border-gray-200 dark:border-neutral-700 bg-gray-100 dark:bg-neutral-900 p-0.5',
         className
       )}
     >
@@ -35,11 +35,11 @@ export const ThemeToggle: React.FC<{ compact?: boolean; className?: string }> = 
             title={`${label} theme`}
             aria-label={`${label} theme`}
             className={cn(
-              'inline-flex items-center justify-center rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+              'inline-flex items-center justify-center rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 dark:focus-visible:ring-white',
               compact ? 'px-2 py-1.5' : 'px-2.5 py-1.5 gap-1.5',
               active
-                ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                : 'text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white'
+                ? 'bg-white dark:bg-white text-black dark:text-black shadow-sm'
+                : 'text-gray-600 dark:text-neutral-300 hover:text-black dark:hover:text-white'
             )}
           >
             <Icon className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiService, Role, Permission } from '../../services/api';
+import { useAuth } from '../../context/useAuth';
+import { getPortalByRoleName, getPrimaryPortalForUser } from '../../config/rolePortals';
+import { PortalBreadcrumbs } from '../../components/PortalBreadcrumbs';
 
 const AdminRoles: React.FC = () => {
+  const { user, roles: userRoles, hasPermission } = useAuth();
+  const primaryPortal = getPrimaryPortalForUser(userRoles, Boolean(user?.is_superuser));
+  const canManagePermissions = hasPermission('permission.manage');
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -9,25 +16,25 @@ const AdminRoles: React.FC = () => {
   const [selectedPermissionIds, setSelectedPermissionIds] = useState<number[]>([]);
   const [isEditing, setIsEditing] = useState(false);
 
-  const loadRoles = async () => {
+  const loadRoles = useCallback(async () => {
     try {
       setLoading(true);
-      const [roleList, permList] = await Promise.all([
-        apiService.getRoles(),
-        apiService.getPermissions(),
-      ]);
+      const roleList = await apiService.getRoles();
       setRoles(roleList);
-      setPermissions(permList);
+      if (canManagePermissions) {
+        const permList = await apiService.getPermissions().catch(() => []);
+        setPermissions(permList);
+      }
     } catch (err) {
       console.error('Failed to load roles:', err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [canManagePermissions]);
 
   useEffect(() => {
     loadRoles();
-  }, []);
+  }, [loadRoles]);
 
   const handleOpenEdit = (role: Role) => {
     setSelectedRole(role);
@@ -49,10 +56,16 @@ const AdminRoles: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <PortalBreadcrumbs
+        items={[
+          { label: primaryPortal.shortTitle, to: primaryPortal.portalPath },
+          { label: 'Role Management', to: '/admin/roles', current: true },
+        ]}
+      />
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Role Management</h1>
         <p className="text-sm text-gray-500">
-          View system production roles, assigned users count, and granted permissions.
+          View system production roles, linked portals, assigned user counts, and granted permissions.
         </p>
       </div>
 
@@ -60,37 +73,60 @@ const AdminRoles: React.FC = () => {
         <div className="p-8 text-center text-gray-500">Loading system roles...</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {roles.map((role) => (
-            <div
-              key={role.id}
-              className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-gray-900">{role.name}</h3>
-                  {role.is_system_role && (
-                    <span className="px-2 py-0.5 text-xs font-semibold bg-blue-50 text-blue-700 rounded border border-blue-100">
-                      System Role
-                    </span>
+          {roles.map((role) => {
+            const rolePortal = getPortalByRoleName(role.name);
+            const canEnterPortal = Boolean(
+              user?.is_superuser || userRoles.includes('Super Administrator') || userRoles.includes(role.name)
+            );
+            return (
+              <div
+                key={role.id}
+                className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-bold text-gray-900">{role.name}</h3>
+                    {role.is_system_role && (
+                      <span className="px-2 py-0.5 text-xs font-semibold bg-gray-100 text-gray-900 rounded border border-gray-300">
+                        {rolePortal ? `Portal ${rolePortal.code}` : 'System Role'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-600 leading-relaxed min-h-[3rem]">{role.description}</p>
+                  <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
+                    <span>Users: <strong className="text-gray-800">{role.user_count ?? 0}</strong></span>
+                    <span>Permissions: <strong className="text-gray-800">{role.permissions?.length ?? 0}</strong></span>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-gray-100 flex flex-wrap justify-between items-center gap-2">
+                  {rolePortal && canEnterPortal ? (
+                    <Link
+                      to={rolePortal.portalPath}
+                      className="text-xs font-semibold px-3 py-1.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+                    >
+                      Open {rolePortal.shortTitle}
+                    </Link>
+                  ) : (
+                    <Link
+                      to={`/portals?focus=${rolePortal?.slug || ''}`}
+                      className="text-xs font-medium text-gray-700 hover:underline"
+                    >
+                      Inspect Ecosystem Link
+                    </Link>
+                  )}
+                  {canManagePermissions && (
+                    <button
+                      onClick={() => handleOpenEdit(role)}
+                      className="text-xs font-semibold px-3 py-1.5 bg-gray-100 text-gray-900 border border-gray-300 rounded-lg hover:bg-gray-200 transition-colors"
+                    >
+                      Configure Permissions
+                    </button>
                   )}
                 </div>
-                <p className="text-xs text-gray-600 leading-relaxed min-h-[3rem]">{role.description}</p>
-                <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-                  <span>Users: <strong className="text-gray-800">{role.user_count ?? 0}</strong></span>
-                  <span>Permissions: <strong className="text-gray-800">{role.permissions?.length ?? 0}</strong></span>
-                </div>
               </div>
-
-              <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end">
-                <button
-                  onClick={() => handleOpenEdit(role)}
-                  className="text-xs font-semibold px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 transition-colors"
-                >
-                  Configure Permissions
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -130,7 +166,7 @@ const AdminRoles: React.FC = () => {
                               setSelectedPermissionIds(selectedPermissionIds.filter((id) => id !== p.id));
                             }
                           }}
-                          className="mt-0.5 h-3.5 w-3.5 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                          className="mt-0.5 h-3.5 w-3.5 text-gray-900 focus:ring-gray-900 border-gray-300 rounded accent-black dark:accent-white"
                         />
                         <div>
                           <div className="font-semibold text-gray-900">{p.name}</div>
@@ -152,7 +188,7 @@ const AdminRoles: React.FC = () => {
               </button>
               <button
                 onClick={handleSavePermissions}
-                className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700"
+                className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800"
               >
                 Save Permissions
               </button>

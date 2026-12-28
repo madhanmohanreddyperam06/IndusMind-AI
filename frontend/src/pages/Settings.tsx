@@ -139,12 +139,12 @@ const Settings: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-gray-100 border border-gray-400 text-gray-900 px-4 py-3 rounded-lg text-sm">
           {error}
         </div>
       )}
       {savedNotice && (
-        <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
+        <div className="bg-gray-100 border border-gray-300 text-gray-900 px-4 py-3 rounded-lg text-sm">
           {savedNotice}
         </div>
       )}
@@ -168,10 +168,10 @@ const Settings: React.FC = () => {
         >
           <div className="flex items-center justify-between border-b border-gray-200 pb-3">
             <div className="flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <Sliders className="h-4 w-4 text-gray-900" aria-hidden="true" />
               <h2 className="text-base font-semibold text-gray-900">AI &amp; Chunking Configuration</h2>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-900 border border-gray-300">
               Active: {activeRuntimeProvider}
             </span>
           </div>
@@ -186,7 +186,7 @@ const Settings: React.FC = () => {
                 value={llmProvider}
                 disabled={!canUpdateSettings || saving}
                 onChange={(e) => setLlmProvider(e.target.value as 'openai' | 'gemini' | 'ollama')}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white disabled:opacity-60"
               >
                 <option value="openai">OpenAI ({models.openai_model || 'gpt-4.1-mini'})</option>
                 <option value="gemini">Google Gemini ({models.gemini_model || 'gemini-3.1-flash-lite'})</option>
@@ -207,7 +207,7 @@ const Settings: React.FC = () => {
                 disabled={!canUpdateSettings || saving}
                 value={temperature}
                 onChange={(e) => setTemperature(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white disabled:opacity-60"
               />
             </div>
 
@@ -223,7 +223,7 @@ const Settings: React.FC = () => {
                 disabled={!canUpdateSettings || saving}
                 value={chunkSize}
                 onChange={(e) => setChunkSize(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white disabled:opacity-60"
               />
             </div>
 
@@ -239,7 +239,7 @@ const Settings: React.FC = () => {
                 disabled={!canUpdateSettings || saving}
                 value={chunkOverlap}
                 onChange={(e) => setChunkOverlap(Number(e.target.value))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 dark:focus:ring-white disabled:opacity-60"
               />
             </div>
           </div>
@@ -267,7 +267,7 @@ const Settings: React.FC = () => {
 
         <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-4 shadow-sm">
           <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
-            <Activity className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <Activity className="h-4 w-4 text-gray-900" aria-hidden="true" />
             <h2 className="text-base font-semibold text-gray-900">Service Diagnostics</h2>
           </div>
 
@@ -275,7 +275,7 @@ const Settings: React.FC = () => {
             <div className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg">
               <span className="font-medium text-gray-700">Database &amp; Core API</span>
               {workspaceHealthy ? (
-                <span className="inline-flex items-center gap-1 text-green-700 font-semibold">
+                <span className="inline-flex items-center gap-1 text-gray-900 font-semibold">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Healthy
                 </span>
               ) : (
@@ -319,7 +319,7 @@ const Settings: React.FC = () => {
                       {p.model && <div className="text-[11px] text-gray-500">{p.model}</div>}
                     </div>
                     {p.available ? (
-                      <CheckCircle2 className="h-4 w-4 text-green-600" aria-label="Configured" />
+                      <CheckCircle2 className="h-4 w-4 text-gray-900" aria-label="Configured" />
                     ) : (
                       <XCircle className="h-4 w-4 text-gray-400" aria-label="Not configured" />
                     )}
