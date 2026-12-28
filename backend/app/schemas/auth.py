@@ -2,7 +2,7 @@ from pydantic import field_validator, BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from app.schemas.rbac import RoleSimpleResponse
-from app.core.permissions import PRIMARY_ROLES, ROLE_CONTRIBUTOR
+from app.core.permissions import PRIMARY_ROLES, PUBLIC_REGISTRATION_ROLES, ROLE_CONTRIBUTOR
 
 
 class UserBase(BaseModel):
@@ -23,7 +23,7 @@ class NewPassword(BaseModel):
 
 
 class UserCreate(UserBase, NewPassword):
-    """Schema for user registration."""
+    """Schema for administrative user creation."""
     role_name: str = Field(default=ROLE_CONTRIBUTOR, description="Selected primary RBAC role")
 
     @field_validator("role_name")
@@ -32,6 +32,21 @@ class UserCreate(UserBase, NewPassword):
         normalized = value.strip()
         if normalized not in PRIMARY_ROLES:
             raise ValueError(f"Unsupported role '{value}'. Must be one of: {', '.join(PRIMARY_ROLES)}")
+        return normalized
+
+
+class PublicUserCreate(UserCreate):
+    """Schema for public self-registration (non-privileged roles only)."""
+
+    @field_validator("role_name")
+    @classmethod
+    def validate_role_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if normalized not in PUBLIC_REGISTRATION_ROLES:
+            raise ValueError(
+                f"Role '{normalized}' is not available for self-registration. "
+                f"Must be one of: {', '.join(PUBLIC_REGISTRATION_ROLES)}"
+            )
         return normalized
 
 

@@ -14,6 +14,7 @@ from app.config.settings import settings
 from app.core.logging import setup_logging
 from app.core.permissions import (
     PRIMARY_ROLES,
+    PUBLIC_REGISTRATION_ROLES,
     ROLE_ADMINISTRATOR,
     ROLE_ANALYST,
     ROLE_CONTRIBUTOR,
@@ -156,7 +157,7 @@ def access():
         "registration": settings.allow_registration,
         "roles": [
             {"name": role_name, "description": ROLE_DESCRIPTIONS.get(role_name, "")}
-            for role_name in PRIMARY_ROLES
+            for role_name in PUBLIC_REGISTRATION_ROLES
         ],
     }
 

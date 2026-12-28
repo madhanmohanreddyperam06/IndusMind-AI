@@ -27,6 +27,8 @@ const CORE_MODULES = [
   { label: 'Compliance & Safety', path: '/compliance', icon: ShieldCheck },
 ]
 
+const PUBLIC_SIGNUP_ROLES = new Set(['Contributor', 'Analyst', 'Viewer'])
+
 const PLATFORM_ROLES = ROLE_PORTALS.map((portal) => ({
   code: portal.code,
   slug: portal.slug,
@@ -444,14 +446,25 @@ function Landing() {
                       </div>
 
                       <div className="flex items-center justify-center lg:justify-start">
-                        <Link
-                          to={`/signup?role=${encodeURIComponent(role.name)}`}
-                          tabIndex={isActive ? 0 : -1}
-                          className="group/link inline-flex items-center gap-1.5 bg-gray-900 text-white px-4 py-2 rounded-md text-xs sm:text-sm font-medium hover:bg-gray-800 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm"
-                        >
-                          <span>Register as {role.name}</span>
-                          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5" />
-                        </Link>
+                        {PUBLIC_SIGNUP_ROLES.has(role.name) ? (
+                          <Link
+                            to={`/signup?role=${encodeURIComponent(role.name)}`}
+                            tabIndex={isActive ? 0 : -1}
+                            className="group/link inline-flex items-center gap-1.5 bg-gray-900 text-white px-4 py-2 rounded-md text-xs sm:text-sm font-medium hover:bg-gray-800 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm"
+                          >
+                            <span>Register as {role.name}</span>
+                            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5" />
+                          </Link>
+                        ) : (
+                          <Link
+                            to={`/signin?portal=${encodeURIComponent(role.slug)}`}
+                            tabIndex={isActive ? 0 : -1}
+                            className="group/link inline-flex items-center gap-1.5 bg-gray-900 text-white px-4 py-2 rounded-md text-xs sm:text-sm font-medium hover:bg-gray-800 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm"
+                          >
+                            <span>Sign In as {role.name}</span>
+                            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/link:translate-x-0.5" />
+                          </Link>
+                        )}
                       </div>
                     </div>
 

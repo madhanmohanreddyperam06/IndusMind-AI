@@ -6,24 +6,12 @@ import BrandLogo from '../components/BrandLogo'
 
 const DEFAULT_SIGNUP_ROLES: SelectableRole[] = [
   {
-    name: 'Super Administrator',
-    description: 'Full platform governance, security settings, and RBAC control.',
-  },
-  {
-    name: 'Administrator',
-    description: 'Manage workspace users, documents, operations, and health.',
-  },
-  {
-    name: 'Knowledge Manager',
-    description: 'Manage entity extraction reviews, approvals, and graph sync.',
+    name: 'Contributor',
+    description: 'Upload and process industrial documents and query AI Copilot.',
   },
   {
     name: 'Analyst',
     description: 'Explore analytics, semantic search, knowledge graph, and AI Copilot.',
-  },
-  {
-    name: 'Contributor',
-    description: 'Upload and process industrial documents and query AI Copilot.',
   },
   {
     name: 'Viewer',
@@ -31,15 +19,21 @@ const DEFAULT_SIGNUP_ROLES: SelectableRole[] = [
   },
 ]
 
+const DEFAULT_ROLE_NAMES = new Set(DEFAULT_SIGNUP_ROLES.map((role) => role.name))
+
 function SignUp() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const preselectedRole = searchParams.get('role')
+  const initialRole =
+    preselectedRole && DEFAULT_ROLE_NAMES.has(preselectedRole)
+      ? preselectedRole
+      : 'Contributor'
   const [formData, setFormData] = useState<RegisterData>({
     email: '',
     full_name: '',
     password: '',
-    role_name: preselectedRole || 'Contributor',
+    role_name: initialRole,
   })
   const [availableRoles, setAvailableRoles] = useState<SelectableRole[]>(DEFAULT_SIGNUP_ROLES)
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -55,7 +49,13 @@ function SignUp() {
       .then((res) => {
         setAllowRegistration(res.registration)
         if (res.roles && res.roles.length > 0) {
-          setAvailableRoles(res.roles)
+          const allowedRoles = res.roles
+          setAvailableRoles(allowedRoles)
+          setFormData((prev) =>
+            allowedRoles.some((role) => role.name === prev.role_name)
+              ? prev
+              : { ...prev, role_name: allowedRoles[0].name },
+          )
         }
       })
       .catch(() => {})

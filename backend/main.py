@@ -66,7 +66,7 @@ def create_app() -> FastAPI:
         dist = Path(settings.frontend_dir).resolve()
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
-        @app.get("/{path:path}", include_in_schema=False)
+        @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
         def frontend(path: str):
             if path.split("/")[0] in {"api", "assets"}:
                 raise HTTPException(404)

@@ -203,13 +203,23 @@ def test_render_health_and_spa_fallback(tmp_path):
             assert spa_root.status_code == 200
             assert "IndusMind SPA" in spa_root.text
 
+            spa_root_head = client.head("/")
+            assert spa_root_head.status_code == 200
+            assert spa_root_head.content == b""
+
             spa_route = client.get("/ai-copilot")
             assert spa_route.status_code == 200
             assert "IndusMind SPA" in spa_route.text
 
+            spa_route_head = client.head("/ai-copilot")
+            assert spa_route_head.status_code == 200
+            assert spa_route_head.content == b""
+
             asset = client.get("/assets/app.js")
             assert asset.status_code == 200
             assert "console.log('ok')" in asset.text
+
+            assert client.head("/api/does-not-exist").status_code == 404
     finally:
         settings.frontend_dir = original_frontend_dir
 
@@ -249,7 +259,8 @@ def test_register_with_selected_role_and_access_roles():
     from sqlalchemy.orm import sessionmaker
     from sqlalchemy.pool import StaticPool
     from app.config.database import Base, get_db
-    from app.core.permissions import PRIMARY_ROLES
+    from app.core.permissions import PUBLIC_REGISTRATION_ROLES
+    from app.models.user import User
     from app.seeds.rbac_seed import seed_rbac
 
     eng = create_engine(
@@ -279,47 +290,50 @@ def test_register_with_selected_role_and_access_roles():
             access_resp = client.get("/api/v1/workspace/access")
             assert access_resp.status_code == 200
             role_names = [r["name"] for r in access_resp.json()["roles"]]
-            assert role_names == PRIMARY_ROLES
+            assert role_names == PUBLIC_REGISTRATION_ROLES
 
-            analyst_resp = client.post(
+            default_resp = client.post(
                 "/api/v1/auth/register",
                 json={
-                    "email": "analyst.signup@example.com",
-                    "full_name": "Analyst User",
+                    "email": "default.signup@example.com",
+                    "full_name": "Default User",
                     "password": "StrongPassword!123",
-                    "role_name": "Analyst",
                 },
             )
-            assert analyst_resp.status_code == 201, analyst_resp.text
-            analyst_data = analyst_resp.json()
-            assert [r["name"] for r in analyst_data["roles"]] == ["Analyst"]
-            assert analyst_data["is_superuser"] is False
-            assert "analytics.view" in analyst_data["permissions"]
+            assert default_resp.status_code == 201, default_resp.text
+            assert [r["name"] for r in default_resp.json()["roles"]] == ["Contributor"]
+            assert default_resp.json()["is_superuser"] is False
 
-            super_resp = client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "super.signup@example.com",
-                    "full_name": "Super User",
-                    "password": "StrongPassword!123",
-                    "role_name": "Super Administrator",
-                },
-            )
-            assert super_resp.status_code == 201, super_resp.text
-            super_data = super_resp.json()
-            assert [r["name"] for r in super_data["roles"]] == ["Super Administrator"]
-            assert super_data["is_superuser"] is True
+            for role_name in PUBLIC_REGISTRATION_ROLES:
+                email = f"{role_name.lower()}.signup@example.com"
+                resp = client.post(
+                    "/api/v1/auth/register",
+                    json={
+                        "email": email,
+                        "full_name": f"{role_name} User",
+                        "password": "StrongPassword!123",
+                        "role_name": role_name,
+                    },
+                )
+                assert resp.status_code == 201, resp.text
+                data = resp.json()
+                assert [r["name"] for r in data["roles"]] == [role_name]
+                assert data["is_superuser"] is False
 
-            bad_resp = client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "badrole.signup@example.com",
-                    "full_name": "Invalid Role User",
-                    "password": "StrongPassword!123",
-                    "role_name": "NonExistentRole",
-                },
-            )
-            assert bad_resp.status_code == 422
+            for privileged_role in ("Super Administrator", "Administrator", "Knowledge Manager", "NonExistentRole"):
+                email = f"{privileged_role.lower().replace(' ', '.')}.blocked@example.com"
+                blocked_resp = client.post(
+                    "/api/v1/auth/register",
+                    json={
+                        "email": email,
+                        "full_name": "Blocked User",
+                        "password": "StrongPassword!123",
+                        "role_name": privileged_role,
+                    },
+                )
+                assert blocked_resp.status_code == 422, f"Expected 422 for {privileged_role}, got {blocked_resp.status_code}"
+                with Session() as db:
+                    assert db.query(User).filter(User.email == email).first() is None
     finally:
         settings.allow_registration = original_allow
         app.dependency_overrides.clear()

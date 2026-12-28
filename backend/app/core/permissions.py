@@ -79,6 +79,12 @@ PRIMARY_ROLES = [
     ROLE_VIEWER,
 ]
 
+PUBLIC_REGISTRATION_ROLES = [
+    ROLE_CONTRIBUTOR,
+    ROLE_ANALYST,
+    ROLE_VIEWER,
+]
+
 ROLE_DESCRIPTIONS = {
     ROLE_SUPER_ADMINISTRATOR: "Highest-privilege platform administrator with complete control over the IndusMind AI platform.",
     ROLE_ADMINISTRATOR: "Operational administrator responsible for managing users, documents, platform operations, and system monitoring.",

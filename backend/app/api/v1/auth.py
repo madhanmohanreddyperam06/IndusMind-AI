@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.config.database import get_db
 from app.models.user import User
 from app.schemas.auth import (
-    UserCreate,
+    PublicUserCreate,
     UserResponse,
     UserProfileUpdate,
     PasswordChange,
@@ -54,8 +54,8 @@ def _build_user_response(db: Session, user) -> UserResponse:
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def register(user: UserCreate, request: Request, db: Session = Depends(get_db)):
-    """Register a new user and assign the selected or default Contributor role."""
+def register(user: PublicUserCreate, request: Request, db: Session = Depends(get_db)):
+    """Register a new user with a non-privileged role (Contributor, Analyst, or Viewer)."""
     if not settings.allow_registration:
         raise HTTPException(403, "Registration is disabled. Contact the workspace administrator.")
     db_user = get_user_by_email(db, email=user.email)
