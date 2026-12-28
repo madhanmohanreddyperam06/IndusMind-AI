@@ -1,14 +1,14 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Layers, Lock, Network } from 'lucide-react';
+import React from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, ArrowUpRight, Layers, Lock, Network } from "lucide-react";
 import {
   RolePortalConfig,
   getAccessiblePortalsForUser,
   getPortalBySlug,
-} from '../config/rolePortals';
-import { useAuth } from '../context/useAuth';
-import { PortalBreadcrumbs } from './PortalBreadcrumbs';
-import RoleVisualShowcase from './RoleVisualShowcase';
+} from "../config/rolePortals";
+import { useAuth } from "../context/useAuth";
+import { PortalBreadcrumbs } from "./PortalBreadcrumbs";
+import RoleVisualShowcase from "./RoleVisualShowcase";
 
 interface PortalShellProps {
   portal: RolePortalConfig;
@@ -16,20 +16,33 @@ interface PortalShellProps {
   headerBadge?: string;
 }
 
-export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, headerBadge }) => {
+export const PortalShell: React.FC<PortalShellProps> = ({
+  portal,
+  children,
+  headerBadge,
+}) => {
   const navigate = useNavigate();
-  const { user, roles, permissions, hasPermission, hasAnyPermission } = useAuth();
-  const accessiblePortals = getAccessiblePortalsForUser(roles, Boolean(user?.is_superuser));
+  const { user, roles, permissions, hasPermission, hasAnyPermission } =
+    useAuth();
+  const accessiblePortals = getAccessiblePortalsForUser(
+    roles,
+    Boolean(user?.is_superuser),
+  );
   const isMultiplePortals = accessiblePortals.length > 1;
-  const isSuper = roles.includes('Super Administrator') || Boolean(user?.is_superuser);
+  const isSuper =
+    roles.includes("Super Administrator") || Boolean(user?.is_superuser);
 
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <PortalBreadcrumbs
           items={[
-            { label: 'Role Ecosystem', to: '/portals' },
-            { label: `${portal.code} / ${portal.shortTitle}`, to: portal.portalPath, current: true },
+            { label: "Role Ecosystem", to: "/portals" },
+            {
+              label: `${portal.code} / ${portal.shortTitle}`,
+              to: portal.portalPath,
+              current: true,
+            },
           ]}
         />
 
@@ -88,8 +101,11 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
                 {portal.portalTitle}
               </h1>
               <p className="mt-1.5 text-sm text-gray-600 max-w-2xl leading-relaxed">
-                Signed in as <strong className="font-semibold text-gray-900">{user?.full_name || 'User'}</strong>.{' '}
-                {portal.tagline}
+                Signed in as{" "}
+                <strong className="font-semibold text-gray-900">
+                  {user?.full_name || "User"}
+                </strong>
+                . {portal.tagline}
               </p>
             </div>
 
@@ -103,21 +119,27 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
                 </span>
               ))}
               <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-gray-50 text-gray-600 border border-gray-200">
-                {permissions.includes('*') ? '42/42 capabilities active' : `${permissions.length} granted permissions`}
+                {permissions.includes("*")
+                  ? "42/42 capabilities active"
+                  : `${permissions.length} granted permissions`}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {portal.primaryActions
-                .filter((action) => !action.requiredPermission || hasPermission(action.requiredPermission))
+                .filter(
+                  (action) =>
+                    !action.requiredPermission ||
+                    hasPermission(action.requiredPermission),
+                )
                 .map((action) => (
                   <Link
                     key={action.path}
                     to={action.path}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-                      action.variant === 'primary'
-                        ? 'bg-gray-900 text-white hover:bg-gray-800'
-                        : 'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
+                      action.variant === "primary"
+                        ? "bg-gray-900 text-white hover:bg-gray-800"
+                        : "border border-gray-300 bg-white text-gray-800 hover:bg-gray-50"
                     }`}
                   >
                     <span>{action.label}</span>
@@ -140,11 +162,15 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
       <section aria-labelledby="portal-features-heading" className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 id="portal-features-heading" className="text-lg font-semibold tracking-tight text-gray-900">
+            <h2
+              id="portal-features-heading"
+              className="text-lg font-semibold tracking-tight text-gray-900"
+            >
               {portal.roleName} Functionalities &amp; Modules
             </h2>
             <p className="text-xs text-gray-500">
-              Workspaces directly aligned with this role&apos;s functional responsibilities and authorization scope.
+              Workspaces directly aligned with this role&apos;s functional
+              responsibilities and authorization scope.
             </p>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500">
@@ -156,8 +182,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {portal.features.map((feature) => {
             const permitted =
-              (!feature.requiredPermission || hasPermission(feature.requiredPermission)) &&
-              (!feature.anyPermission || hasAnyPermission(feature.anyPermission));
+              (!feature.requiredPermission ||
+                hasPermission(feature.requiredPermission)) &&
+              (!feature.anyPermission ||
+                hasAnyPermission(feature.anyPermission));
 
             return (
               <div
@@ -176,8 +204,12 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
                       </span>
                     )}
                   </div>
-                  <h3 className="text-sm font-semibold text-gray-900">{feature.title}</h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">{feature.description}</p>
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    {feature.title}
+                  </h3>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    {feature.description}
+                  </p>
                 </div>
 
                 {permitted ? (
@@ -190,7 +222,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
                   </Link>
                 ) : (
                   <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-500">
-                    Requires `{feature.requiredPermission || feature.anyPermission?.join(' / ')}`
+                    Requires `
+                    {feature.requiredPermission ||
+                      feature.anyPermission?.join(" / ")}
+                    `
                   </div>
                 )}
               </div>
@@ -199,14 +234,21 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
         </div>
       </section>
 
-      <section aria-labelledby="portal-interlinks-heading" className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4 shadow-sm">
+      <section
+        aria-labelledby="portal-interlinks-heading"
+        className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4 shadow-sm"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-200 pb-4">
           <div>
-            <h2 id="portal-interlinks-heading" className="text-lg font-semibold tracking-tight text-gray-900">
+            <h2
+              id="portal-interlinks-heading"
+              className="text-lg font-semibold tracking-tight text-gray-900"
+            >
               Cross-Role Interlinks &amp; Ecosystem Handoffs
             </h2>
             <p className="text-xs text-gray-500">
-              How {portal.roleName} collaborates upstream and downstream across other IndusMind AI role portals.
+              How {portal.roleName} collaborates upstream and downstream across
+              other IndusMind AI role portals.
             </p>
           </div>
           <Link
@@ -224,7 +266,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
             const canOpenTargetPortal =
               isSuper || roles.includes(linkItem.targetRole);
             const canOpenSharedRoute =
-              !linkItem.requiredPermission || hasPermission(linkItem.requiredPermission);
+              !linkItem.requiredPermission ||
+              hasPermission(linkItem.requiredPermission);
 
             return (
               <article
@@ -240,8 +283,12 @@ export const PortalShell: React.FC<PortalShellProps> = ({ portal, children, head
                       {linkItem.targetRole}
                     </span>
                   </div>
-                  <h3 className="text-sm font-semibold text-gray-900">{linkItem.relation}</h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">{linkItem.description}</p>
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    {linkItem.relation}
+                  </h3>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    {linkItem.description}
+                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-200">
