@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     algorithm: str = Field(default="HS256", description="JWT algorithm")
     access_token_expire_minutes: int = Field(default=30, description="Access token expiration time")
     password_reset_expire_minutes: int = Field(default=15, description="Password reset token expiration time (minutes)")
-    frontend_url: str = Field(default="http://localhost:5173", description="Frontend base URL for password reset links")
+    frontend_url: str = Field(default="http://localhost:3000", description="Frontend base URL for password reset links")
     smtp_host: Optional[str] = Field(default=None, description="SMTP server hostname")
     smtp_port: int = Field(default=587, description="SMTP server port")
     smtp_user: Optional[str] = Field(default=None, description="SMTP username")

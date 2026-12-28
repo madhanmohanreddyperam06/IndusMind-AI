@@ -1,5 +1,5 @@
 from sqlalchemy import create_engine
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.config.settings import settings
@@ -7,15 +7,20 @@ from app.config.settings import settings
 
 def database_engine():
     url = settings.database_url or settings.mysql_url
+    connect_args = {}
     if not url:
         url = URL.create("mysql+pymysql", username=settings.mysql_user, password=settings.mysql_password,
                          host=settings.mysql_host, port=settings.mysql_port, database=settings.mysql_database)
     elif url.startswith(("postgres://", "postgresql://")):
         url = "postgresql+psycopg://" + url.split("://", 1)[1]
+        parsed = make_url(url)
+        host = (parsed.host or "").lower()
+        if (host.endswith(".supabase.co") or host.endswith(".pooler.supabase.com")) and "sslmode" not in parsed.query:
+            connect_args["sslmode"] = "require"
     elif url.startswith("sqlite:"):
         options = {"poolclass": StaticPool} if url.endswith((":memory:", "://")) else {}
         return create_engine(url, connect_args={"check_same_thread": False}, **options)
-    return create_engine(url, pool_pre_ping=True, echo=settings.debug)
+    return create_engine(url, pool_pre_ping=True, pool_recycle=1800, connect_args=connect_args, echo=settings.debug)
 
 
 engine = database_engine()

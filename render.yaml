@@ -12,17 +12,30 @@ services:
       mountPath: /var/data
       sizeGB: 10
     envVars:
+      # Set DATABASE_URL to your Supabase Session Pooler (:5432) or Postgres URI
       - key: DATABASE_URL
-        fromDatabase:
-          name: indusmind-db
-          property: connectionString
+        sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: FRONTEND_URL
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: OPENAI_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
         sync: false
       - key: NEO4J_URI
         sync: false
@@ -46,11 +59,3 @@ services:
         value: "[]"
       - key: LOG_LEVEL
         value: "WARNING"
-
-databases:
-  - name: indusmind-db
-    region: singapore
-    plan: 0.5c-1g
-    databaseName: indusmind
-    user: indusmind
-    ipAllowList: []

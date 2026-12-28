@@ -7,13 +7,15 @@
 [![Python](docs/badges/python.svg)](https://www.python.org/)
 [![FastAPI](docs/badges/fastapi.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](docs/badges/sqlalchemy.svg)](https://www.sqlalchemy.org/)
+[![Supabase](docs/badges/supabase.svg)](https://supabase.com/)
 [![PostgreSQL](docs/badges/postgresql.svg)](https://www.postgresql.org/)
-[![MySQL](docs/badges/mysql.svg)](https://www.mysql.com/)
 [![Neo4j](docs/badges/neo4j.svg)](https://neo4j.com/)
 [![Qdrant](docs/badges/qdrant.svg)](https://qdrant.tech/)
 [![MinIO](docs/badges/minio.svg)](https://min.io/)
 [![spaCy](docs/badges/spacy.svg)](https://spacy.io/)
 [![Embeddings](docs/badges/embeddings.svg)](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
+[![LLM](docs/badges/llm.svg)](#1-platform-overview)
+[![Render](docs/badges/render.svg)](render.yaml)
 [![License](docs/badges/license.svg)](#12-license)
 
 IndusMind AI turns engineering documents into a shared library with semantic search, a relationship graph and a streaming assistant. Administrators control access, configure AI defaults and monitor service health. The web app includes light and dark themes.
